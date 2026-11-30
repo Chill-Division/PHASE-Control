@@ -401,6 +401,42 @@ def test_an_old_file_with_the_judges_keys_keeps_what_the_zone_learned(tmp_path):
     )  # the peak the zone learned, nothing added
 
 
+def test_a_ramp_saved_before_steep_shots_were_marked_loads_and_is_judged_as_before(
+    tmp_path,
+):
+    """1.10.0's ramp entries have no `steep`, which auto_setpoints._settle now gives a shot it
+    doesn't believe. A file saved mid-ramp loads with its ramp as saved, and the ramp's end is
+    judged as before: an unmarked shot gives no gain. A marked one survives a save and a load.
+    """
+    ramp = [
+        {"pct": 2.5, "rise": 12.0, "settled": 85.7, "flat": False},
+        {"pct": 2.8, "rise": 0.3, "settled": 86.0, "flat": True},
+    ]
+    learned = {
+        **C.auto_setpoints.fresh(),
+        "peak": 86.2,
+        "day": "2026-11-30T07:00:00",
+        "ramp_start": 73.7,
+        "ramp": ramp,
+    }
+    p = tmp_path / "state.json"
+    p.write_text(
+        json.dumps({"default": {"1": {"phase": "P1", "learn": learned}}}),
+        encoding="utf-8",
+    )
+    c = _make([1], p)
+    c._load_state()
+    learn = c.rooms[0].state[1]["learn"]
+    assert learn["ramp"] == ramp
+    assert C.auto_setpoints.ramp_outcome(learn, "P2", 86.2) == "short"
+    assert learn["gain"] is None
+    learn["ramp"][0]["steep"] = 4.8
+    c._save_state()
+    again = _make([1], p)
+    again._load_state()
+    assert again.rooms[0].state[1]["learn"]["ramp"][0]["steep"] == 4.8
+
+
 def test_a_file_from_before_nutrient_batches_or_a_damaged_batch_loads_as_no_batch(
     tmp_path,
 ):

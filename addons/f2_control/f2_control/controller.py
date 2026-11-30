@@ -2530,10 +2530,17 @@ class Controller:
                             snap.dryback_rate, self._minutes_since_shot(st, now))
         enabled = self._on(f"switch.crop_steering_{room.prefix}auto_setpoints", False)
         planned = bool(getattr(room, "strategy_required", False))
-        was = learn["outcome"]
+        was, gain = learn["outcome"], learn["gain"]
         outcome = auto_setpoints.ramp_outcome(learn, st["phase"], snap.vwc)
         if outcome != was:
             self._say(room, zone, f"Auto setpoints: today's ramp outcome {outcome} (peak {learn['peak']}%)")
+            if gain is None and learn["gain"] is not None:  # the ramp's steep shots gave it (_seed_gain)
+                steep = max(r.get("steep") or 0.0 for r in learn["ramp"])
+                cap = auto_setpoints.GAIN_MAX
+                self._say(room, zone, f"Auto setpoints: the ramp's shots lifted this zone {steep:g} points a 1% "
+                                      f"shot, more than the {cap:g} it believes, so it plans with {cap:g} until a "
+                                      "ramp shows less. A pot size or plant count set larger than the substrate, "
+                                      "or a probe under a dripper, reads this steep")
             if outcome == "suspect":
                 self._alert(f"auto_{room.slug}_z{zone}", "CS-404", "automatic targets paused",
                             "Automatic adjustment of this zone's targets is paused, because this "
