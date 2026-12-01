@@ -1,23 +1,24 @@
 # Releasing
 
-This software opens valves and runs pumps on unattended crops, so a release goes to one set of rooms
-before it goes to everyone. It takes one command for each:
+This software opens valves and runs pumps on unattended crops, so a release is one deliberate
+command, made only from what is merged and green:
 
 ```bash
-python scripts/release.py 2.26.0            # released here: the rooms that track this repository update
-python scripts/release.py 2.26.0 --public   # later, the same commit for everyone else
+python scripts/release.py 2.26.0
 ```
 
-## Two repositories
+## One repository
 
-| Repository | Who installs from it | What moves its `main` |
-| --- | --- | --- |
-| `ChillingSilence/PHASE-Control` (this one) | The maintainer's own rooms. They are the test. | Merged pull requests, and `release.py <version>`'s commit |
-| `Chill-Division/PHASE-Control` | Everyone else | `release.py <version> --public`, which fast-forwards it to a version already released here, and `release.py --sync`, for commits that ship nothing |
+Everything happens on `Chill-Division/PHASE-Control`, and every box installs from it. Every pull
+request is merged into its `main` ([CONTRIBUTING.md](../CONTRIBUTING.md)), releases are made from
+it, and a release reaches every box at once.
 
-Every pull request is merged into `main` ([CONTRIBUTING.md](../CONTRIBUTING.md)), and releases are
-made from it. The public repository takes no pull requests and no commits of its own: everything on
-it was released here first, byte for byte.
+Until December 2026 there were two. Pull requests and releases went to
+`ChillingSilence/PHASE-Control` first, where the maintainer's rooms tried each release, and
+`release.py <version> --public` then took the same commit here. 1.10.0 was the last release made
+that way, and both repositories' `main` were the same commit when that second step went.
+`ChillingSilence/PHASE-Control` takes nothing now, and a box installed from it moves here once
+([INSTALL.md](INSTALL.md)).
 
 ## How an update reaches a box
 
@@ -30,21 +31,20 @@ What follows from that (checked against the Supervisor source):
 
 - **A box follows the branch it was installed from, for life.** A plain repository address means
   `main`. Never rename or delete `main`.
-- **The repository address is the controller's identity.** The same controller installed from the
-  other repository is a different app with an empty `/data`: phase, counters, water history and
+- **The repository address is the controller's identity.** The same controller installed from
+  another repository is a different app with an empty `/data`: phase, counters, water history and
   learned peaks start again. Moving a box is a migration ([INSTALL.md](INSTALL.md)), not an edit.
 - **Both repositories were called `HA-Irrigation-Strategy` until October 2026**, then for a day
   `PHASE-Steering`, and are now `PHASE-Control`, with the app. GitHub sends the old addresses on to
   the new ones, for git, HACS and the web, so a box added under an old one keeps it and keeps
-  updating. From the public repository its controller is `f50c47e4_f2_control` under
+  updating. From this repository its controller is `f50c47e4_f2_control` under
   `HA-Irrigation-Strategy`, `f99c52b1_f2_control` under `PHASE-Steering` and `4cddaccb_f2_control`
   under `PHASE-Control`. Never create a repository under an old name: it would take the address
   from every such box.
 - **Between releases, `main` also carries what was merged since the last one.** Only a release
   changes the number, so no box is offered anything new before then. But a controller built in
   the meantime (a fresh install, a Rebuild, or an update to the last release taken late) builds
-  `main` as it is then, under the last released number. So merge close to releasing. The public
-  repository's `main` only ever moves to a released commit.
+  `main` as it is then, under the last released number. So merge close to releasing.
 
 How soon a box sees a new integration release depends on how it added this repository. Added from
 a link, as a custom repository, its Marketplace looks for releases every 48 hours, and only while
@@ -69,7 +69,7 @@ Every pull request writes its own notes, so a release has nothing left to write.
 
 No pull request changes a version number. The release command is the only thing that does.
 
-## Releasing here
+## Releasing
 
 When the changes for a release are merged into `main` and Validate has passed on the last merge:
 
@@ -79,7 +79,7 @@ python scripts/release.py 2.26.0 --dry-run   # the files it changes, and the rel
 python scripts/release.py 2.26.0
 ```
 
-The release command refuses unless `main` is checked out, clean, the same as `origin/main` and
+The release command refuses unless `origin` is this repository, `main` is checked out, clean, the same as `origin/main` and
 green in Validate, the number is new and higher, and `CHANGELOG.md` has its Unreleased notes. Then
 it:
 
@@ -92,44 +92,15 @@ it:
 5. publishes the GitHub release, its notes the changelog entry up to its technical notes, linking to
    those at the tag.
 
-The rooms that track this repository are then offered the pair: the Marketplace (or HACS) offers the
-integration and Supervisor the controller. Update them, confirm the versions and a current
-controller heartbeat, and watch a grow-day. If the push went through but publishing the release did
+Every box is then offered the pair: the Marketplace (or HACS) offers the integration and Supervisor
+the controller. Update your own rooms first, confirm the versions and a current controller
+heartbeat, and watch a grow-day. If the push went through but publishing the release did
 not (a network error, an expired login), run the same command again: it publishes the release for
 the tag and stops.
 
-## Releasing it for everyone
-
-When it has run well here:
-
-```bash
-python scripts/release.py 2.26.0 --public --dry-run
-python scripts/release.py 2.26.0 --public
-```
-
-It checks that `v2.26.0` is released here and green in Validate, pushes that exact commit and its tag
-to the public `main` (a fast-forward, or nothing: git refuses anything else), and publishes the same
-release there. Nothing is rebuilt or re-tagged.
-
-## Commits that ship nothing
-
-```bash
-python scripts/release.py --sync --dry-run
-python scripts/release.py --sync
-```
-
-The README, the docs, the pictures, the scripts and the tests can go to the public `main` between
-releases. `--sync` takes `main` as it is here, once Validate has passed on it, to the public `main`:
-a fast-forward, with no version and no release. It refuses when anything since the public `main`
-changes the integration or the controller app (`custom_components/`, `addons/f2_control/`). The
-Supervisor builds the app from the public `main`, so a change there would reach every box that
-installs or rebuilds it, under the last released number: release those instead. The app's
-changelog, documentation and pictures (`CHANGELOG.md`, `DOCS.md`, `icon.png`, `logo.png`) and the
-controller's tests go: the Supervisor only shows those, and none of them is built into the image.
-
-A version that goes wrong here is never made public. Fix it, merge the fix, and release the next
-number here. **A version number is never reused for different code**, apart from the 2.x
-numbers 1.0.0 started again from (Versions, below).
+A version that goes wrong is never replaced. Fix it, merge the fix, and release the next number.
+**A version number is never reused for different code**, apart from the 2.x numbers 1.0.0 started
+again from (Versions, below).
 
 ## Versions
 
@@ -156,11 +127,4 @@ numbers 1.0.0 started again from (Versions, below).
 - **Controller:** restore the app's backup taken before the update. A backup of a locally built
   app holds its image beside `/data`, so the code and the state go back together; confirm yours
   does before you rely on it. Take one before every update.
-- No branch of either repository is ever moved backwards. The fix is the next release.
-
-## Setting up the public repository (once)
-
-Create `Chill-Division/PHASE-Control` empty (no README, licence or `.gitignore`), or as a fork
-of this one, and allow GitHub Actions on it, so its releases get their packaged archives. The first
-`--public` creates its `main`. Pointing the links in the code at it (What's new, `manifest.json`, the
-app store's `repository.yaml` and `config.yaml`, the README) is a pull request of its own.
+- No branch is ever moved backwards. The fix is the next release.

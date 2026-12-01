@@ -134,16 +134,15 @@ the shot. Lives in the f2-control add-on (`addons/f2_control/`).
   notes under **Unreleased** in `CHANGELOG.md`, `addons/f2_control/CHANGELOG.md` and `WHATS_NEW.md`.
   A feature that crosses layers is built as one commit per layer. Generated files (the dashboard
   bundle, the vendored engine copy) change only together with their source; CI proves they match.
-- **Releasing:** follow `docs/RELEASING.md`. Once what is to be released is merged into `main`,
-  `python scripts/release.py X.Y.Z` releases it when Validate has passed on it. The script dates the Unreleased notes, sets the one version number
+- **Releasing:** follow `docs/RELEASING.md`. This repository, `Chill-Division/PHASE-Control`, is
+  the only one. Pull requests merge into its `main`, and every box installs from it. Once what is
+  to be released is merged into `main`, `python scripts/release.py X.Y.Z` releases it when
+  Validate has passed on it. The script dates the Unreleased notes, sets the one version number
   (`manifest.json`, `const.py`, the app's `config.yaml`, the README badge), commits, tags, pushes
-  and publishes the GitHub release on this repository, whose rooms are the test.
-  `--public` then fast-forwards `Chill-Division/PHASE-Control`'s `main` to that same
-  tagged commit and publishes the release there, for everyone else. Between releases, `--sync` takes
-  merged commits that ship nothing (README, docs, pictures, scripts, tests) to that `main` with no
-  release; anything under `custom_components/` or `addons/f2_control/` waits for one, apart from
-  the app's changelog, docs and pictures, which the Supervisor only shows. `--dry-run`
-  changes nothing.
+  and publishes the GitHub release, for every box at once. It refuses when `origin` is any other
+  repository, and `--dry-run` changes nothing. Until December 2026 releases went to
+  `ChillingSilence/PHASE-Control` first, where the maintainer's rooms tried them, and `--public`
+  then took them here. That step is gone.
   The controller is built on each box from the branch it tracks, so **a push that changes
   `version:` on `main` IS a release** of the part that drives the pump, and a controller built
   between releases (a fresh install, a Rebuild) builds what is merged on `main` then, under the last

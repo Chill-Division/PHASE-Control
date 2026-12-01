@@ -10,6 +10,19 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **One repository.** Pull requests and releases now happen on Chill-Division/PHASE-Control alone,
+  so a release reaches every room at once. Nothing changes for a room installed from it.
+
+### 🔧 Technical notes
+
+- Release: `scripts/release.py <version>` releases on `Chill-Division/PHASE-Control`
+  (`REPOSITORY`, was `PUBLIC`) and refuses when `origin` is any other repository
+  (`origin_refusal`). `--public` and `--sync` went with `ChillingSilence/PHASE-Control`, the first
+  stop until December 2026, and say so if given. `docs/RELEASING.md`, CLAUDE.md, CONTRIBUTING.md
+  and `docs/INSTALL.md` (moving a box installed from it) say how it works now.
+
 ## [1.10.0] - 2026-11-28
 
 Integration and controller **1.10.0**.

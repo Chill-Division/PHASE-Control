@@ -64,7 +64,7 @@ Conventional commits (`feat:` `fix:` `docs:` `test:` `ci:` `chore:`; `release:` 
 - Every `Validate` job is green on the exact commit being merged, with the branch up to date with `main`.
 - A reviewer who does not understand a change asks, and the answer goes into the code or the pull request, not into a chat that disappears.
 
-Releasing is a separate decision, the owner's: `scripts/release.py` releases what is on `main` to the rooms that track this repository, and `--public` then takes that same commit to everyone else ([docs/RELEASING.md](docs/RELEASING.md)). A green CI is what it needs, not a reason to run it.
+Releasing is a separate decision, the owner's. `scripts/release.py` releases what is on `main` to every box, since every box installs from this repository ([docs/RELEASING.md](docs/RELEASING.md)). A green CI is what it needs, not a reason to run it.
 
 ## Changes from JakeTheRabbit/HA-Irrigation-Strategy
 
