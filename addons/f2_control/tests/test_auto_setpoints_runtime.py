@@ -196,3 +196,27 @@ def test_a_dryback_the_nights_cannot_reach_keeps_the_zones_afternoon_by_its_stee
     assert note.startswith("30% dryback unreachable at this zone's uptake") and note.endswith(stop)
     # when the maintenance shots stop, for the dashboard's label
     assert fake.sets["sensor.crop_steering_zone_1_auto_setpoints"][1]["p2_stop"] == stop
+
+
+def test_a_zone_too_steep_to_believe_says_once_why_it_plans_with_the_most_believed_gain(capsys):
+    """GR2, 30 Nov 2026 (auto_setpoints._seed_gain): one 2.5% shot lifted it from 73.7% to 85.7%, and its
+    other ramp shots started at its 86.2% peak. Its log says the gain it plans with, why, and where to
+    look; the zone's Auto setpoints then tracks it with a day plan."""
+    c, fake, room = _rig()
+    st = room.state[1]
+    st["learn"] = dict(au.fresh(), peak=86.2, hold_days=2, day_rate=0.6, night_rate=1.1,
+                       day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
+    st["phase"], now = "P1", _Clock.current
+    for vwc, pct in ((73.7, 2.5), (85.7, 2.8), (86.0, 3.0)):
+        _tick(c, fake, room, vwc, now)
+        c._advance_shot_counters(room, 1, pct)  # each settles the one before it, at the reading before it
+        now += timedelta(minutes=14)
+        _Clock.current = now
+    st["phase"] = "P2"  # the engine ended the ramp at its target
+    for k in range(3):
+        _tick(c, fake, room, 86.2, now + timedelta(minutes=k))
+    assert st["learn"]["gain"] == au.GAIN_MAX
+    out = capsys.readouterr().out
+    assert out.count("Auto setpoints: the ramp's shots lifted this zone 4.8 points a 1% shot, more than the 3 "
+                     "it believes, so it plans with 3 until a ramp shows less.") == 1
+    assert fake.sets["sensor.crop_steering_zone_1_auto_setpoints"][0] == "tracking"

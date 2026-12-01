@@ -7,6 +7,10 @@ should be, from how the probe actually behaved:
     on), minus the reading before it. Minutes after a shot the probe still rides a free-water spike
     that takes tens of minutes to drain, so anything sooner reads runoff as gain. Retained gains teach
     the zone's gain, its dryback rates and its ceiling.
+  * A gain over GAIN_MAX points a 1% shot is not believed. But a zone whose every ramp shot that could
+    teach a gain reads that steep would never learn one, and with no gain it gets no day plan: no
+    afternoon stop, a band 1.5 points under its peak, a wet dawn, and a first shot that fills it again.
+    Its ramp teaches GAIN_MAX, the most believed, unless the ramp taught a gain it believes.
   * P1 always tries for a higher peak. When the last couple of ramp shots stop lifting VWC, the
     substrate is full: the P1 target drops to what the zone just achieved, so the engine's own
     "target reached" rule hands over to P2. That achieved peak is the P1 target from then on.
@@ -41,6 +45,11 @@ ALPHA = 0.3  # EWMA weight of a new sample
 MIN_RATE_SAMPLES = 30  # quiet minutes a photoperiod (or night) must contribute before its mean counts
 MIN_RATE_DAYS = 2  # such days needed per light state before the dryback rate is trusted
 GAIN_HEADROOM_PTS = 2.0  # only ramp shots fired at least this far under the ceiling teach the gain
+# The most a 1% shot is believed to lift a zone, in points. A probe that sees the whole substrate gets
+# at most 1; a steeper zone has a probe under a dripper, or a pot size or plant count set larger than
+# the substrate the probe sees. GR2, 27 Nov to 1 Dec 2026: each morning one 2.5% shot lifted it from
+# about 74% to 86%, 4.8 points a 1% shot, and its later ramp shots started at its peak (_seed_gain).
+GAIN_MAX = 3.0
 QUIET_MIN = 30.0  # minutes since a shot before a dryback reading is clean (drainage has finished)
 DEFAULT_BAND_PTS = 1.5  # P2 band under the peak until the gain is known
 LADDER_PTS = 3.0  # the engine's ladder: the maintenance trigger sits at least this far over the rescue level
@@ -118,14 +127,18 @@ def _settle(learn, vwc):
     p, learn["pending"] = learn["pending"], None
     rise = vwc - p["pre"]
     flat = _flat(learn, rise, p["pct"])
-    if p["ramp"]:
-        learn["ramp"].append({"pct": p["pct"], "rise": round(rise, 2), "settled": round(vwc, 2), "flat": flat})
     # Gain is what a shot lifts a substrate that still has room. Near the ceiling (every P2 top-up, the end
     # of every ramp) most of the water runs off, and averaging those in shrinks the gain, which shrinks the
     # P2 band, which fires more near-ceiling shots: a runaway. Only roomy ramp shots teach it.
     roomy = learn["peak"] is None or p["pre"] < learn["peak"] - GAIN_HEADROOM_PTS
-    if p["ramp"] and not flat and roomy and 0.05 <= rise / p["pct"] <= 3.0:
-        learn["gain"] = round(_ewma(learn["gain"], rise / p["pct"]), 3)
+    teaches, sample = p["ramp"] and not flat and roomy, rise / p["pct"]
+    if p["ramp"]:
+        entry = {"pct": p["pct"], "rise": round(rise, 2), "settled": round(vwc, 2), "flat": flat}
+        if teaches and sample > GAIN_MAX:
+            entry["steep"] = round(sample, 2)  # not believed, but the ramp's end may fall back on it (_seed_gain)
+        learn["ramp"].append(entry)
+    if teaches and 0.05 <= sample <= GAIN_MAX:
+        learn["gain"] = round(_ewma(learn["gain"], sample), 3)
 
 
 def shot(learn, phase, size_pct, pre_vwc, ts):
@@ -180,7 +193,21 @@ def ramp_outcome(learn, phase, vwc=None):
             learn["outcome"] = "short"
             if learn["peak"] is None or top > learn["peak"]:
                 learn["peak"] = top
+    if learn["outcome"] in ("plateau", "reached", "short"):  # a suspect ramp teaches nothing
+        _seed_gain(learn)
     return learn["outcome"]
+
+
+def _seed_gain(learn):
+    """A zone with no gain, after a ramp whose every shot that could teach one (not flat, with room)
+    lifted it more than GAIN_MAX a 1% shot (each `steep`): GAIN_MAX, the most believed. Rejected, those
+    shots left the zone without a gain, and so without a day plan, for good: GR2 from 27 Nov 2026 held
+    its maintenance trigger 1.5 points under its peak all day (DEFAULT_BAND_PTS), never stopped them
+    for the dryback, and started each day too wet for its first shot to teach anything else. A gain
+    under the truth keeps the band narrower than the zone's own, and a later ramp's believable shots
+    move it (_settle). A zone that has a gain keeps it: its steep shots are still not believed."""
+    if learn["gain"] is None and any(r.get("steep") for r in learn["ramp"]):
+        learn["gain"] = GAIN_MAX
 
 
 def relearn(learn):
