@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.10.1] - 2026-12-01
+
+Integration and controller **1.10.1**.
 
 - **Auto setpoints plans a zone whose first ramp shot fills it.** Auto setpoints doesn't believe a
   shot that lifts a zone more than 3 points for each 1% of shot, and a zone whose every ramp shot

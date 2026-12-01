@@ -1,4 +1,6 @@
-# Unreleased
+# 1.10.1
+
+Pair with integration 1.10.1.
 
 - Auto setpoints plans a zone whose every ramp shot with room lifts it more than 3 points for each 1% of shot with 3, until a ramp shows less, and the log says so. It used to learn nothing from such a zone, which then had no day plan: a maintenance trigger 1.5 points under its peak all day and no afternoon stop for the dryback.
 

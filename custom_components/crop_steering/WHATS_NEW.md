@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.10.1 - 2026-12-01
 
 - Auto setpoints now plans the afternoon dryback for a zone whose first morning shot fills it, instead of keeping that zone just under its peak all day.
 
