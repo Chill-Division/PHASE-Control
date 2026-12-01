@@ -202,70 +202,6 @@ def test_starting_again_leaves_whats_new_with_the_new_numbers_only():
     assert [r["version"] for r in parse(kept)] == ["9.9.9", "2.24.0"]
 
 
-def test_commits_that_ship_nothing_go_public_without_a_release():
-    assert (
-        release.sync_refusal(
-            [
-                "README.md",
-                "LICENSE",
-                "CHANGELOG.md",
-                "docs/INSTALL.md",
-                "img/operator-dashboard.png",
-                "scripts/release.py",
-                "tests/test_release.py",
-                "frontend/scripts/verify-dashboard.mjs",
-            ]
-        )
-        is None
-    )
-
-
-def test_what_the_supervisor_only_shows_goes_too():
-    assert (
-        release.sync_refusal(
-            [
-                "addons/f2_control/CHANGELOG.md",
-                "addons/f2_control/DOCS.md",
-                "addons/f2_control/icon.png",
-                "addons/f2_control/logo.png",
-                "addons/f2_control/tests/test_controller.py",
-            ]
-        )
-        is None
-    )
-
-
-def test_the_public_main_only_moves_forward():
-    """A commit made straight on the public repository is not in what goes public, and moving its
-    main past it would drop it. For 1.1.1 the dry run said it would push and the push was refused:
-    the app's changelog had been trimmed there. Both --public and --sync now refuse first, and say
-    how such a change comes back."""
-    # No public main yet: its first release makes it.
-    assert release.fast_forward_refusal(None, False, "v1.1.1") is None
-    assert release.fast_forward_refusal("762b40a2f6aaba09", True, "v1.1.1") is None
-    why = release.fast_forward_refusal("762b40a2f6aaba09", False, "v1.1.1")
-    assert why.startswith(
-        f"{release.PUBLIC} main (762b40a2f6aa) has a commit that v1.1.1 does not"
-    )
-    assert "in a pull request based on it" in why
-
-
-@pytest.mark.parametrize(
-    "shipped",
-    [
-        "addons/f2_control/f2_control/controller.py",  # the app is built from the public main
-        "addons/f2_control/config.yaml",
-        "addons/f2_control/Dockerfile",
-        "addons/f2_control/LICENSE",  # copied into the image
-        "addons/f2_control/www/public/dashboard.html",
-        "custom_components/crop_steering/sensor.py",
-    ],
-)
-def test_a_change_a_box_installs_waits_for_a_release(shipped):
-    why = release.sync_refusal(["README.md", shipped, "docs/USER_GUIDE.md"])
-    assert why and why.startswith(shipped) and "release them instead" in why
-
-
 @pytest.mark.parametrize("version", ["2.25", "v2.25.0", "2.25.0-rc1", ""])
 def test_a_version_is_three_numbers(version):
     with pytest.raises(release.Refused, match="not a version"):
@@ -299,16 +235,32 @@ def test_it_releases_only_a_commit_validate_has_passed():
     )
 
 
-def test_the_public_repository_is_reached_the_way_origin_is():
+def test_it_releases_only_on_the_one_repository():
+    """Releases are made on Chill-Division/PHASE-Control alone. A clone whose origin is still
+    ChillingSilence/PHASE-Control (the first stop until December 2026) is refused, and told how to
+    point origin at it."""
     assert release.slug_of("git@github.com:Me/PHASE-Control.git") == "Me/PHASE-Control"
     assert release.slug_of("https://github.com/Me/PHASE-Control") == "Me/PHASE-Control"
-    assert (
-        release.public_url("git@github.com:Me/x.git")
-        == f"git@github.com:{release.PUBLIC}.git"
-    )
-    assert (
-        release.public_url("https://github.com/Me/x.git")
-        == f"https://github.com/{release.PUBLIC}.git"
-    )
     with pytest.raises(release.Refused):
         release.slug_of("https://gitlab.com/Me/x.git")
+    assert release.REPOSITORY == "Chill-Division/PHASE-Control"
+    assert release.origin_refusal("Chill-Division/PHASE-Control") is None
+    assert release.origin_refusal("chill-division/phase-control") is None
+    why = release.origin_refusal("ChillingSilence/PHASE-Control")
+    assert why.startswith(
+        "origin is ChillingSilence/PHASE-Control, but releases are made on"
+        " Chill-Division/PHASE-Control."
+    )
+    assert (
+        "git remote set-url origin git@github.com:Chill-Division/PHASE-Control.git"
+        in why
+    )
+
+
+@pytest.mark.parametrize(
+    "argv", [["1.10.1", "--public"], ["--sync"], ["--sync", "--dry-run"]]
+)
+def test_the_second_step_is_gone_and_says_so(argv, capsys):
+    with pytest.raises(SystemExit):
+        release.main(argv)
+    assert "--public and --sync are gone" in capsys.readouterr().err
