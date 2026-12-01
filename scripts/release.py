@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Release this repository in one command.
 
-    python scripts/release.py 2.25.0             # release it here; the boxes that track it update
-    python scripts/release.py 2.25.0 --public    # then the same commit, for everyone else
-    python scripts/release.py 2.25.0 --dry-run   # either one: show what it would do, change nothing
+    python scripts/release.py 2.25.0             # release it: every box that tracks it updates
+    python scripts/release.py 2.25.0 --dry-run   # show what it would do, change nothing
     python scripts/release.py 1.0.0 --start-again   # once: a lower number, never used before
-    python scripts/release.py --sync             # commits that ship nothing, to everyone, no release
 
-The first form releases `main` as it is, once the Validate workflow has passed on it. It dates the
+It releases `main` as it is, once the Validate workflow has passed on it. It dates the
 Unreleased sections of CHANGELOG.md, the controller's CHANGELOG.md and WHATS_NEW.md as this version,
 sets the version in manifest.json, const.py, the controller's config.yaml and the README badge,
 checks the result with the version and notes tests, commits it as "release: <version>", tags it
@@ -17,14 +15,10 @@ Numbers only go up. `--start-again` releases a lower one instead, as 1.0.0 follo
 number the changelog already has. What's new then keeps only the releases numbered up to it, since
 the dashboard orders them by number; the changelogs keep everything.
 
-`--public` takes that tagged commit, unchanged, once Validate has passed on it too, to the main
-branch of PUBLIC (only ever a fast-forward) and publishes the same release there. Nothing is
-rebuilt: the commit everyone else gets is the one the boxes tracking this repository ran.
-
-`--sync` takes main as it is to PUBLIC's main between releases, once Validate has passed on it (a
-fast-forward, with no version and no release), when nothing since changes what a box installs: the
-README, the docs, the pictures, the scripts and the tests go, and so do the app's changelog, docs
-and pictures, which the Supervisor only shows; the integration and the app wait for a release.
+It releases on REPOSITORY, the one repository every box installs from, and refuses when origin is
+any other. Until December 2026 releases went to ChillingSilence/PHASE-Control first, where the
+maintainer's rooms tried them, and `--public` then took them to REPOSITORY (`--sync` took commits
+that ship nothing). That second step went when REPOSITORY became the only one.
 
 It needs git, an authenticated GitHub CLI (`gh auth login`) and pytest. docs/RELEASING.md says
 when to run it.
@@ -47,22 +41,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import release_notes  # noqa: E402
 
-PUBLIC = "Chill-Division/PHASE-Control"
+# The repository releases are made on, the one every box installs from
+REPOSITORY = "Chill-Division/PHASE-Control"
 BRANCH = "main"
 WORKFLOW = "ci-validate.yml"
 FIXES = "Bug fixes and improvements."
-# What a box installs: the integration (HACS, from a release) and the app, which the Supervisor
-# builds from the main branch it tracks. A change to either reaches people only as a release.
-SHIPPED = ("custom_components/", "addons/f2_control/")
-# In the app's folder, what the Supervisor only shows (its changelog, documentation and pictures)
-# and the controller's tests: none of it goes into the image a box builds.
-SHOWN_ONLY = (
-    "addons/f2_control/CHANGELOG.md",
-    "addons/f2_control/DOCS.md",
-    "addons/f2_control/icon.png",
-    "addons/f2_control/logo.png",
-    "addons/f2_control/tests/",
-)
 
 MANIFEST = "custom_components/crop_steering/manifest.json"
 CONST = "custom_components/crop_steering/const.py"
@@ -248,11 +231,16 @@ def slug_of(url: str) -> str:
     return match.group(1)
 
 
-def public_url(origin_url: str) -> str:
-    """PUBLIC, reached the way origin is (SSH or HTTPS), so the same credentials push to it."""
-    if origin_url.startswith("git@"):
-        return f"git@github.com:{PUBLIC}.git"
-    return f"https://github.com/{PUBLIC}.git"
+def origin_refusal(slug: str) -> str | None:
+    """Why a release can't be made from this origin, or None. Releases are made on REPOSITORY
+    alone. A clone still pointing at another repository (ChillingSilence/PHASE-Control, the first
+    stop until December 2026) would release where boxes no longer install from."""
+    if slug.lower() == REPOSITORY.lower():
+        return None
+    return (
+        f"origin is {slug}, but releases are made on {REPOSITORY}. Point origin there first:"
+        f" git remote set-url origin git@github.com:{REPOSITORY}.git"
+    )
 
 
 def ci_verdict(runs: list[dict], sha: str) -> str | None:
@@ -300,45 +288,6 @@ def publish_release(slug: str, version: str, changelog: str) -> str:
     return json.loads(created)["html_url"]
 
 
-def fast_forward_refusal(there: str | None, behind: bool, target: str) -> str | None:
-    """Why PUBLIC's main cannot move to `target` (it has no main yet, `there` is None, or is
-    `behind` it), or None. Only a fast-forward goes: a commit made straight on PUBLIC is not in
-    `target`, and moving the main past it would drop it."""
-    if there is None or behind:
-        return None
-    return (
-        f"{PUBLIC} {BRANCH} ({there[:12]}) has a commit that {target} does not, and only a"
-        " fast-forward goes. A commit made straight on the public repository comes here first, in"
-        " a pull request based on it; then the next release, or --sync, takes it public."
-    )
-
-
-def public_main(public: str) -> str | None:
-    """PUBLIC's main, fetched here so it can be compared, or None when it has none yet."""
-    listed = run("git", "ls-remote", public, f"refs/heads/{BRANCH}").split()
-    if not listed:
-        return None
-    run("git", "fetch", "--quiet", public, f"refs/heads/{BRANCH}")
-    return listed[0]
-
-
-def is_behind(there: str, sha: str) -> bool:
-    return not subprocess.run(["git", "merge-base", "--is-ancestor", there, sha], cwd=ROOT).returncode
-
-
-def sync_refusal(changed: list[str]) -> str | None:
-    """Why these changed files cannot go to PUBLIC's main without a release, or None. The
-    Supervisor builds the app from that main, so a change to it would reach every box that installs
-    or rebuilds the app, under the last released number; the integration's wait for a release too."""
-    shipped = sorted(
-        path for path in changed if path.startswith(SHIPPED) and not path.startswith(SHOWN_ONLY)
-    )
-    if not shipped:
-        return None
-    more = f" and {len(shipped) - 1} more" if len(shipped) > 1 else ""
-    return f"{shipped[0]}{more} ship to boxes: release them instead (release.py <version>)"
-
-
 def release_exists(slug: str, tag: str) -> bool:
     found = subprocess.run(
         ["gh", "api", f"repos/{slug}/releases/tags/{tag}"],
@@ -375,12 +324,15 @@ def checks_pass() -> bool:
     return result.returncode == 0
 
 
-# --------------------------------------------------------------------------- the two steps
+# --------------------------------------------------------------------------- the release
 def release_here(version: str, dry_run: bool, start_again: bool = False) -> None:
     version_tuple(version)
     tag = f"v{version}"
     run("git", "fetch", "--quiet", "--tags", "origin", BRANCH)
     slug = slug_of(run("git", "remote", "get-url", "origin"))
+    why = origin_refusal(slug)
+    if why:
+        raise Refused(why)
     if run("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
         if release_exists(slug, tag):
             raise Refused(
@@ -453,10 +405,7 @@ def release_here(version: str, dry_run: bool, start_again: bool = False) -> None
         raise
     url = publish_release(slug, version, after[CHANGELOG])
     print(f"Released {version} on {slug}: {url}")
-    print(
-        "Boxes that track this repository are offered it now. When it has run well there:\n"
-        f"  python scripts/release.py {version} --public"
-    )
+    print("Every box that tracks this repository is offered it now.")
     if start_again:
         print(
             f"HACS offers {version} to no box on {now}, a higher number: there, Redownload in "
@@ -464,108 +413,31 @@ def release_here(version: str, dry_run: bool, start_again: bool = False) -> None
         )
 
 
-def release_public(version: str, dry_run: bool) -> None:
-    version_tuple(version)
-    run("git", "fetch", "--quiet", "--tags", "origin")
-    origin = run("git", "remote", "get-url", "origin")
-    slug = slug_of(origin)
-    tag = f"v{version}"
-    if not run("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
-        raise Refused(
-            f"{tag} is not released on {slug} yet: run without --public first"
-        )
-    sha = run("git", "rev-parse", f"{tag}^{{commit}}")
-    require_ci(slug, sha)
-    if subprocess.run(["gh", "api", f"repos/{PUBLIC}"], capture_output=True).returncode:
-        raise Refused(f"{PUBLIC} does not exist (or this login cannot see it)")
-    if release_exists(PUBLIC, tag):
-        raise Refused(f"{tag} is already released on {PUBLIC}")
-    there = public_main(public_url(origin))
-    why = fast_forward_refusal(there, there is not None and is_behind(there, sha), tag)
-    if why:
-        raise Refused(why)
-    changelog = run("git", "show", f"{tag}:{CHANGELOG}")
-    if dry_run:
-        print(f"Would push {sha[:12]} ({tag}) to {PUBLIC} {BRANCH}, and publish:\n")
-        print(release_notes.notes(changelog, version, f"https://github.com/{PUBLIC}"))
-        return
-    # No "+": git refuses anything but a fast-forward of the public main. Pushing again after a
-    # run that stopped before publishing changes nothing, and the release is then published.
-    run(
-        "git",
-        "push",
-        "--atomic",
-        public_url(origin),
-        f"{sha}:refs/heads/{BRANCH}",
-        f"refs/tags/{tag}",
-    )
-    url = publish_release(PUBLIC, version, changelog)
-    print(f"Released {version} on {PUBLIC}: {url}")
-
-
-def release_sync(dry_run: bool) -> None:
-    run("git", "fetch", "--quiet", "origin", BRANCH)
-    origin = run("git", "remote", "get-url", "origin")
-    slug = slug_of(origin)
-    sha = run("git", "rev-parse", f"origin/{BRANCH}")
-    if subprocess.run(["gh", "api", f"repos/{PUBLIC}"], capture_output=True).returncode:
-        raise Refused(f"{PUBLIC} does not exist (or this login cannot see it)")
-    public = public_url(origin)
-    there = public_main(public)
-    if there is None:
-        raise Refused(f"{PUBLIC} has no {BRANCH} yet: its first release makes it (--public)")
-    if there == sha:
-        print(f"{PUBLIC} {BRANCH} is {sha[:12]} already: nothing to take")
-        return
-    why = fast_forward_refusal(there, is_behind(there, sha), f"{BRANCH} here")
-    if why:
-        raise Refused(why)
-    why = sync_refusal(run("git", "diff", "--name-only", there, sha).splitlines())
-    if why:
-        raise Refused(why)
-    require_ci(slug, sha)
-    commits = run("git", "log", "--oneline", f"{there}..{sha}")
-    if dry_run:
-        print(f"Would push {sha[:12]} to {PUBLIC} {BRANCH}, with no release:\n{commits}")
-        return
-    # No "+": git refuses anything but a fast-forward.
-    run("git", "push", public, f"{sha}:refs/heads/{BRANCH}")
-    print(f"Pushed {BRANCH} ({sha[:12]}) to {PUBLIC}, with no release:\n{commits}")
-
-
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("version", nargs="?", help="the new version, e.g. 2.25.0")
-    parser.add_argument(
-        "--public", action="store_true", help=f"release a tagged version on {PUBLIC}"
-    )
     parser.add_argument("--dry-run", action="store_true", help="change nothing")
     parser.add_argument(
         "--start-again",
         action="store_true",
         help="release a number below the last one, never used before (1.0.0 after 2.37.1)",
     )
+    # Gone with the second repository, kept only to say so
     parser.add_argument(
-        "--sync",
-        action="store_true",
-        help=f"take main to {PUBLIC} with no release, when nothing that ships changed",
+        "--public", "--sync", dest="retired", action="store_true", help=argparse.SUPPRESS
     )
     args = parser.parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8")  # the notes may carry emoji
-    if args.sync:
-        if args.version or args.public or args.start_again:
-            parser.error("--sync takes no version and goes alone (with --dry-run if you like)")
-        release_sync(args.dry_run)
-        return
+    if args.retired:
+        parser.error(
+            f"--public and --sync are gone. {REPOSITORY} is the only repository, and a release"
+            " there is for everyone (docs/RELEASING.md)"
+        )
     if not args.version:
-        parser.error("the version to release, e.g. 2.25.0 (or --sync)")
-    version = args.version.removeprefix("v")
-    if args.public:
-        release_public(version, args.dry_run)
-    else:
-        release_here(version, args.dry_run, args.start_again)
+        parser.error("the version to release, e.g. 2.25.0")
+    sys.stdout.reconfigure(encoding="utf-8")  # the notes may carry emoji
+    release_here(args.version.removeprefix("v"), args.dry_run, args.start_again)
 
 
 if __name__ == "__main__":

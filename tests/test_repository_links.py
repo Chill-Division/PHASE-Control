@@ -42,7 +42,7 @@ def _constant(path, name):
 
 
 def test_releases_go_to_the_public_repository_by_its_name():
-    assert _constant("scripts/release.py", "PUBLIC") == PUBLIC
+    assert _constant("scripts/release.py", "REPOSITORY") == PUBLIC
 
 
 def test_what_ships_links_to_the_public_repository():

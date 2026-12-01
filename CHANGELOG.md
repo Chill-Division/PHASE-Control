@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Such a zone is now planned with 3, until a ramp shows less, and its log says so and where to look.
   Expect its maintenance trigger to drop well under its peak, and its maintenance shots to stop in
   the afternoon. A zone that has learned a gain keeps it.
+- **One repository.** Pull requests and releases now happen on Chill-Division/PHASE-Control alone,
+  so a release reaches every room at once. Nothing changes for a room installed from it.
 
 ### 🔧 Technical notes
 
@@ -43,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - State: a ramp entry may carry `steep`. Entries saved by 1.10.0 and before have none, load as saved
   and are judged as before. `test_state_migration.py`.
 - Docs: `HOW_IT_WORKS.md`.
+- Release: `scripts/release.py <version>` releases on `Chill-Division/PHASE-Control`
+  (`REPOSITORY`, was `PUBLIC`) and refuses when `origin` is any other repository
+  (`origin_refusal`). `--public` and `--sync` went with `ChillingSilence/PHASE-Control`, the first
+  stop until December 2026, and say so if given. `docs/RELEASING.md`, CLAUDE.md, CONTRIBUTING.md
+  and `docs/INSTALL.md` (moving a box installed from it) say how it works now.
 
 ## [1.10.0] - 2026-11-28
 
