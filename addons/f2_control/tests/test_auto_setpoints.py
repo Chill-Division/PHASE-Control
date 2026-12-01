@@ -180,6 +180,67 @@ def test_learned_state_survives_a_restart():
     assert au.restore({"peak": "garbage", "ramp": 7}) == au.fresh()  # a corrupt file never crashes the engine
 
 
+# ------------------------------------------------------------------ a zone too steep to believe
+GR2_RATES = dict(day_rate=0.6, night_rate=1.1, day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
+GR2 = dict(p1_target_vwc=86.2, field_capacity=88.2, p2_vwc_threshold=84.7, p3_emergency_vwc_threshold=45.0,
+           p2_shot_size=3.0)
+GR2_DAY = dict(lights_on_h=7, lights_off_h=20, shots_today=3, dryback_pct=40.0, p0_wait_min=60, p1_shot_pct=5.0,
+               p1_gap_min=13, start_vwc=73.7, generative=True)
+
+
+def _gr2_morning(learn):
+    """GR2's ramp on 30 Nov 2026 as the controller drives it: each shot settles the one before it at the
+    reading right before it, and the engine ends the ramp at its 86.2% target."""
+    au.new_day(learn, "2026-11-30", 73.7)
+    for k, (vwc, pct) in enumerate([(73.7, 2.5), (85.7, 2.8), (86.0, 3.0)]):
+        au.shot(learn, "P1", pct, vwc, T0 + k * 14 * MIN)
+    return au.ramp_outcome(learn, "P2", 86.2)
+
+
+def test_a_zone_whose_ramp_shots_with_room_all_read_too_steep_is_planned_with_the_most_believed_gain():
+    """GR2, 27 Nov to 1 Dec 2026: each morning one 2.5% shot lifted it from about 74% to 86%, 4.8 points
+    a 1% shot, and the ramp's later shots started at its 86.2% peak. With no gain it had no day plan:
+    its maintenance trigger sat 1.5 points under its peak all day, nothing stopped the maintenance shots
+    for the dryback, and its dawn reading was under the trigger, so P0 was skipped every morning."""
+    learn = dict(au.fresh(), peak=86.2, hold_days=2, **GR2_RATES)
+    assert _gr2_morning(learn) == "short"
+    assert learn["ramp"][0]["steep"] == 4.8 and "steep" not in learn["ramp"][1]  # the second had no room
+    assert learn["gain"] == au.GAIN_MAX and au.model(learn) is not None
+    watering = dict(GR2_DAY, minutes_since_lights_on=60)
+    day = au.wanted(learn, GR2, vwc=86.2, phase="P2", plan_ctx=watering)
+    night = au.wanted(learn, GR2, vwc=80.0, phase="P3", plan_ctx=dict(GR2_DAY, minutes_since_lights_on=None))
+    assert day["p2_vwc_threshold"] == round(86.2 - au.GAIN_MAX * 3.0, 1) == 77.2  # one maintenance shot's lift
+    assert night["p2_vwc_threshold"] == round(86.2 * 0.6 - 2.0, 1) == 49.7  # under the dryback's end: P0 runs
+    _recipe, plan = au.day_plan(learn, GR2, watering)
+    assert au.clock(plan.p2_stop_h) == "13:30"  # generative: maintenance may stop from the middle of the day
+    # What the zone had before: no plan, and the default band, day and night.
+    without = dict(learn, gain=None)
+    assert au.day_plan(without, GR2, watering) is None
+    assert au.wanted(without, GR2, vwc=86.2, phase="P2", plan_ctx=watering)["p2_vwc_threshold"] == 84.7
+
+
+def test_a_zone_that_has_a_gain_keeps_it_and_a_steep_shot_is_still_not_believed():
+    learn = dict(au.fresh(), peak=86.2, hold_days=2, gain=0.6, **GR2_RATES)
+    assert _gr2_morning(learn) == "short"
+    assert learn["ramp"][0]["steep"] == 4.8 and learn["gain"] == 0.6
+
+
+def test_a_ramp_that_teaches_a_gain_it_believes_is_not_overruled_by_its_steep_shot():
+    # A probe that reads a shot late: the first one it shows carries the water of those before it.
+    learn = au.fresh()
+    _ramp(learn, [12.0, 1.8, 1.8, 0.1, 0.1], start=60.0)  # 12 points from a 3% shot: 4 a 1% shot
+    assert au.ramp_outcome(learn, "P1") == "plateau"
+    assert learn["ramp"][0]["steep"] == 4.0
+    assert 0.55 < learn["gain"] < 0.65  # the 1.8-point shots taught it, not GAIN_MAX
+
+
+def test_a_suspect_ramp_teaches_no_gain_however_steep_its_shots():
+    learn = dict(au.fresh(), peak=86.2)
+    _ramp(learn, [12.0, 0.1, 0.1], start=60.0)  # one steep shot, then flat 14 points under its known peak
+    assert au.ramp_outcome(learn, "P2", 72.2) == "suspect"  # delivery or the probe, not the zone
+    assert learn["ramp"][0]["steep"] == 4.0 and learn["gain"] is None
+
+
 # ------------------------------------------------------------------ what gets written
 CURRENT = dict(p1_target_vwc=40.0, field_capacity=55.0, p2_vwc_threshold=34.0, p3_emergency_vwc_threshold=22.0, p2_shot_size=3.0)
 

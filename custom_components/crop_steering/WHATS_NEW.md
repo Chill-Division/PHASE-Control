@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- Auto setpoints now plans the afternoon dryback for a zone whose first morning shot fills it, instead of keeping that zone just under its peak all day.
+
 ## 1.10.0 - 2026-11-28
 
 - Each zone in a room on one valve now dries back from its own peak, and the Overnight dryback card shows tonight's line from the day's real peak.

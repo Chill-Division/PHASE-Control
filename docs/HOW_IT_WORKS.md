@@ -140,7 +140,10 @@ off. It never touches the rescue level, the dryback target or any timing.
 
 - **What a shot keeps.** For each shot, the rise that is still there 20 minutes later (or just before
   the next shot). The first minutes after a shot read the water still draining, not what the substrate
-  kept.
+  kept. A rise of more than 3 points for each 1% of shot isn't believed: a probe that sees the whole
+  substrate reads at most 1. A zone whose ramp shots with room all read that steep (a probe under a
+  dripper, or a pot size or plant count set larger than the substrate) is planned with 3 until a ramp
+  shows less, and its log says so.
 - **How fast the zone dries,** by day and by night, from quiet spells at least 30 minutes after a
   shot. Each morning, the learned rate moves 30% of the way toward the grow day just gone, so one odd
   day doesn't swing it.
@@ -148,12 +151,13 @@ off. It never touches the rescue level, the dryback target or any timing.
   reached its peak: that becomes the peak target. It is held for 3 days, then tried 1 point higher. A
   ramp that reaches its target while still climbing aims a point higher the next day.
 
-Until it has two days of each drying rate, it only keeps the peak target and the maintenance trigger
-near the zone's peak; the day plan below starts after that. A ramp is judged once it is over: one
-that ended well under a peak the zone has reached before, or never lifted the reading, looks like a
-delivery or probe problem. Nothing is learned or changed, and the zone's Auto line says to check the
-dripper, line and probe. Flat shots partway through a ramp are not judged on their own: water can take
-half an hour to reach a probe, and a ramp can sit flat for a few shots before it climbs again.
+Until it knows what a shot keeps and has two days of each drying rate, it only keeps the peak target
+and the maintenance trigger near the zone's peak; the day plan below starts after that. A ramp is
+judged once it is over: one that ended well under a peak the zone has reached before, or never lifted
+the reading, looks like a delivery or probe problem. Nothing is learned or changed, and the zone's
+Auto line says to check the dripper, line and probe. Flat shots partway through a ramp are not judged
+on their own: water can take half an hour to reach a probe, and a ramp can sit flat for a few shots
+before it climbs again.
 
 ### How it plans the day
 

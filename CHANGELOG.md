@@ -10,6 +10,40 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **Auto setpoints plans a zone whose first ramp shot fills it.** Auto setpoints doesn't believe a
+  shot that lifts a zone more than 3 points for each 1% of shot, and a zone whose every ramp shot
+  with room read that steep never learned how much a shot lifts it. Without that it had no day plan:
+  its maintenance trigger sat 1.5 points under its peak all day, nothing stopped the maintenance
+  shots for the dryback, and the next dawn was too wet for the first shot to show anything else.
+  Such a zone is now planned with 3, until a ramp shows less, and its log says so and where to look.
+  Expect its maintenance trigger to drop well under its peak, and its maintenance shots to stop in
+  the afternoon. A zone that has learned a gain keeps it.
+
+### 🔧 Technical notes
+
+- Controller, `auto_setpoints`: the gain's believable top, 3.0 points per 1%, is now `GAIN_MAX`.
+  `_settle` marks a ramp shot that would teach the gain (not flat, fired more than
+  `GAIN_HEADROOM_PTS` under the peak) but reads over `GAIN_MAX` with `steep`, its points per 1%, on
+  its ramp entry, and still learns nothing from it. `ramp_outcome`, deciding plateau, reached or
+  short (never suspect), calls `_seed_gain`: a zone whose gain is still None after a ramp with a
+  steep shot takes `GAIN_MAX`. A believable shot in the same ramp sets the gain first, so a steep
+  one never overrules it, and a gain learned before is kept. The seeded gain completes `model()`
+  once the drying rates are known, so `day_plan` and `setpoint_supervisor.desired` schedule the
+  maintenance trigger (the peak less `GAIN_MAX` times the P2 shot size, then under the dryback's end
+  after the planned stop), where `wanted` held `DEFAULT_BAND_PTS` under the peak. GR2 log, 27 Nov to
+  1 Dec 2026: each morning one 2.5% shot lifted it from about 74% to 86% (4.8 points per 1%) and the
+  ramp's later shots started within 2 points of its 86.2% peak, so its trigger sat at 84.7% day and
+  night, P0 was skipped every morning and it dried back about 15% against a 40% target. On its
+  30 Nov ramp the trigger is now 77.2% while it waters, maintenance stops at 13:30 (generative) or
+  17:00 (vegetative), and 49.7% after. `test_auto_setpoints.py`.
+- Controller: `_auto_tick` says once, when the ramp's end seeds the gain, the steepest shot, the
+  gain it plans with and what reads that steep. `test_auto_setpoints_runtime.py`.
+- State: a ramp entry may carry `steep`. Entries saved by 1.10.0 and before have none, load as saved
+  and are judged as before. `test_state_migration.py`.
+- Docs: `HOW_IT_WORKS.md`.
+
 ## [1.10.0] - 2026-11-28
 
 Integration and controller **1.10.0**.
