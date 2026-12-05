@@ -1,3 +1,7 @@
+# Unreleased
+
+- The vitals notification no longer shows text struck through in a room with two zones or more.
+
 # 1.11.0
 
 Pair with integration 1.11.0.

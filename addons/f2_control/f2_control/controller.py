@@ -6475,8 +6475,10 @@ class Controller:
                         # As the dashboard reads it: whole mL below a litre, litres to two places from
                         # one up, judged by the mL as shown (999.6 mL is 1.00 L, not "1000 mL").
                         water = f"{ml:.0f} mL/plant day" if round(ml) < 1000 else f"{ml / 1000:.2f} L/plant day"
+                # ≈, never ~: Home Assistant shows the notification as Markdown, where the text between
+                # two tildes is struck through, from the first zone's peak to the next zone's.
                 lines.append(
-                    f"{indent}Z{z} {d['phase']}: VWC {vwc} EC {ec} (FC~{fc}) | {water} | last {ago}"
+                    f"{indent}Z{z} {d['phase']}: VWC {vwc} EC {ec} (FC≈{fc}) | {water} | last {ago}"
                 )
                 if predictions and z in waiting:
                     upcoming = next_text(*waiting[z])

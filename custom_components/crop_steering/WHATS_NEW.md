@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- Bug fixes and improvements.
+
 ## 1.11.0 - 2026-12-05
 
 - Settings → Cards makes cards for your Home Assistant dashboards that show what's next in each room, when a reservoir needs refilling, and what needs you.
