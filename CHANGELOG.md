@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.11.1] - 2026-12-06
+
+Integration and controller **1.11.1**.
 
 - **The vitals notification can be turned off.** Settings → General → Notifications has a Vitals
   notification choice for each room, on until switched off. Off leaves the room out of the

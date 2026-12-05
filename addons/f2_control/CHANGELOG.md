@@ -1,4 +1,6 @@
-# Unreleased
+# 1.11.1
+
+Pair with integration 1.11.1.
 
 - A room whose Vitals Notification switch is off (Settings → General → Notifications) is left out of the vitals notification and its phone push. With every room off none is sent, and the last one is taken down. Alerts come as before.
 - The vitals notification no longer shows text struck through in a room with two zones or more.
