@@ -2,7 +2,7 @@
 
 Use **Overview** to check a room and **Irrigation strategy** for **Today** and **Schedule**. Today shows the current zone targets; Schedule edits the dated strategy. Select the room before editing; zone numbers belong to that room.
 
-On a tablet or a computer the sections run down the left: Overview, Strategy (the irrigation strategy), Insights, Feed, then Settings and Help. With more than one room, a computer lists the rooms beside them, each with a small clock of its day, its mode and its status; a tablet or a phone shows them as chips across the top. A phone has tabs along the bottom: Overview, Strategy, Insights, Feed and **More**, which holds Settings, Rooms & hardware, Help, the tour, recent activity and the versions. Where a section holds more than one page, tabs across its top choose it.
+On a tablet or a computer the sections run down the left: Overview, Strategy (the irrigation strategy), Insights, Feed, then Settings and Help. With more than one room, a computer lists the rooms beside them, each with a small clock of its day, its mode and its status; a tablet or a phone shows them as chips across the top. A phone has tabs along the bottom: Overview, Strategy, Insights, Feed and **More**, which holds Settings, Rooms & hardware, Cards, Help, the tour, recent activity and the versions. Where a section holds more than one page, tabs across its top choose it.
 
 Why a zone did what it did, in plain words: [How it works](HOW_IT_WORKS.md).
 
@@ -12,7 +12,7 @@ Why a zone did what it did, in plain words: [How it works](HOW_IT_WORKS.md).
 | Strategy | Today, Schedule                                                        |
 | Insights | Zone, Water, Compare runs, Activity                                    |
 | Feed     | Reservoir and Recipes (once a reservoir is mapped), Stock tanks        |
-| Settings | General, Rooms & hardware                                              |
+| Settings | General, Rooms & hardware, Cards                                       |
 | Help     | Terms & phases, error codes, What's new, the tour, the running versions |
 
 New installation? Start with [Install, upgrade and rollback](INSTALL.md). The first time anyone opens the dashboard on a new installation, a short tour walks through it: the Overview, the Irrigation strategy, Feed, Settings' Rooms & hardware and its test shot, and how to set the room to Steering. It starts by itself once; **Help → Take the tour** starts it again at any time.
@@ -241,6 +241,16 @@ The dashboard is **Light** unless you choose otherwise in **Settings → General
 **Settings → General → Refills → Refill *room*'s reservoir**, for a room that can refill in an installation with more than one room: **One at a time**, the default, or **Alongside other rooms**. One at a time, the room's reservoir never takes fresh water while another room's does, and a refill due waits for the other's fill to end: rooms that share a water supply need it, since two fills at once each get less water than their doses are mixed for. Two rooms fill together only when both are set alongside. It is the room's (`switch.crop_steering_<prefix>refill_one_at_a_time`).
 
 **Settings → General → Notifications → Include room predictions in informational notifications** puts, under each zone of the controller's vitals notification, what the controller will do next, as the zone's Next: line on the dashboard says it. It is on until you switch it off, and it is the room's (`switch.crop_steering_<prefix>notify_predictions`).
+
+**Settings → Cards** makes cards for your own Home Assistant dashboards. Pick a card, its look and its rooms, then **Copy**. In Home Assistant, edit a dashboard, add a card, pick **Manual** and paste it in. They are Home Assistant's own Markdown cards, so nothing needs installing, and the controller app keeps what they read up to date.
+
+- **Next up** gives each room's next event, a shot or a phase change, whichever comes first, and when. A time predicted from how fast the zone is drying is marked ≈, and can differ from the Overview's Coming up by a few minutes.
+- **Reservoir refills** gives when each reservoir gets down to its minimum, worked out from how fast its level went down in the last day, as the Reservoir card does. Only a room whose reservoir level is set up can have one.
+- **Room at a glance** gives each zone's phase, VWC, EC and water today, then the room's next event and what needs you.
+- **Needs you** lists what needs someone in every room picked, the most urgent first.
+- **Today's water** gives each room's litres and shots this grow-day.
+
+Each card comes in Home Assistant's own look, which follows the theme, or in PHASE Control's colours for a dark or a light dashboard. A card can't tell which theme it's shown in, so pick the one that matches. The card tells the time on the clock this browser uses. When a room's controller stops or hasn't reported for 10 minutes, its cards say so. A card names the rooms as they are named when it is copied, so copy it again after renaming a room.
 
 After an update, the first person to open the dashboard sees **What's new**: the main changes of every release this installation had not yet shown, in a few plain lines each, with a link to the full release notes. It shows once for everyone, never on a new installation, and **Help → What's new** opens the latest releases again at any time.
 
