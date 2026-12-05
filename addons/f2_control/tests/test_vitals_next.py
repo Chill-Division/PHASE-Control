@@ -117,19 +117,36 @@ def test_p3_under_the_rescue_level_says_when_the_next_rescue_may_fire():
 # ---------------------------------------------------------------- the notification
 def test_one_room_watering_no_clock_no_live_line_and_what_comes_next():
     assert _vitals() == [
-        "Z1 P2: VWC 84% EC 0.5 (FC~—) | 0.0L day | last never",
+        "Z1 P2: VWC 84% EC 0.5 (FC≈—) | 0.0L day | last never",
         "Next: shot when VWC < 70% (now 84.1%) · dilution if pwEC > 3.84 (now 0.5) · P3 by 17:36",
     ]
 
 
 def test_with_predictions_switched_off_only_the_zone_line():
     lines = _vitals({KILL: ("on", {}), PREDICT: ("off", {})})
-    assert lines == ["Z1 P2: VWC 84% EC 0.5 (FC~—) | 0.0L day | last never"]
+    assert lines == ["Z1 P2: VWC 84% EC 0.5 (FC≈—) | 0.0L day | last never"]
 
 
 def test_a_zone_the_controller_has_nothing_to_say_about_gets_no_next_line():
-    assert _vitals(waiting=[]) == ["Z1 P2: VWC 84% EC 0.5 (FC~—) | 0.0L day | last never"]
-    assert _vitals(waiting=None) == ["Z1 P2: VWC 84% EC 0.5 (FC~—) | 0.0L day | last never"]
+    assert _vitals(waiting=[]) == ["Z1 P2: VWC 84% EC 0.5 (FC≈—) | 0.0L day | last never"]
+    assert _vitals(waiting=None) == ["Z1 P2: VWC 84% EC 0.5 (FC≈—) | 0.0L day | last never"]
+
+
+def test_two_zones_with_a_peak_strike_nothing_through():
+    # Home Assistant shows the notification as Markdown: a ~ before each zone's peak struck the text
+    # through from Z1's peak to Z2's (a two-zone room in P1, 6 Dec 2026).
+    hardware = {**HARDWARE, "valves": {"1": "switch.v1", "2": "switch.v2"}}
+    c, fake = _build({"num_zones": 2, "hardware": hardware}, states={KILL: ("on", {}), PREDICT: ("off", {})})
+    for zone in (1, 2):
+        c.rooms[0].state[zone]["peak"] = 86.2
+    c._maybe_notify({"default": {1: {"phase": "P1", "vwc": 87.0, "ec": 2.3},
+                                 2: {"phase": "P1", "vwc": 85.0, "ec": 1.6}}}, NOW)
+    (message,) = [d["message"] for dom, svc, d in fake.calls if dom == "persistent_notification"]
+    assert "~" not in message
+    assert message.splitlines() == [
+        "Z1 P1: VWC 87% EC 2.3 (FC≈86) | 0.0L day | last never",
+        "Z2 P1: VWC 85% EC 1.6 (FC≈86) | 0.0L day | last never",
+    ]
 
 
 def test_watering_off_is_said():
@@ -149,9 +166,9 @@ def test_several_rooms_are_named_and_a_warning_leads():
     assert message.splitlines() == [
         "⚠️ 2 setpoint(s) missing → engine defaults",
         f"{c.instance_name}",
-        "  Z1 P2: VWC 84% EC 0.5 (FC~—) | 0.0L day | last never",
+        "  Z1 P2: VWC 84% EC 0.5 (FC≈—) | 0.0L day | last never",
         "veg (watering off)",
-        "  Z1 P1: VWC 60% EC 1.2 (FC~—) | 0.0L day | last never",
+        "  Z1 P1: VWC 60% EC 1.2 (FC≈—) | 0.0L day | last never",
     ]
 
 

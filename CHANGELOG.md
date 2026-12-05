@@ -10,6 +10,19 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **The vitals notification no longer strikes text through.** In a room with two zones or more,
+  Home Assistant showed everything from the first zone's peak to the next zone's struck through.
+  It now reads in full.
+
+### 🔧 Technical notes
+
+- Controller: `_maybe_notify` writes each zone's peak as `FC≈86`, where it wrote `FC~86`. Home
+  Assistant shows a persistent notification as Markdown, which strikes through the text between
+  two tildes, so the `~` of one zone's line and the next zone's struck out everything between them.
+  The phone push carries the same text. `test_vitals_next.py`.
+
 ## [1.11.0] - 2026-12-05
 
 Integration and controller **1.11.0**.
