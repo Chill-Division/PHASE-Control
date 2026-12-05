@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.11.0] - 2026-12-05
+
+Integration and controller **1.11.0**.
 
 - **Cards for your Home Assistant dashboards.** Settings → Cards makes five cards to paste into any
   Home Assistant dashboard: Next up, Reservoir refills, Room at a glance, Needs you and Today's
