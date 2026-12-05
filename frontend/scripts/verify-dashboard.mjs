@@ -248,6 +248,7 @@ try {
     ["stock", "Feed", "Stock tanks"],
     ["settings", "Settings", "General"],
     ["setup", "Settings", "Rooms & hardware"],
+    ["cards", "Settings", "Cards"],
     ["help", "Help"],
   ];
   for (const [route, title, tab] of routes)
@@ -2175,6 +2176,42 @@ try {
       [...document.querySelectorAll('[aria-pressed="true"]')].some((b) => b.textContent.includes("Included")),
     );
     await axe("settings notifications");
+  });
+  await check("settings: a card for Home Assistant, in its look, for the rooms picked, copied", async () => {
+    // Cards like PISTIL's, in PHASE Control's colours, set up in Settings → Cards and pasted
+    // straight into a Home Assistant dashboard.
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+    await go("cards");
+    const code = page.getByRole("region", { name: "The card, to paste into Home Assistant" });
+    await expectVisible(code);
+    const card = (name) =>
+      page.getByRole("group", { name: "Card", exact: true }).getByRole("button", { name, exact: true });
+    const look = (name) =>
+      page.getByRole("group", { name: "Its look", exact: true }).getByRole("button", { name, exact: true });
+    // The demo is light: until one is picked, the PHASE look for a light dashboard.
+    assert.equal(await look("PHASE Control, light").getAttribute("aria-pressed"), "true");
+    assert.match(await code.textContent(), /^type: markdown\ncontent: \|-\n/);
+    assert.match(await code.textContent(), /next_event/);
+    await look("Home Assistant's own").click();
+    assert.match(await code.textContent(), /^type: markdown\ntitle: Next up\n/);
+    // A reservoir's refill needs its level: Flower 1 has no reservoir, Flower 2 refills itself.
+    await card("Reservoir refills").click();
+    const room = (name) => page.locator(".card-room").filter({ hasText: name });
+    assert.equal(await room("Flower 1").getByRole("checkbox").isDisabled(), true);
+    await expectVisible(room("Flower 1").getByText("No reservoir level set up"));
+    await expectVisible(room("Flower 2").getByText("Refills itself"));
+    assert.match(await code.textContent(), /refill_needed_by/);
+    assert.doesNotMatch(await code.textContent(), /"Flower 1"/);
+    await card("Needs you").click();
+    await room("Flower 2").getByRole("checkbox").uncheck();
+    assert.doesNotMatch(await code.textContent(), /"Flower 2"/);
+    assert.match(await code.textContent(), /"Flower 1"/);
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await expectVisible(page.getByRole("status").filter({ hasText: "Copied. Paste it into a Manual card." }));
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await code.textContent());
+    await room("Flower 1").getByRole("checkbox").uncheck();
+    await expectVisible(page.getByText("Pick a room for the card."));
+    await axe("settings cards");
   });
   await check("settings: a room's reservoir refills one at a time, or alongside other rooms", async () => {
     // Owner, 3 Nov 2026: GR1 and GR2 filled from the one water supply at once, and both batches came

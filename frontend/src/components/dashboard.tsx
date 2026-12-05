@@ -89,6 +89,7 @@ export type Page =
   | "setup"
   | "activity"
   | "settings"
+  | "cards"
   | "reservoir"
   | "recipes"
   | "stock"

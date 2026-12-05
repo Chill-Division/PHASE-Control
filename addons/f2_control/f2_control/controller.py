@@ -31,6 +31,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 import auto_setpoints
+import cards
 import log_words
 import setpoint_supervisor
 from strategy_runtime import parse_snapshot, parameter_override, strategy_block
@@ -636,6 +637,10 @@ LEVEL_MISSING_PASSES = 5  # passes the level sensor may read nothing before it i
 # there, and taken down once the level reads this many points above it.
 REMIND_EVERY_S = 86400.0
 REMIND_CLEAR_PCT = 5.0
+# The card's refill estimate (cards.refill_estimate), as the dashboard's Reservoir card works it out:
+# from the level's last REFILL_CARD_HOURS (a little over the day it goes by), again every REFILL_CARD_S.
+REFILL_CARD_HOURS = 25
+REFILL_CARD_S = 600.0
 # Between passes, while a batch fills or doses, how often it is checked for a reason to stop (the
 # room's watering switched off, a switch gone off): the fresh water stops within seconds, not a pass.
 # Every running batch is checked this often for Home Assistant going away, so a restart between two
@@ -5644,6 +5649,7 @@ class Controller:
             self._refresh_lights(room)
             pub = self._loop_room(room, now)
             self._publish_status(room, pub, now)
+            self._publish_cards(room, pub, now)
             all_pub[room.slug] = pub
         self._check_defaulted_setpoints()
         self._maybe_notify(all_pub, now)
@@ -6098,6 +6104,8 @@ class Controller:
                 zone=z,
             )
         room._next_round_l = self._plan_next_round(room, snaps, params)
+        # How fast each zone dries now, points an hour: what the card's next event predicts by.
+        room._card_rates = {zone: shown.dryback_rate for zone, (shown, _p) in waiting.items() if shown is not None}
         room._was_lights_on = lights_on
         return pub
 
@@ -6277,6 +6285,149 @@ class Controller:
             )
         except Exception as e:
             log("publish failed", room.slug, e)
+
+    def _publish_cards(self, room, pub, now):
+        """The sensors the dashboard's cards for Home Assistant read (cards.py, Settings → Cards): the
+        room's next event, what needs someone, and when its reservoir needs refilling. A card never
+        stops a room being watered: anything that goes wrong here is logged and the pass carries on."""
+        if getattr(room, "setup_active", True) is False:
+            return
+        try:
+            flag = ha_get(room.enable_flag)[0]  # the room's watering switch, read once for both
+            self._publish_next_event(room, pub, now, flag)
+            self._publish_needs_you(room, pub, flag)
+            self._publish_refill_by(room, now)
+        except Exception as e:
+            log("cards publish failed", room.slug, e)
+
+    def _publish_next_event(self, room, pub, now, flag):
+        """sensor.crop_steering_<prefix>next_event: the room's next shot, phase change or lights,
+        whichever comes first (cards.next_event), its time the state. A room that is off has none."""
+        active = bool(pub)
+        watering = active and flag not in (None, "unknown", "unavailable", "") and str(flag).lower() in ON_STATES
+        names, group = self._log_names(room), self._valve_group(room)
+        statuses, rates = getattr(room, "_statuses", {}) or {}, getattr(room, "_card_rates", {}) or {}
+        zones = []
+        for zone in room.zones if active else ():
+            if group and zone in group[1:]:
+                continue  # a one-valve room's first zone decides for them all
+            conditions, at = (getattr(room, "_waiting", None) or {}).get(zone, ([], None))
+            held = str((statuses.get(zone) or ("",))[0]).startswith("Blocked")
+            events = [] if at is None else cards.zone_events(
+                conditions, at, rates.get(zone), room.state[zone].get("shots"), watering and not held)
+            zones.append(("All zones" if group else names[zone], events))
+        lit = self._lights_on(room, now)
+        hour = room.lights_off_hour if lit else room.lights_on_hour
+        edge = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=float(hour))
+        while edge <= now:
+            edge += timedelta(days=1)
+        event = cards.next_event(zones, (edge, "Lights off" if lit else "Lights on", "P3" if lit else "P0"),
+                                 now) if active else None
+        ha_set(
+            f"sensor.crop_steering_{room.prefix}next_event",
+            event["at"].astimezone().isoformat(timespec="seconds") if event else "unknown",
+            {
+                "friendly_name": "Next event",
+                "device_class": "timestamp",
+                "icon": "mdi:calendar-clock",
+                # what happens, whose, whether its time is predicted from the drying rate, its phase
+                "what": event["what"] if event else "Room off",
+                "who": event["who"] if event else None,
+                "estimate": event["estimate"] if event else False,
+                "phase": event["phase"] if event else None,
+                "watering": watering,
+                "engine": "crop-steering-controller",
+            },
+        )
+
+    def _publish_needs_you(self, room, pub, flag):
+        """sensor.crop_steering_<prefix>needs_you: what needs someone in the room (cards.needs_you), the
+        most urgent first, its count the state. That the controller has stopped it can't say: the card
+        says that from the heartbeat."""
+        active = bool(pub)
+        names, statuses = self._log_names(room), getattr(room, "_statuses", {}) or {}
+        zones = [
+            {"zone": zone, "name": names[zone], "label": (statuses.get(zone) or ("",))[0],
+             "vwc_missing": pub[zone]["vwc"] is None, "ec_missing": pub[zone]["ec"] is None}
+            for zone in sorted(pub)
+        ]
+        stock = ha_get(f"sensor.crop_steering_{room.prefix}stock_low")[1] or {}
+        tanks = stock.get("tanks") if isinstance(stock.get("tanks"), list) else []
+        descriptor = ha_get(f"sensor.crop_steering_{room.prefix}engine_config")[1] or {}
+        snapshot = getattr(room, "strategy_snapshot", None) or {}
+        items = cards.needs_you(
+            zones=zones,
+            room_active=active,
+            hardware_fault=self._hardware_fault_block(room),
+            reservoir_hold=self._watering_held(room) if active and getattr(room, "_res", None) else None,
+            strategy_error=snapshot.get("error") if getattr(room, "strategy_required", False) else None,
+            switch_missing=room.enable_flag if flag in (None, "unknown", "unavailable", "") else None,
+            stock_low=[t for t in tanks if isinstance(t, dict) and t.get("low") is True],
+            versions=(descriptor.get("integration_version"), CONTROLLER_VERSION),
+        )
+        ha_set(
+            f"sensor.crop_steering_{room.prefix}needs_you",
+            len(items),
+            {
+                "friendly_name": "Needs you",
+                "icon": "mdi:alert-circle-outline" if items else "mdi:check-circle-outline",
+                # each {"severity": "critical" | "warning" | "info", "title", "detail"}, "zone" on a zone's own
+                "notices": items,
+                "engine": "crop-steering-controller",
+            },
+        )
+
+    def _publish_refill_by(self, room, now):
+        """sensor.crop_steering_<prefix>refill_needed_by: when the room's reservoir gets down to its
+        minimum (cards.refill_estimate), from its level's last REFILL_CARD_HOURS, worked out again every
+        REFILL_CARD_S as the dashboard's Reservoir card does. Only for a reservoir whose level is set up.
+        Refilled by hand, it says when the reminder to refill comes too."""
+        res, reading = room.hw.get("reservoir"), getattr(room, "_res", None) or {}
+        plan = reading.get("plan") or {}
+        if not res or not res.get("distance") or not 0 < plan.get("full_mm", 0.0) < plan.get("empty_mm", 0.0):
+            return
+        kept = getattr(room, "_refill_card", None)
+        if kept is None or time.monotonic() - kept[0] >= REFILL_CARD_S:
+            since = now.astimezone() - timedelta(hours=REFILL_CARD_HOURS)
+            unit = {"unit_of_measurement": (ha_get(res["distance"])[1] or {}).get("unit_of_measurement", "")}
+            readings = []
+            for state, stamp in ha_history(res["distance"], since) or []:
+                when = _aware(stamp)
+                pct = level_pct(level_mm((state, unit)), plan["full_mm"], plan["empty_mm"])
+                if when is not None and pct is not None:
+                    readings.append((when.timestamp(), pct))
+            current, minimum = reading.get("pct"), reading.get("min") or 0.0
+            stamp = now.astimezone().timestamp()
+            at, per_day, reason = cards.refill_estimate(readings, current, minimum, stamp)
+            hardware = res.get("fresh") and res.get("recirc") and room.hw.get("pump") and res.get("dosers")
+            selfish = bool(hardware) and self._on(f"switch.crop_steering_{room.prefix}auto_batches", False)
+            remind = plan.get("remind_pct") or 0.0
+            remind_at = None
+            if remind > minimum and not selfish and current is not None and current > remind:
+                remind_at = cards.refill_estimate(readings, current, remind, stamp)[0]
+
+            def shown(value):
+                if value is None or value == math.inf:
+                    return None
+                return datetime.fromtimestamp(value).astimezone().isoformat(timespec="seconds")
+
+            room._refill_card = (time.monotonic(), shown(at), {
+                "friendly_name": "Refill needed by",
+                "device_class": "timestamp",
+                "icon": "mdi:water-sync" if selfish else "mdi:water-alert",
+                "level": None if current is None else round(current, 1),
+                "minimum": minimum,
+                "per_day": None if per_day is None else round(per_day, 1),
+                # past 30 days it says "more than 30 days away"; with no time, `reason` says why
+                "far": at == math.inf,
+                "reason": reason,
+                "self_refilling": selfish,
+                "remind_pct": remind if remind > minimum and not selfish else None,
+                "remind_at": shown(remind_at),
+                "engine": "crop-steering-controller",
+            })
+        ha_set(f"sensor.crop_steering_{room.prefix}refill_needed_by", room._refill_card[1] or "unknown",
+               room._refill_card[2])
 
     def _maybe_notify(self, all_pub, now):
         if (

@@ -10,6 +10,51 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **Cards for your Home Assistant dashboards.** Settings → Cards makes five cards to paste into any
+  Home Assistant dashboard: Next up, Reservoir refills, Room at a glance, Needs you and Today's
+  water. Nothing needs installing. Each comes in Home Assistant's own look, or in PHASE Control's
+  colours for a dark or a light dashboard.
+
+### 🔧 Technical notes
+
+- Controller: `cards.py` (pure) and `Controller._publish_cards`, after `_publish_status` each pass,
+  publish three sensors for each room. Anything that goes wrong there is logged and the pass carries
+  on.
+  - `sensor.crop_steering_<prefix>next_event` is the room's next event as a timestamp, with `what`,
+    `who`, `estimate`, `phase` and `watering`. `cards.zone_events` reads each zone's waiting-for
+    conditions (in a room on one valve the first zone's, as "All zones"). A shot under its level
+    comes at `at` plus `in_min`. One above it is predicted from the zone's drying rate (the
+    snapshot's `dryback_rate`, kept as `room._card_rates`), P2's only before lights-off and P3's
+    only before lights-on, and P0 moves to P1 by its longest wait at the latest. There are no shots
+    while the room's watering switch is off or the zone's status is a hold. `cards.next_event` takes
+    the soonest of those and the room's next lights edge, and names the zones with the same event
+    within 10 minutes together.
+  - `needs_you` counts the room's notices, listed in `notices` (`severity`, `title`, `detail`,
+    `zone`). `cards.needs_you` is the Overview's Needs you (`lib/model.ts`) as far as the controller
+    knows it. It takes the hardware fault (CS-301), the reservoir hold (`_watering_held`, CS-704), a
+    strategy the room needs and can't read, a watering switch Home Assistant can't read, each zone's
+    missing moisture or EC reading, and each zone's status label. A hold someone set is a Warning, a
+    hold that ends by itself is Info, a leak hold (CS-709) and any other hold are Critical, and
+    Watching only and a setup change on its way are none. Then the low stock tanks (`stock_low`) and
+    a version mismatch. A room that is off has only its hardware fault.
+  - `refill_needed_by` is when the reservoir gets down to its minimum. `cards.refill_estimate` is
+    the dashboard's `refillEstimate` step for step, over `ha_history` of the level sensor's last 25
+    hours (`REFILL_CARD_HOURS`), worked out every 10 minutes (`REFILL_CARD_S`) and published each
+    pass, only for a reservoir whose level is set up. Refilled by hand, it gives the reminder's time
+    too (`remind_at`).
+  - `test_cards.py` and `test_cards_refill.py`. The refill tests are `refill-estimate.test.ts`'s.
+- Dashboard: `lib/ha-cards.ts` makes each card (`type: markdown`), its Jinja reading the three
+  sensors, `ai_heartbeat` (a controller stopped or silent for 10 minutes), `engine_config` (the
+  zones and their names) and the zones' `zone_N_phase`, `vwc_zone_N`, `ec_zone_N`,
+  `zone_N_daily_water_app` and `zone_N_irrigation_count_app`. `pages/cards.tsx` is Settings → Cards
+  (`#/cards`), also a row in a phone's More. Copy uses the clipboard API, or `execCommand` on a
+  plain http:// page, which has none. `ha-cards.test.ts` keeps `tests_ha/fixtures/cards/*.yaml`
+  what the page hands out (`UPDATE_CARD_FIXTURES=1` writes them again), `tests_ha/test_cards.py`
+  renders them with Home Assistant's template engine, and `verify-dashboard.mjs` checks the tab.
+- `docs/ENTITIES.md` and `USER_GUIDE.md`.
+
 ## [1.10.1] - 2026-12-01
 
 Integration and controller **1.10.1**.

@@ -1,0 +1,38 @@
+type: markdown
+content: |-
+  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set c = {"P0": "#a15c07", "P1": "#0f7b5f", "P2": "#2459a8", "P3": "#3b3a7a", "critical": "#b3261e", "warning": "#e65100", "info": "#5b6672", "ok": "#2e7d32"} %}
+  {%- macro clock(t) -%}{{ t.strftime('%I:%M %p') | lower | regex_replace('^0', '') }}{%- endmacro %}
+  {%- macro day(t) -%}
+  {%- set d = (t.date() - now().date()).days -%}
+  {{ '' if d < 1 else 'tomorrow, ' if d == 1 else t.strftime('%a') ~ ', ' }}
+  {%- endmacro %}
+  {%- macro until(t, about) -%}
+  {%- set m = ((as_timestamp(t) - as_timestamp(now())) / 60) | round | int -%}
+  {{ 'now' if m <= 0 else 'in ' ~ ('about ' if about else '') ~ (m ~ ' min' if m < 60 else (m // 60) ~ ' h' ~ ('' if m % 60 == 0 else ' ' ~ (m % 60) ~ ' min')) }}
+  {%- endmacro %}
+  {%- macro ago(t) -%}
+  {%- set m = ((now() - t).total_seconds() / 60) | int -%}
+  {{ '<1 min' if m < 1 else m ~ ' min' if m < 120 else (m // 60) ~ ' h' if m < 2880 else (m // 1440) ~ ' d' }}
+  {%- endmacro %}
+  {%- macro down(r) -%}
+  {%- set b = states.sensor['crop_steering_' ~ r.px ~ 'ai_heartbeat'] -%}
+  {%- if b is none or b.state in ('unknown', 'unavailable') -%}Controller not running
+  {%- elif b.state == 'stopped' -%}Controller stopped
+  {%- elif (now() - b.last_updated).total_seconds() > 600 -%}Controller not running, last report {{ ago(b.last_updated) }} ago
+  {%- endif -%}
+  {%- endmacro %}
+  ### <font color="#007EAE"><ha-icon icon="mdi:calendar-clock"></ha-icon> Next up</font>
+  {%- for r in rooms %}
+  {%- set why = down(r) | trim %}
+  {%- set e = states.sensor['crop_steering_' ~ r.px ~ 'next_event'] %}
+  {%- if why %}
+  - **{{ r.name }}** · <font color="{{ c.get('critical', c.info) }}">●</font> {{ why }}
+  {%- elif e is none or e.state in ('unknown', 'unavailable') %}
+  - **{{ r.name }}** · {{ e.attributes.get('what') or 'Nothing coming up yet' if e is not none else 'Nothing from the controller yet' }}
+  {%- else %}
+  {%- set t = as_local(as_datetime(e.state)) %}
+  {%- set guess = e.attributes.get('estimate') %}
+  - **{{ r.name }}** · <font color="{{ c.get(e.attributes.get('phase'), c.info) }}">●</font> {{ e.attributes.get('what') }}{{ ' · ' ~ e.attributes.get('who') if e.attributes.get('who') else '' }}<br>**{{ '≈ ' if guess else '' }}{{ day(t) }}{{ clock(t) }}**, {{ until(t, guess) }}
+  {%- endif %}
+  {%- endfor %}

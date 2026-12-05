@@ -1,3 +1,7 @@
+# Unreleased
+
+- For the dashboard's new cards for Home Assistant (Settings → Cards), the controller keeps three sensors for each room up to date. They give the room's next event (a shot, a phase change or the lights, whichever comes first), what needs someone, and when its reservoir needs refilling, worked out from its level's last day.
+
 # 1.10.1
 
 Pair with integration 1.10.1.

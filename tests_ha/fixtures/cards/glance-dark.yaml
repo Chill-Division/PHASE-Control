@@ -1,0 +1,54 @@
+type: markdown
+content: |-
+  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set c = {"P0": "#e0a04a", "P1": "#45c29b", "P2": "#7aa5ec", "P3": "#9b98e3", "critical": "#f28b82", "warning": "#ff9800", "info": "#9aa5b1", "ok": "#81c995"} %}
+  {%- macro clock(t) -%}{{ t.strftime('%I:%M %p') | lower | regex_replace('^0', '') }}{%- endmacro %}
+  {%- macro day(t) -%}
+  {%- set d = (t.date() - now().date()).days -%}
+  {{ '' if d < 1 else 'tomorrow, ' if d == 1 else t.strftime('%a') ~ ', ' }}
+  {%- endmacro %}
+  {%- macro ago(t) -%}
+  {%- set m = ((now() - t).total_seconds() / 60) | int -%}
+  {{ '<1 min' if m < 1 else m ~ ' min' if m < 120 else (m // 60) ~ ' h' if m < 2880 else (m // 1440) ~ ' d' }}
+  {%- endmacro %}
+  {%- macro down(r) -%}
+  {%- set b = states.sensor['crop_steering_' ~ r.px ~ 'ai_heartbeat'] -%}
+  {%- if b is none or b.state in ('unknown', 'unavailable') -%}Controller not running
+  {%- elif b.state == 'stopped' -%}Controller stopped
+  {%- elif (now() - b.last_updated).total_seconds() > 600 -%}Controller not running, last report {{ ago(b.last_updated) }} ago
+  {%- endif -%}
+  {%- endmacro %}
+  {%- macro num(v, unit) -%}
+  {{ (v | float | round(1)) ~ unit if is_number(v) else '-' }}
+  {%- endmacro %}
+  {%- for r in rooms %}
+  {%- set d = states.sensor['crop_steering_' ~ r.px ~ 'engine_config'] %}
+  {%- set zones = d.attributes.get('active_zone_ids') or [] if d is not none else [] %}
+  {%- set names = d.attributes.get('zone_names') or {} if d is not none else {} %}
+  {%- set z = 'sensor.crop_steering_' ~ r.px %}
+  {%- set why = down(r) | trim %}
+  {%- set n = states.sensor['crop_steering_' ~ r.px ~ 'needs_you'] %}
+  {%- set notices = [{'severity': 'critical', 'title': why}] if why else (n.attributes.get('notices') or [] if n is not none else []) %}
+  {%- set e = states.sensor['crop_steering_' ~ r.px ~ 'next_event'] %}
+  {%- set next = not why and e is not none and e.state not in ('unknown', 'unavailable') %}
+  {{ '' if loop.first else '
+  ' }}### <font color="#03A9F4"><ha-icon icon="mdi:sprout"></ha-icon> {{ r.name }}</font>
+
+  | Zone | Phase | VWC | EC | Today |
+  |:--|:--|--:|--:|--:|
+  {%- for n in zones %}
+  {%- set phase = states(z ~ 'zone_' ~ n ~ '_phase') %}
+  | {{ names.get(n | string) or 'Zone ' ~ n }} | <font color="{{ c.get(phase, c.info) }}">●</font> {{ phase if phase in ['P0', 'P1', 'P2', 'P3'] else '-' }} | {{ num(states(z ~ 'vwc_zone_' ~ n), '%') }} | {{ num(states(z ~ 'ec_zone_' ~ n), '') }} | {{ num(states(z ~ 'zone_' ~ n ~ '_daily_water_app'), ' L') }} |
+  {%- endfor %}
+
+  {% if next %}
+  {%- set t = as_local(as_datetime(e.state)) %}
+  {%- set guess = e.attributes.get('estimate') %}
+  **Next** · {{ e.attributes.get('what') }}{{ ' · ' ~ e.attributes.get('who') if e.attributes.get('who') else '' }}, {{ '≈ ' if guess else '' }}{{ day(t) }}{{ clock(t) }}<br>
+  {%- endif %}
+  {%- for i in notices %}
+  <font color="{{ c.get(i.severity, c.info) }}">●</font> {{ i.title }}<br>
+  {%- else %}
+  Nothing needs you.
+  {%- endfor %}
+  {%- endfor %}

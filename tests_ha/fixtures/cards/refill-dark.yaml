@@ -1,0 +1,39 @@
+type: markdown
+content: |-
+  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set c = {"P0": "#e0a04a", "P1": "#45c29b", "P2": "#7aa5ec", "P3": "#9b98e3", "critical": "#f28b82", "warning": "#ff9800", "info": "#9aa5b1", "ok": "#81c995"} %}
+  {%- macro clock(t) -%}{{ t.strftime('%I:%M %p') | lower | regex_replace('^0', '') }}{%- endmacro %}
+  {%- macro around(t) -%}
+  {%- set h = as_local(as_datetime(((as_timestamp(t) / 3600) | round) * 3600)) -%}
+  {%- set d = (h.date() - now().date()).days -%}
+  {%- if d < 1 -%}{{ 'now' if as_timestamp(t) - as_timestamp(now()) < 3600 else 'today, around ' ~ clock(h) }}
+  {%- elif d == 1 -%}tomorrow, around {{ clock(h) }}
+  {%- elif d < 7 -%}{{ h.strftime('%a') }}, around {{ clock(h) }}
+  {%- else -%}{{ h.strftime('%a') }} {{ h.day }} {{ h.strftime('%b') }}
+  {%- endif -%}
+  {%- endmacro %}
+  {%- macro in_about(t) -%}
+  {%- set hours = (as_timestamp(t) - as_timestamp(now())) / 3600 -%}
+  {%- set days = hours / 24 -%}
+  {%- if hours < 1 -%}within the hour
+  {%- elif hours < 20 -%}in about {{ hours | round | int }} hour{{ '' if (hours | round | int) == 1 else 's' }}
+  {%- elif days < 3 -%}{%- set halves = (days * 2) | round / 2 -%}in about {{ halves | int if halves >= 1 else '' }}{{ '½' if halves % 1 else '' }} day{{ 's' if halves > 1 else '' }}
+  {%- else -%}in about {{ days | round | int }} days
+  {%- endif -%}
+  {%- endmacro %}
+  {%- macro cap(text) -%}{{ (text[:1] | upper) ~ text[1:] }}{%- endmacro %}
+  {%- macro pct(v) -%}{{ (v | round | int) if v >= 1 else (v | round(1)) }}%{%- endmacro %}
+  ### <font color="#03A9F4"><ha-icon icon="mdi:water-alert"></ha-icon> Reservoir refills</font>
+  {%- for r in rooms %}
+  {%- set s = states.sensor['crop_steering_' ~ r.px ~ 'refill_needed_by'] %}
+  {%- if s is none %}
+  - **{{ r.name }}** · No estimate from the controller yet
+  {%- elif s.state in ('unknown', 'unavailable') %}
+  - **{{ r.name }}** · {{ 'More than 30 days away' if s.attributes.get('far') else 'Not known yet. ' ~ (s.attributes.get('reason') or '') }}
+  {%- else %}
+  {%- set t = as_datetime(s.state) %}
+  {%- set a = s.attributes %}
+  - **{{ r.name }}** · {{ 'refills itself by' if a.get('self_refilling') else 'needs refilling by' }} <font color="#03A9F4">**{{ around(t) }}**</font><br>{{ cap(in_about(t) | trim) }}, at {{ 'its ' ~ pct(a.minimum) ~ ' minimum' if (a.get('minimum') or 0) > 0 else 'empty' }}. It's at {{ pct(a.level) }} and used {{ pct(a.per_day) }} in the last day.
+  {%- if a.get('remind_at') %} The reminder to refill comes at {{ pct(a.remind_pct) }}, {{ around(as_datetime(a.remind_at)) }}.{%- endif %}
+  {%- endif %}
+  {%- endfor %}
