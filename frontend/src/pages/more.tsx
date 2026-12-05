@@ -1,4 +1,4 @@
-import { ChevronRight, CircleHelp, Compass, House, Menu, Settings2 } from "lucide-react";
+import { ChevronRight, CircleHelp, Compass, House, LayoutGrid, Menu, Settings2 } from "lucide-react";
 import { EventList, type Page } from "@/components/dashboard";
 import { LiveStatus, RunningVersions } from "@/components/shell";
 import type { Controller } from "@/lib/types";
@@ -34,6 +34,9 @@ export function More({
         )}
         {row("Rooms & hardware", "Plumbing, probes, pot sizes, tests", House, () =>
           navigate("setup"),
+        )}
+        {row("Cards", "PHASE Control on your Home Assistant dashboards", LayoutGrid, () =>
+          navigate("cards"),
         )}
       </nav>
       <nav className="more-group" aria-label="Help">

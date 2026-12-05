@@ -35,6 +35,7 @@ import { Overview } from "@/pages/overview";
 import { Strategy, type Drafts } from "@/pages/strategy";
 import { ActivityPage } from "@/pages/activity";
 import { Settings } from "@/pages/settings";
+import { Cards } from "@/pages/cards";
 import { Help } from "@/pages/help";
 import { GrowPlanner } from "@/pages/grow-planner";
 import { Setup } from "@/pages/setup";
@@ -81,6 +82,7 @@ const sections = [
     tabs: [
       { id: "settings", label: "General" },
       { id: "setup", label: "Rooms & hardware" },
+      { id: "cards", label: "Cards" },
     ],
   },
   { id: "help", label: "Help", tabs: [{ id: "help", label: "Help" }] },
@@ -355,6 +357,7 @@ export default function App() {
                 embedded={haShell.available}
               />
             )}
+            {page === "cards" && <Cards controller={controller} dark={theme.dark} />}
             {page === "help" && <Help controller={controller} startTour={() => setTour(0)} />}
           </div>
         </main>

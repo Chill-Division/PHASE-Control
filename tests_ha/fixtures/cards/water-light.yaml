@@ -1,0 +1,29 @@
+type: markdown
+content: |-
+  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set c = {"P0": "#a15c07", "P1": "#0f7b5f", "P2": "#2459a8", "P3": "#3b3a7a", "critical": "#b3261e", "warning": "#e65100", "info": "#5b6672", "ok": "#2e7d32"} %}
+  ### <font color="#007EAE"><ha-icon icon="mdi:water"></ha-icon> Today's water</font>
+  {%- for r in rooms %}
+  {%- set d = states.sensor['crop_steering_' ~ r.px ~ 'engine_config'] %}
+  {%- set zones = d.attributes.get('active_zone_ids') or [] if d is not none else [] %}
+  {%- set names = d.attributes.get('zone_names') or {} if d is not none else {} %}
+  {%- set one = d is not none and d.attributes.get('plumbing') == 'pump_one_valve' %}
+  {%- set ns = namespace(litres=0, shots=0, known=0, each=[]) %}
+  {%- for n in zones %}
+  {%- set w = states('sensor.crop_steering_' ~ r.px ~ 'zone_' ~ n ~ '_daily_water_app') %}
+  {%- set k = states('sensor.crop_steering_' ~ r.px ~ 'zone_' ~ n ~ '_irrigation_count_app') %}
+  {%- if is_number(w) %}
+  {%- set ns.litres = ns.litres + w | float %}
+  {%- set ns.known = ns.known + 1 %}
+  {%- set ns.each = ns.each + [(names.get(n | string) or 'Zone ' ~ n) ~ ' ' ~ (w | float | round(1)) ~ ' L'] %}
+  {%- endif %}
+  {%- if is_number(k) %}
+  {%- set ns.shots = ([ns.shots, k | int] | max) if one else ns.shots + k | int %}
+  {%- endif %}
+  {%- endfor %}
+  {%- if ns.known %}
+  - **{{ r.name }}** · **{{ ns.litres | round(1) }} L** in {{ ns.shots }} shot{{ '' if ns.shots == 1 else 's' }}{{ '<br>' ~ ns.each | join(', ') if ns.each | length > 1 else '' }}
+  {%- else %}
+  - **{{ r.name }}** · Nothing from the controller yet
+  {%- endif %}
+  {%- endfor %}
