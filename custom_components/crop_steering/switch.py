@@ -66,6 +66,14 @@ BASE_SWITCH_DESCRIPTIONS = [
         name="Refill One Reservoir at a Time",
         icon="mdi:water-sync",
     ),
+    # ON: the room is in the controller's vitals notification, its regular summary of each zone. OFF
+    # leaves the room out, and with every room off none is sent. Alerts come either way. On until
+    # switched off.
+    SwitchEntityDescription(
+        key="notify_vitals",
+        name="Vitals Notification",
+        icon="mdi:heart-pulse",
+    ),
     # ON: the controller's vitals notification says, under each zone, what it will do next (the
     # dashboard's "Next:"). On until switched off.
     SwitchEntityDescription(
@@ -177,6 +185,8 @@ class CropSteeringSwitch(SwitchEntity, RestoreEntity):
             self._attr_is_on = (
                 True  # a room is growing until the operator says otherwise
             )
+        elif description.key == "notify_vitals":
+            self._attr_is_on = True  # the room is in the vitals until switched off
         elif description.key == "notify_predictions":
             self._attr_is_on = True  # the vitals say what comes next until switched off
         elif description.key == "refill_one_at_a_time":
