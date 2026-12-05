@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
   ArrowUpRight,
+  Bell,
+  BellOff,
   Check,
   Columns2,
   Droplets,
@@ -71,6 +73,24 @@ export function Settings({
       setWaterError(errorText(error));
     } finally {
       setWaterBusy(false);
+    }
+  }
+  // The room is in the controller's vitals notification, or left out of it. A room whose readings are
+  // on a Home Assistant dashboard in cards needs no summary every half hour. Alerts come either way.
+  const vitals = controller.room.notifyVitals;
+  const [vitalsBusy, setVitalsBusy] = useState(false);
+  const [vitalsError, setVitalsError] = useState("");
+  async function chooseVitals(send: boolean) {
+    if (!vitals.entityId || vitals.enabled === send) return;
+    setVitalsBusy(true);
+    setVitalsError("");
+    try {
+      const result = await controller.write([{ entityId: vitals.entityId, value: send }]);
+      if (result.failed.length) setVitalsError(result.failed.map((f) => f.reason).join(" "));
+    } catch (error) {
+      setVitalsError(errorText(error));
+    } finally {
+      setVitalsBusy(false);
     }
   }
   const predictions = controller.room.notifyPredictions;
@@ -344,49 +364,102 @@ export function Settings({
         <section className="panel settings-section">
           <div className="settings-label">
             <h2>Notifications</h2>
-            <p>The controller&rsquo;s vitals notification, for {controller.room.room.name}.</p>
-          </div>
-          <div>
-            <h3 id="predictions-label">Include room predictions in informational notifications</h3>
-            <div
-              className="theme-options water-view-options"
-              role="group"
-              aria-labelledby="predictions-label"
-            >
-              {(
-                [
-                  { value: true, label: "Included", icon: Telescope },
-                  { value: false, label: "Left out", icon: EyeOff },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.label}
-                  className={predictions.enabled === option.value ? "chosen" : ""}
-                  aria-pressed={predictions.enabled === option.value}
-                  disabled={
-                    !predictions.entityId ||
-                    predictions.enabled === null ||
-                    predictBusy ||
-                    !["live", "demo"].includes(controller.connection)
-                  }
-                  onClick={() => void choosePredictions(option.value)}
-                >
-                  <option.icon size={20} />
-                  <span>{option.label}</span>
-                  {predictions.enabled === option.value && <Check size={16} />}
-                </button>
-              ))}
-            </div>
-            {predictError && (
-              <p className="small error-text" role="alert">
-                {predictError}
-              </p>
-            )}
-            <p className="small muted mt-3">
-              {predictions.entityId
-                ? "Under each zone, what the controller will do next, as each zone's Next: line on Overview says it: for example “shot when VWC < 61% (now 58%) · P3 by 22:00”."
-                : "This needs the updated PHASE Control integration. Until then the controller includes them."}
+            <p>
+              The controller&rsquo;s vitals notification, for {controller.room.room.name}. Alerts
+              still come when something needs you.
             </p>
+          </div>
+          <div className="appearance-options">
+            <div>
+              <h3 id="vitals-label">Vitals notification</h3>
+              <div
+                className="theme-options water-view-options"
+                role="group"
+                aria-labelledby="vitals-label"
+              >
+                {(
+                  [
+                    { value: true, label: "On", icon: Bell },
+                    { value: false, label: "Off", icon: BellOff },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.label}
+                    className={vitals.enabled === option.value ? "chosen" : ""}
+                    aria-pressed={vitals.enabled === option.value}
+                    disabled={
+                      !vitals.entityId ||
+                      vitals.enabled === null ||
+                      vitalsBusy ||
+                      !["live", "demo"].includes(controller.connection)
+                    }
+                    onClick={() => void chooseVitals(option.value)}
+                  >
+                    <option.icon size={20} />
+                    <span>{option.label}</span>
+                    {vitals.enabled === option.value && <Check size={16} />}
+                  </button>
+                ))}
+              </div>
+              {vitalsError && (
+                <p className="small error-text" role="alert">
+                  {vitalsError}
+                </p>
+              )}
+              <p className="small muted mt-3">
+                {!vitals.entityId
+                  ? "This needs the updated PHASE Control integration. Until then the controller sends it."
+                  : controller.rooms.length > 1
+                    ? `Each zone's phase, VWC, EC and water today, every 30 minutes unless the controller app's options say otherwise. Off leaves ${controller.room.room.name} out of it, and with every room off there is none, in Home Assistant or on a phone. Settings → Cards can put a room's readings on a Home Assistant dashboard instead.`
+                    : "Each zone's phase, VWC, EC and water today, every 30 minutes unless the controller app's options say otherwise. With it off there is none, in Home Assistant or on a phone. Settings → Cards can put the room's readings on a Home Assistant dashboard instead."}
+              </p>
+            </div>
+            <div>
+              <h3 id="predictions-label">
+                Include room predictions in informational notifications
+              </h3>
+              <div
+                className="theme-options water-view-options"
+                role="group"
+                aria-labelledby="predictions-label"
+              >
+                {(
+                  [
+                    { value: true, label: "Included", icon: Telescope },
+                    { value: false, label: "Left out", icon: EyeOff },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.label}
+                    className={predictions.enabled === option.value ? "chosen" : ""}
+                    aria-pressed={predictions.enabled === option.value}
+                    disabled={
+                      !predictions.entityId ||
+                      predictions.enabled === null ||
+                      predictBusy ||
+                      !["live", "demo"].includes(controller.connection)
+                    }
+                    onClick={() => void choosePredictions(option.value)}
+                  >
+                    <option.icon size={20} />
+                    <span>{option.label}</span>
+                    {predictions.enabled === option.value && <Check size={16} />}
+                  </button>
+                ))}
+              </div>
+              {predictError && (
+                <p className="small error-text" role="alert">
+                  {predictError}
+                </p>
+              )}
+              <p className="small muted mt-3">
+                {!predictions.entityId
+                  ? "This needs the updated PHASE Control integration. Until then the controller includes them."
+                  : vitals.enabled === false
+                    ? `They go only in the vitals notification, which is off for ${controller.room.room.name}. This choice holds for when it is on again.`
+                    : "Under each zone, what the controller will do next, as each zone's Next: line on Overview says it: for example “shot when VWC < 61% (now 58%) · P3 by 22:00”."}
+              </p>
+            </div>
           </div>
         </section>
         {refills && (

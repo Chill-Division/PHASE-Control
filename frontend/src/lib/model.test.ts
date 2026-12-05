@@ -649,6 +649,23 @@ describe("a dryback target's unit", () => {
   });
 });
 
+describe("the Vitals Notification switch", () => {
+  it("is the room's, and can be switched from the dashboard", () => {
+    const states = createDemo();
+    const room = discoverRooms(states).find((r) => r.id === "room:f1_")!;
+    const view = buildRoom(states, room);
+    expect(view.notifyVitals).toEqual({
+      entityId: "switch.crop_steering_f1_notify_vitals",
+      enabled: true,
+    });
+    const change = { entityId: "switch.crop_steering_f1_notify_vitals", value: false };
+    expect(validateChange(view, states, change)).toBeNull();
+    expect(validateChange(view, states, { ...change, value: "off" })).not.toBeNull();
+    delete states["switch.crop_steering_f1_notify_vitals"];
+    expect(buildRoom(states, room).notifyVitals.entityId).toBeNull();
+  });
+});
+
 describe("the Include Predictions in Notifications switch", () => {
   it("is the room's, and can be switched from the dashboard", () => {
     const states = createDemo();

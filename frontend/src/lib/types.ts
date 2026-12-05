@@ -132,6 +132,9 @@ export interface RoomView {
    * while another room's does; off, it fills alongside rooms set the same way. entityId null on an
    * integration without it, whose controller keeps every refill apart. */
   refillOneAtATime: { entityId: string | null; enabled: boolean | null };
+  /** Whether the room is in the controller's vitals notification; entityId null on an integration
+   * without the switch (the controller then includes it). */
+  notifyVitals: { entityId: string | null; enabled: boolean | null };
   /** Whether the controller's vitals notification says what each zone will do next; entityId null
    * on an integration without the switch (the controller then includes it). */
   notifyPredictions: { entityId: string | null; enabled: boolean | null };
