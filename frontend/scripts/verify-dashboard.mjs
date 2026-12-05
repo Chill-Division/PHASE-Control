@@ -2177,6 +2177,35 @@ try {
     );
     await axe("settings notifications");
   });
+  await check("settings: the vitals notification can be turned off, and its predictions with it", async () => {
+    // A room whose readings are on a Home Assistant dashboard in cards needs no vitals every half hour.
+    // Alerts are sent apart from it, so the page says they still come.
+    await go("settings");
+    const vitals = page.getByRole("group", { name: "Vitals notification", exact: true });
+    const predictions = page.getByRole("group", {
+      name: "Include room predictions in informational notifications",
+    });
+    await expectVisible(vitals);
+    await expectVisible(page.getByText("Alerts still come when something needs you."));
+    const option = (group, name) => group.getByRole("button", { name, exact: true });
+    const chosen = (name) =>
+      page.waitForFunction(
+        (label) => [...document.querySelectorAll('[aria-pressed="true"]')].some((b) => b.textContent.trim() === label),
+        name,
+      );
+    const offFor = page.getByText(/They go only in the vitals notification, which is off for /);
+    assert.equal(await option(vitals, "On").getAttribute("aria-pressed"), "true");
+    assert.equal(await offFor.count(), 0);
+    await option(vitals, "Off").click();
+    await chosen("Off");
+    // The predictions keep their choice, for when the vitals are on again.
+    await expectVisible(offFor);
+    assert.equal(await option(predictions, "Included").getAttribute("aria-pressed"), "true");
+    await axe("settings vitals off");
+    await option(vitals, "On").click();
+    await chosen("On");
+    assert.equal(await offFor.count(), 0);
+  });
   await check("settings: a card for Home Assistant, in its look, for the rooms picked, copied", async () => {
     // Cards like PISTIL's, in PHASE Control's colours, set up in Settings → Cards and pasted
     // straight into a Home Assistant dashboard.

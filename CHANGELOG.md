@@ -12,12 +12,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **The vitals notification can be turned off.** Settings → General → Notifications has a Vitals
+  notification choice for each room, on until switched off. Off leaves the room out of the
+  notification that comes every 30 minutes, and with every room off none comes, in Home Assistant
+  or on a phone. Alerts still come when something needs you. A room whose readings are on a
+  dashboard in cards may not need it.
 - **The vitals notification no longer strikes text through.** In a room with two zones or more,
   Home Assistant showed everything from the first zone's peak to the next zone's struck through.
   It now reads in full.
 
 ### 🔧 Technical notes
 
+- Integration: `switch.crop_steering_<prefix>notify_vitals` (Vitals Notification), on until
+  switched off, on new and upgraded rooms alike. `tests/test_room_status.py`,
+  `tests_ha/test_vitals_off.py`.
+- Controller: `_maybe_notify` sends the vitals notification, and its phone push through
+  `notify_service`, with only the rooms whose switch is on. A room without it, on an older
+  integration, counts as on. With every room off none is sent, and `f2_vitals` is dismissed on the
+  next pass, after a restart too, and again on the pass after if Home Assistant missed it.
+  `sensor.f2_control_vitals` keeps the whole report. Alerts never went through here.
+  `test_vitals_off.py`.
+- Dashboard: Settings → General → Notifications has Vitals notification, On or Off, above the
+  predictions choice, which keeps its own choice for when the vitals are on again. `notifyVitals` in
+  `lib/model.ts`, the demo's switch, and a browser check.
 - Controller: `_maybe_notify` writes each zone's peak as `FC≈86`, where it wrote `FC~86`. Home
   Assistant shows a persistent notification as Markdown, which strikes through the text between
   two tildes, so the `~` of one zone's line and the next zone's struck out everything between them.

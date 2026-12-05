@@ -103,6 +103,14 @@ def test_ec_shot_sizing_is_on_until_switched_off(switch_module):
     assert entity.entity_id == "switch.crop_steering_gr1_ec_shot_sizing"
 
 
+def test_the_vitals_notification_is_on_until_switched_off(switch_module):
+    # A room was always in the controller's vitals notification: it stays in until someone takes it
+    # out, for a room whose dashboard cards show the same.
+    entity = _make(switch_module, "notify_vitals", prefix="gr1_")
+    assert entity._attr_is_on is True
+    assert entity.entity_id == "switch.crop_steering_gr1_notify_vitals"
+
+
 def _f1_entry():
     return ha_stubs.FakeEntry(
         data={

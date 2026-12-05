@@ -23,6 +23,7 @@ version being released.
 
 ## Unreleased
 
+- The vitals notification can now be turned off for each room in Settings. Alerts still come when something needs you.
 - Bug fixes and improvements.
 
 ## 1.11.0 - 2026-12-05

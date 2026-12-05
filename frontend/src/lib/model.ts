@@ -623,6 +623,7 @@ export function buildRoom(states: States, room: Room): RoomView {
   const sizingSwitch = room.id ? resolve(states, room, "switch", "ec_shot_sizing") : undefined;
   const batchSwitch = room.id ? resolve(states, room, "switch", "auto_batches") : undefined;
   const aloneSwitch = room.id ? resolve(states, room, "switch", "refill_one_at_a_time") : undefined;
+  const vitalsSwitch = room.id ? resolve(states, room, "switch", "notify_vitals") : undefined;
   const predictSwitch = room.id ? resolve(states, room, "switch", "notify_predictions") : undefined;
   const waterSelect = room.id ? resolve(states, room, "select", "water_today_view") : undefined;
   const zones: Zone[] = activeIds.map((id) => {
@@ -1028,6 +1029,10 @@ export function buildRoom(states: States, room: Room): RoomView {
       entityId: aloneSwitch?.entity_id ?? null,
       enabled: boolean(aloneSwitch),
     },
+    notifyVitals: {
+      entityId: vitalsSwitch?.entity_id ?? null,
+      enabled: boolean(vitalsSwitch),
+    },
     notifyPredictions: {
       entityId: predictSwitch?.entity_id ?? null,
       enabled: boolean(predictSwitch),
@@ -1374,6 +1379,7 @@ export function validateChange(room: RoomView, states: States, change: Change): 
     room.ecShotSizing.entityId,
     room.autoBatches.entityId,
     room.refillOneAtATime.entityId,
+    room.notifyVitals.entityId,
     room.notifyPredictions.entityId,
     ...room.zones.flatMap((z) => [
       z.enabledEntity,

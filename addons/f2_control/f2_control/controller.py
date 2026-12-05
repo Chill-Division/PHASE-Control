@@ -1016,6 +1016,8 @@ class Controller:
         self._settings_seen = {}
         self._people_cache = (0.0, {})  # (when read, user id -> person name)
         self._last_notify = None
+        # Whether a vitals notification may be up in Home Assistant. After a restart it may be.
+        self._vitals_up = True
         self._start = datetime.now()
         self._last_discovery = self._start
         self.rediscover_seconds = float(o.get("rediscover_seconds", 300))
@@ -6430,6 +6432,18 @@ class Controller:
                room._refill_card[2])
 
     def _maybe_notify(self, all_pub, now):
+        # The rooms whose "Vitals Notification" switch is on are in the notification. On until
+        # switched off, and an integration without the switch counts as on. With every room off none
+        # is sent, and the last one goes at once rather than staying up. The report on
+        # sensor.f2_control_vitals still has every room. Alerts (_alert) never come this way.
+        sending = {
+            room.slug
+            for room in self.rooms
+            if all_pub.get(room.slug)
+            and self._on(f"switch.crop_steering_{room.prefix}notify_vitals", True)
+        }
+        if not sending and self._vitals_up:
+            self._vitals_up = not ha_call("persistent_notification", "dismiss", notification_id="f2_vitals")
         if (
             self._last_notify
             and (now - self._last_notify).total_seconds() < self.notify_min * 60
@@ -6484,7 +6498,7 @@ class Controller:
                     upcoming = next_text(*waiting[z])
                     if upcoming:
                         lines.append(f"{indent}Next: {upcoming}")
-            blocks.append("\n".join(lines))
+            blocks.append((room.slug, "\n".join(lines)))
         if not blocks:
             return
         # No clock: the notification shows when it came. A warning still leads.
@@ -6493,17 +6507,21 @@ class Controller:
             if self._n_defaulted
             else []
         )
-        msg = "\n".join(head + blocks)
-        dom, _, svc = self.notify_service.partition("/")
-        if dom and svc:
-            ha_call(dom, svc, title=f"{self.instance_name} vitals", message=msg)
-        ha_call(
-            "persistent_notification",
-            "create",
-            title=f"{self.instance_name} vitals",
-            message=msg,
-            notification_id="f2_vitals",
-        )
+        msg = "\n".join(head + [block for _slug, block in blocks])
+        sent = [block for slug, block in blocks if slug in sending]
+        if sent:
+            text = "\n".join(head + sent)
+            dom, _, svc = self.notify_service.partition("/")
+            if dom and svc:
+                ha_call(dom, svc, title=f"{self.instance_name} vitals", message=text)
+            if ha_call(
+                "persistent_notification",
+                "create",
+                title=f"{self.instance_name} vitals",
+                message=text,
+                notification_id="f2_vitals",
+            ):
+                self._vitals_up = True
         ha_set(
             "sensor.f2_control_vitals",
             now.strftime("%H:%M"),
