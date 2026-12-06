@@ -36,6 +36,7 @@ reported.
 | [CS-102](#cs-102) | Moisture sensor not reporting | Warning | Notification |
 | [CS-103](#cs-103) | Moisture reading out of range | Warning | Notification |
 | [CS-104](#cs-104) | Root-zone EC not available | Warning | Notification |
+| [CS-105](#cs-105) | Moisture not rising after shots | Warning | Notification |
 | [CS-201](#cs-201) | Setup change waiting, not watering | Critical | Notification |
 | [CS-202](#cs-202) | Plumbing and switches disagree, not watering | Critical | Notification |
 | [CS-203](#cs-203) | Maximum shot length not valid, not watering | Critical | Notification |
@@ -169,6 +170,30 @@ reported.
 
 - Check the zone's EC probe is the one mapped, its pore-water EC (pwEC), in PHASE Control → Settings → Rooms & hardware.
 - Check the probe is online and its reading moves.
+
+<a id="cs-105"></a>
+
+### CS-105: Moisture not rising after shots
+
+*Warning · Notification*
+
+**What it means.** With the lights off, a zone has had 4 or more shots over an hour or more, and its own moisture reading has kept falling instead of rising. Plants drink little at night, so the water isn't reaching the probe, or is taking hours to. The controller can't tell the water is on its way. Until the reading rises, each shot is followed by another once the time between P3 shots has passed, and the shots add up. Only shots into a zone at least 10 points under its peak of the day count, since near full the water runs through and a reading rightly stays put.
+
+**Watering meanwhile.** Carries on as set. This is a warning, and nothing is held. In a room whose one valve waters every zone, the other zones get every one of those shots too. The controller app's log says when the reading rises again, after how long and how many shots.
+
+**Likely causes**
+
+- The probe has lost contact with the substrate. Coco shrinks as it dries and can pull away from a probe's rods.
+- The probe sits away from where the dripper wets, or high in the pot, so water reaches it last.
+- The dripper on the probe's plant is blocked, out of its pot, or runs slowly.
+- The substrate around the probe is so dry that water runs past it, down the side of the pot.
+
+**Suggested fixes**
+
+- Push the probe firmly into the substrate at mid-depth, a few centimetres from a dripper.
+- Check the dripper on the probe's plant runs, with a catch test if in doubt.
+- Open the zone's moisture history in Home Assistant. A working probe shows a shot within the time between P3 shots. One that shows it hours later needs moving.
+- Until it is fixed, a longer Time between P3 shots, in Irrigation strategy → P3 · Overnight dryback, means fewer shots add up.
 
 ## Watering held (CS-2xx)
 

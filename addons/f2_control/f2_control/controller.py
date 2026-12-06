@@ -554,6 +554,19 @@ STILL_KEEP_MIN = 120
 # CS-104 was raised each time. An EC correction already waits EC_SETTLE_MIN for a settled reading, so
 # trusting a still one longer can't make corrections come closer together.
 EC_STILL_KEEP_MIN = 360
+# A run of lights-off shots that a zone's own probe doesn't show (CS-105). With the lights off plants
+# drink little, so a reading that keeps falling through shots says the water isn't reaching the probe, or
+# is taking hours to. Each shot that doesn't show is followed by the next once the time between P3 shots
+# has passed, and they add up: GT1-AT's dryback hold took 7 to 11 shots a night, 28 to 44% of its pot,
+# before its reading rose, 3 to 5 hours after the first (30 Nov to 6 Dec 2026), and its valve watered
+# GT1-BP with every one. Only a shot into a zone at least UNSHOWN_ROOM_PTS under its peak of the day
+# starts a run: near full, water runs through and a reading rightly stays put. It changes no watering.
+UNSHOWN_SHOTS = 4  # shots in the run before it is said
+UNSHOWN_MIN = 60  # minutes from the run's first shot before it is said
+UNSHOWN_FALL_PTS = 1.0  # how far under its reading at the first shot the zone has fallen
+UNSHOWN_RISE_PTS = 2.0  # a rise this far off the run's lowest reading answers it, as one over its first does
+UNSHOWN_GAP_MIN = 120  # a longer wait for the next shot ends the run
+UNSHOWN_ROOM_PTS = 10.0  # how far under its peak of the day a zone has room for a shot to show
 
 
 def combine_readings(values, method="Average"):
@@ -4660,6 +4673,92 @@ class Controller:
         room.__dict__.setdefault("_unanswered", {}).setdefault(zone, now)  # until the reading moves
         st["daily_vol"] += delivered_l
         self._save_state()
+        if steering and st.get("phase") == "P3":
+            try:  # a check of what the probe shows never touches the shot's own counting, saved above
+                self._unshown_shot(room, zone, now)
+            except Exception as e:
+                log("unshown shots check error", room.slug, e)
+
+    def _unshown_shot(self, room, zone, now):
+        """A lights-off shot into `zone`, for the run of them its own probe hasn't shown (CS-105,
+        _unshown_check). The first starts the run from the zone's own reading before it, if the zone has
+        UNSHOWN_ROOM_PTS of room under its peak of the day, and a wait over UNSHOWN_GAP_MIN starts it
+        again. Kept in memory only: after a restart the next shot starts a run."""
+        runs = room.__dict__.setdefault("_unshown", {})
+        run = runs.get(zone)
+        if run is not None and (now - run["last"]).total_seconds() / 60.0 > UNSHOWN_GAP_MIN:
+            del runs[zone]
+            run = None
+        if run is None:
+            before = (getattr(room, "_own_reading", None) or {}).get(zone)
+            st, group = room.state[zone], self._valve_group(room)
+            peak = st.get("own_peak") if group and zone in group else st.get("peak")
+            if before is None or not peak or before > peak - UNSHOWN_ROOM_PTS:
+                return
+            run = runs[zone] = {"first": now, "start": before, "low": before, "shots": 0, "said": False}
+        run["shots"] += 1
+        run["last"] = now
+
+    def _unshown_check(self, room, zone, reading, now):
+        """Whether the zone's own moisture (`reading`, this pass's) has shown its run of lights-off shots
+        (CS-105). Said once, when the run has had UNSHOWN_SHOTS shots over UNSHOWN_MIN minutes or more and
+        the reading has fallen UNSHOWN_FALL_PTS under where it started, without ever rising
+        UNSHOWN_RISE_PTS off its lowest. A rise that far, or one point over where it started, answers
+        it, and the log says when, after how long and how many shots. Lights-on ends a run. The reading
+        is kept for the next shot's run (_unshown_shot)."""
+        try:
+            self._unshown_run(room, zone, reading, now)
+        except Exception as e:  # a check of what the probe shows never stops the pass
+            log("unshown shots check error", room.slug, e)
+
+    def _unshown_run(self, room, zone, reading, now):
+        """_unshown_check's work."""
+        room.__dict__.setdefault("_own_reading", {})[zone] = reading
+        runs = getattr(room, "_unshown", None) or {}
+        run = runs.get(zone)
+        if run is None:
+            return
+        if room.state[zone].get("phase") != "P3":
+            runs.pop(zone, None)
+            return
+        if reading is None:
+            return
+        run["low"] = min(run["low"], reading)
+        if reading >= run["low"] + UNSHOWN_RISE_PTS or reading >= run["start"] + 1.0:
+            runs.pop(zone, None)
+            if run["said"]:
+                hours = (now - run["first"]).total_seconds() / 3600.0
+                self._say(room, zone, f"moisture rising again, at {round(reading, 1):g}%, {hours:.1f} h and "
+                                      f"{run['shots']} shots after the first it didn't show (CS-105)")
+            return
+        if (not run["said"] and run["shots"] >= UNSHOWN_SHOTS
+                and (now - run["first"]).total_seconds() / 60.0 >= UNSHOWN_MIN
+                and reading <= run["start"] - UNSHOWN_FALL_PTS):
+            run["said"] = self._alert(
+                f"unshown_{room.slug}_z{zone}",
+                "CS-105",
+                "moisture not rising after shots",
+                self._unshown_words(room, zone, run, reading),
+                room=room,
+                zone=zone,
+            )
+
+    def _unshown_words(self, room, zone, run, reading):
+        """CS-105 in words: the zone's run of shots, what its moisture did, why the shots add up, and what
+        to check. In a room on one valve every zone has had them."""
+        group = self._valve_group(room)
+        shared = bool(group) and zone in group and len(group) > 1
+        return (
+            f"{self._log_names(room)[zone]} has had {run['shots']} shots since {run['first']:%H:%M}, and "
+            f"its moisture has kept falling, from {round(run['start'], 1):g}% to "
+            f"{round(reading, 1):g}%. With the lights off, plants drink little, so the water isn't "
+            "reaching its probe, or is taking hours to. Until the reading rises, each shot is followed by "
+            "another once the time between P3 shots has passed, so they add up"
+            + (", and every zone on its valve gets them too." if shared else ".")
+            + " Check the probe is pushed firmly into the substrate, a few centimetres from a dripper, and "
+            "that the dripper on that plant runs. Watering carries on as set. This notification stays "
+            "until you dismiss it."
+        )
 
     # ---------- hardware (sync; this process does one thing) ----------
     @staticmethod
@@ -5957,6 +6056,7 @@ class Controller:
             st = room.state[zone]
             if zone in followers:
                 self._water_usage(room, zone, now)  # its water is its own, counted by _count_shot
+                self._unshown_check(room, zone, own.get(zone, (None, None))[0], now)
                 continue
             self._apply_phase_request(room, zone, st, now)
             self._water_usage(room, zone, now)
@@ -5967,6 +6067,9 @@ class Controller:
                 st["ec_offset"], st["last_ec_steer"] = 0.0, None
             snap, p = self._snapshot(room, zone, now, lights_on, lights_just_on, readings, dryback)
             params[zone] = p
+            # A zone's own moisture: on one valve the snapshot reads the room's.
+            mine = own.get(zone, (None, None))[0] if group else (snap.vwc if snap is not None else None)
+            self._unshown_check(room, zone, mine, now)
             if snap is None:
                 room._blind_since.setdefault(zone, now)
                 blind.append((zone, p))
