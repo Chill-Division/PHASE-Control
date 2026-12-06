@@ -1,3 +1,7 @@
+# Unreleased
+
+- The dashboard's status line under each room's name says Between shots, with the zone, the level it is under and when the next shot comes, where it said all zones in band. It says Watering while a valve is open.
+
 # 1.11.1
 
 Pair with integration 1.11.1.
