@@ -11,6 +11,7 @@
 - A zone with no EC probe mapped raises no EC notification (CS-104). EC probes are optional, and it is steered by moisture alone. One whose EC probe stops reading is still reported. Pair with an integration that lists each zone's probes, or CS-104 comes as before.
 - Found and fixed a bug in the relearn calculations. Relearn peak, pressed as a ramp ended, could learn a peak far under the real one, because the shot that ended the ramp hadn't settled and didn't count. A zone with no peak to keep now waits for that shot to settle, 20 minutes after it.
 - Relearn peak learns from the next whole ramp. That ramp's Peak target and Full saturation go up to 100%, so it ends where the substrate stops taking water, or at Maximum P1 shots, not at a target from before the press. A ramp already over when it is pressed is not judged again, because its readings may be from before the change.
+- The dashboard's status line under each room's name says Between shots, with the zone, the level it is under and when the next shot comes, where it said all zones in band. It says Watering while a valve is open.
 
 # 1.11.1
 

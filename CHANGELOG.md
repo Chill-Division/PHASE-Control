@@ -71,6 +71,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Auto setpoints raises its Peak target and Full saturation to 100% for it. It ends where two
   shots in a row don't lift the moisture, or at Maximum P1 shots, and until then the zone's learned
   peak reads "relearning, from the next ramp".
+- **The room's status line says when it is between shots.** It said all zones were in band
+  whenever no shot went in that minute, even with a zone under its level and waiting for the time
+  between shots to pass, and it said the same while a shot ran. It now says "Between shots", which
+  zone is under which level, and when the next shot comes. It says "Watering" while a valve is open.
 
 ### 🔧 Technical notes
 
@@ -190,6 +194,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `seeking()` reads `peak` and `relearned`, which an older state file has or loads as None.
   `test_relearn_peak.py` (the app's, and in `tests_ha` with Home Assistant's own numbers taking 100)
   and `auto-setpoints.test.ts`.
+- Dashboard: `roomStatus` in `lib/model.ts` reads an open valve (`shotRunning`) as Watering while
+  the controller reports too, not only once it has gone quiet. The controller reports a pass only
+  after its shots, so its decision and app status during a shot are the ones from before it. With
+  nothing fired, held or blind, `underLevels` reads each zone's `waiting_for_app` for the first
+  moisture rule it is under (`p3_emergency`, `p3_hold`, `p1_ramp`, `p2_topup`), and says Between
+  shots with the next shot's time where a wait is left. Under a level with no wait left it says
+  Holding with the reading and promises no shot. A room on one valve is said once. "All zones in
+  band" stays for when no zone is under a level. `controller-health.test.ts`.
 
 ## [1.11.1] - 2026-12-06
 
