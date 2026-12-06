@@ -75,6 +75,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whenever no shot went in that minute, even with a zone under its level and waiting for the time
   between shots to pass, and it said the same while a shot ran. It now says "Between shots", which
   zone is under which level, and when the next shot comes. It says "Watering" while a valve is open.
+- **A probe that doesn't show the night's shots is said.** With the lights off, a zone whose own
+  moisture keeps falling through 4 shots over an hour or more gets a notification, once a night.
+  The water isn't reaching its probe, or is taking hours to, and until it shows, each shot is
+  followed by another. GT1's dryback hold gave 7 to 11 shots a night from 30 Nov to 6 Dec 2026
+  before its probe showed them, and its valve watered the room's other zone with every one.
+  Watering is unchanged.
 
 ### 🔧 Technical notes
 
@@ -202,6 +208,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shots with the next shot's time where a wait is left. Under a level with no wait left it says
   Holding with the reading and promises no shot. A room on one valve is said once. "All zones in
   band" stays for when no zone is under a level. `controller-health.test.ts`.
+- Controller: CS-105, moisture not rising after shots. `_unshown_shot`, from
+  `_advance_shot_counters` for each lights-off steering shot, and `_unshown_check`, each pass with
+  the zone's own reading (on one valve from `_group_readings`), keep a run of shots per zone in
+  memory. A shot into a zone at least `UNSHOWN_ROOM_PTS` (10) under its peak of the day starts
+  one, more than `UNSHOWN_GAP_MIN` (120) without a shot starts it again, and lights-on ends it,
+  as does a reading `UNSHOWN_RISE_PTS` (2) off its lowest or one over its start. It is raised once
+  a run, at `UNSHOWN_SHOTS` (4) shots and `UNSHOWN_MIN` (60) minutes with the reading
+  `UNSHOWN_FALL_PTS` (1) under its start, and the log says when the reading rose again, after how
+  long and how many shots. It runs after the shot is counted and saved, and an error in it is
+  logged and goes no further. Nothing new in `/data/state.json`. `test_unshown_shots.py`.
+- CS-105 in `docs/error-codes.json`, `docs/ERROR_CODES.md` and the dashboard's Help.
 
 ## [1.11.1] - 2026-12-06
 
