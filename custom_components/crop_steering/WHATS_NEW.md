@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- The status line under each room's name now says when it is waiting between shots and when the next one comes, and Watering while a shot runs.
+
 ## 1.11.1 - 2026-12-06
 
 - The vitals notification can now be turned off for each room in Settings. Alerts still come when something needs you.
