@@ -8,6 +8,7 @@
 - A zone with no moisture reading says how it is watered meanwhile: waiting its first 15 minutes, with another zone's shots, or on a timer. A zone held by its daily water limit or by high EC says which.
 - A feed plan with a dose longer than 30 minutes is no longer read as no plan at all. The batch is refused with the reason, and the reservoir's level and minimum still hold watering.
 - A room switched off raises no reservoir notification until it is switched back on. A hardware fault still says so.
+- A zone with no EC probe mapped raises no EC notification (CS-104). EC probes are optional, and it is steered by moisture alone. One whose EC probe stops reading is still reported. Pair with an integration that lists each zone's probes, or CS-104 comes as before.
 
 # 1.11.1
 
