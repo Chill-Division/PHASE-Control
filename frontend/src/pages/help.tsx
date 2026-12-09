@@ -42,7 +42,7 @@ const glossary = [
   ],
   [
     "P0 · Additional dryback",
-    "After lights-on, the controller waits for dryback, a fall to the maintenance trigger, or the latest first shot. Existing low-VWC and emergency safeguards can take precedence.",
+    "After lights-on, the controller waits for the additional dryback or the latest first shot, whichever comes first. Moisture under the rescue level starts the ramp at once.",
   ],
   [
     "P1 · Ramp-up",

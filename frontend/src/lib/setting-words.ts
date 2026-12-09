@@ -104,7 +104,7 @@ const WORDS: Record<string, SettingWords> = {
     label: "Latest first shot",
     short: "Latest first shot",
     tag: "time",
-    help: "The ramp starts this long after lights-on at the latest; sooner if moisture falls to the maintenance trigger.",
+    help: "The ramp starts this long after lights-on at the latest, or sooner once moisture has dropped by the additional dryback. Under the rescue level it starts at once.",
   },
   p0_dryback_drop_percent: {
     label: "Additional dryback",
@@ -299,13 +299,13 @@ const EC_STAGES =
 const DETAILS: Record<string, SettingDetail> = {
   p0_maximum_wait_time: {
     what: "How long after lights-on the first shot can wait: Athena’s “transpiration before irrigation”.",
-    when: "P0 ends and the ramp starts at the first of: this long after lights-on; moisture at or below the maintenance trigger; moisture down by the additional dryback from its highest reading since lights-on. The ramp’s first shot then fires straight away, unless moisture is still at the peak VWC target. Then any additional runoff starts instead, once the time between P1 shots has passed.",
+    when: "P0 ends and the ramp starts at the first of these: this long after lights-on, moisture down by the additional dryback from its highest reading since lights-on, or moisture under the rescue level. The ramp’s first shot then fires straight away, unless moisture is still at the peak VWC target. Then any additional runoff starts instead, once the time between P1 shots has passed.",
     athena:
       "Additional dryback is “the decrease in VWC% that occurs during P3, after the lights turn on and before the first irrigation event of the day” (p. 33): 1 to 5%, first shot 30 minutes to 2 hours after lights-on (p. 39). The P1 page says 1 to 2 hours (p. 36).",
   },
   p0_dryback_drop_percent: {
     what: "How far the substrate dries after lights-on before the first shot, as a percentage of its reading at lights-on: Athena’s additional dryback, the plants drinking before they are watered.",
-    when: "In P0, the ramp starts once moisture is this far below its highest reading since lights-on, unless the latest first shot or the maintenance trigger comes first. 3% unless changed.",
+    when: "In P0, the ramp starts once moisture is this far below its highest reading since lights-on, unless the latest first shot comes first or moisture falls under the rescue level. 3% unless changed.",
     affects:
       "When the ramp starts: a bigger additional dryback starts it later, after more drinking. The overnight dryback is the P3 dryback target’s.",
     athena:
@@ -361,10 +361,10 @@ const DETAILS: Record<string, SettingDetail> = {
     what: "The level that triggers a daytime maintenance shot. The peak VWC target minus this is how far the substrate dries back during the day.",
     when: "Each time the controller checks in P2 (every minute by default), from the end of the ramp until P3: whenever moisture reads below it, a maintenance shot fires, once the time between P2 shots has passed since the last shot. It is a level, not a crossing: moisture does not need to have been above it first, and reading exactly the value does not fire. The daily water limit still applies.",
     affects:
-      "How often maintenance shots fire, runoff and substrate EC. In P0, reaching it ends the wait and starts the ramp. After P0, with lights on, the watchdog waters a zone below it that has had no shot for the watchdog interval. It is always kept at least 1 point below the peak VWC target and 3 points above the rescue level, whatever is entered.",
+      "How often maintenance shots fire, runoff and substrate EC. After P0, with lights on, the watchdog waters a zone below it that has had no shot for the watchdog interval. It is always kept at least 1 point below the peak VWC target and 3 points above the rescue level, whatever is entered.",
     stacking:
       "Moved 1 point down while substrate EC is under 90% of the P2 target (a bigger dryback, less runoff) and 1 point up while it is over 110%, checked every 30 minutes.",
-    auto: "The controller adjusts this zone’s value itself: by day, one maintenance shot under the peak VWC target; from the time its plan stops maintenance shots for the dryback (3 hours before lights-off at the earliest on a vegetative zone, the middle of the day on a generative one), 2 points under where the P3 dryback target ends, through the night and P0, so nothing tops the zone up and P0 still runs. Auto setpoints is off by default.",
+    auto: "The controller adjusts this zone’s value itself: by day, one maintenance shot under the peak VWC target; from the time its plan stops maintenance shots for the dryback (3 hours before lights-off at the earliest on a vegetative zone, the middle of the day on a generative one), 2 points under where the P3 dryback target ends, so no maintenance shot tops the zone up while it dries back. It stays there through the night and P0. Auto setpoints is off by default.",
     athena:
       "Athena names the maintenance shots, not this level. P2 “is used to maintain a desired VWC% throughout the lights on period” (p. 37), and “as plants grow and the rate of dryback increases it is now necessary to add P2 events to keep the substrate from drying back too much” (p. 38). Here, that means raising this level.",
   },
@@ -388,7 +388,7 @@ const DETAILS: Record<string, SettingDetail> = {
     what: "The overnight safety level. It is not an Athena setting.",
     when: "Each time the controller checks in P3, a rescue shot fires if moisture reads below it, once the time between P3 shots has passed since the last shot. The daily water limit does not hold rescue shots.",
     affects:
-      "It can cut the P3 dryback short: if the P3 dryback target ends below this level, a rescue shot fires before the substrate gets there. Otherwise it is the floor beneath the level P3 holds the zone at. The maintenance trigger is always kept at least 3 points above it.",
+      "It can cut the P3 dryback short: if the P3 dryback target ends below this level, a rescue shot fires before the substrate gets there. Otherwise it is the floor beneath the level P3 holds the zone at. At lights-on, moisture under it starts the ramp at once, with no morning dryback. The maintenance trigger is always kept at least 3 points above it.",
     auto: AUTO,
     athena:
       "“Caution: make sure to monitor the drybacks in larger plants to avoid drying back past wilting point” (p. 41). Set this above the wilting point.",
