@@ -25,7 +25,7 @@ def test_the_controller_publishes_each_zone_label_on_its_own_entity_and_never_on
     c, fake = _room()
     c.loop_once(datetime(2026, 9, 23, 12, 0))
     assert fake.sets["sensor.crop_steering_zone_1_status_app"][0] == "Optimal"
-    assert fake.sets["sensor.crop_steering_zone_2_status_app"][0] == "No moisture reading"
+    assert fake.sets["sensor.crop_steering_zone_2_status_app"][0] == "No moisture reading, waiting 15 minutes"
     label, attrs = fake.sets["sensor.crop_steering_zone_1_status_app"]
     assert "reason" in attrs
     assert not {"sensor.crop_steering_zone_1_status", "sensor.crop_steering_zone_2_status"} & set(fake.sets)
