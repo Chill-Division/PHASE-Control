@@ -422,6 +422,8 @@ export interface ProjectedShot {
   /** Configured size, % of substrate volume. */
   size: number | null;
   emergency?: boolean;
+  /** A shot of P1's additional runoff, past the peak. */
+  runoff?: boolean;
 }
 export interface PlanningProjection {
   points: PlanningPoint[];
@@ -440,6 +442,9 @@ export interface PlanningProjection {
  * was one low-light week on one zone; at that rate no ordinary plan ever reached its P2 threshold, so
  * the maintenance sawtooth never drew. */
 export const NOMINAL_DRY_RATES = { day: 2, night: 1 };
+/** P1's additional runoff counts as through once less than this is left, % of the substrate: the
+ * engine's RUNOFF_DONE_PCT (crop_steering_engine.core). */
+export const RUNOFF_DONE_PCT = 0.25;
 const usable = (value: number | null | undefined): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
 /** The zone's own dry-down where it was measured, else the nominal rates; a learned retention up to
@@ -465,6 +470,9 @@ interface PhaseRun {
   p1Done: number;
   /** The ramp's shot count or spacing is not known: P1 climbs to its target as one line. */
   jump: boolean;
+  /** Past the peak with additional runoff to go through: the runoff shots still to come, at the
+   * peak. Each fills the zone back to its peak, and the rest of its water runs off. */
+  runoffWindows?: readonly { hour: number; size: number }[];
   /** The highest reading since lights-on before the run starts, which P3's dryback is measured
    * from with the run's own; null when the run starts the day. */
   peak?: number | null;
@@ -520,7 +528,26 @@ function runPhases(
   if (order <= 1) {
     const start = value,
       windows = run.p1Windows;
-    if (run.jump && target > start) {
+    if (run.runoffWindows?.length) {
+      let from = p1.start;
+      for (const window of run.runoffWindows) {
+        if (window.hour > from) dry(from, window.hour, "P1");
+        else mark(window.hour, "P1");
+        const before = value;
+        value = Math.max(value, target);
+        shots.push({
+          hour: window.hour,
+          phase: "P1",
+          from: before,
+          to: value,
+          size: window.size,
+          runoff: true,
+        });
+        mark(window.hour, "P1");
+        from = window.hour;
+      }
+      if (p1.end > from) dry(from, p1.end, "P1");
+    } else if (run.jump && target > start) {
       // shot count or spacing not supplied: the climb is known, its steps are not
       mark(p1.start, "P1");
       value = target;
@@ -646,6 +673,9 @@ export function projectFrom(
     peak: number | null;
     /** The highest reading since lights-on, which P3's dryback is measured from. */
     dayPeak?: number | null;
+    /** P1's additional runoff still to go through past the peak, % of the substrate (the
+     * controller's p1_runoff): the ramp carries on at its peak until it is through. */
+    runoffLeft?: number | null;
   },
   options: { rates?: DryRates; retention?: number | null; end?: number } = {},
 ): PlanningProjection | null {
@@ -692,14 +722,37 @@ export function projectFrom(
           ),
     );
   }
-  // A ramp already at its target, or out of shots, hands over to P2.
+  // A ramp already at its target, or out of shots, hands over to P2, unless it is past its peak with
+  // additional runoff to go through (`runoffLeft`, which the controller gives only once the peak is
+  // reached, wherever the reading has drained to since): then a runoff shot each interval from the
+  // last shot, the ramp's next size and never more than is left, until it is through (as decide()).
   const rampFrom = phase === "P0" ? now.value - rates.day * (p1Start - now.hour) : now.value;
+  const runoffWindows: { hour: number; size: number }[] = [];
+  if (phase === "P1" && usable(now.runoffLeft) && interval !== null) {
+    const initial = parameters.p1_initial_shot_size;
+    const increment = Number.isFinite(parameters.p1_shot_size_increment)
+      ? parameters.p1_shot_size_increment
+      : 0;
+    let left = now.runoffLeft,
+      count = now.p1Shots,
+      hour = now.lastShot !== null ? Math.max(now.hour, now.lastShot + interval) : now.hour;
+    while (left >= RUNOFF_DONE_PCT && (maxShots === null || count < maxShots) && hour < cutoff) {
+      const size = Math.min(usable(initial) ? initial + count * increment : left, left);
+      runoffWindows.push({ hour, size });
+      left -= size;
+      count += 1;
+      hour += interval;
+    }
+  }
   const rampDone =
-    rampFrom >= target || (phase === "P1" && maxShots !== null && now.p1Shots >= maxShots);
+    !runoffWindows.length &&
+    (rampFrom >= target || (phase === "P1" && maxShots !== null && now.p1Shots >= maxShots));
   const done = phase === "P1" ? now.p1Shots : 0,
     windows: number[] = [];
   let p1End = p1Start;
-  if ((phase === "P0" || phase === "P1") && !rampDone) {
+  // The engine hands over at its next check after the last runoff shot: a minute later.
+  if (runoffWindows.length) p1End = at(runoffWindows.at(-1)!.hour + 1 / 60);
+  else if ((phase === "P0" || phase === "P1") && !rampDone) {
     if (interval !== null && maxShots !== null) {
       const first =
         phase === "P1" && now.lastShot !== null
@@ -725,6 +778,7 @@ export function projectFrom(
     p1Done: done,
     jump: interval === null || maxShots === null,
     peak: now.dayPeak ?? null,
+    runoffWindows,
   });
   const peak = Math.max(...run.points.map((point) => point.value));
   const dryback = parameters.dryback_target;

@@ -222,6 +222,22 @@ describe("rendered planning curve", () => {
   };
   const line = (html: string, key: string) =>
     html.match(new RegExp(`<line data-planning-line="${key}"[^>]*`))?.[0];
+  it("says the additional runoff in the projected day, and nothing without it", () => {
+    const render = (runoff: number) =>
+      renderToStaticMarkup(
+        createElement(PlanningCurve, {
+          parameters: { ...parameters, p1_additional_runoff: runoff },
+          lightsOn: 6,
+          lightsOff: 18,
+        }),
+      );
+    const set = render(5);
+    expect(set).toContain("Projected day.");
+    expect(set).toContain(
+      "With additional runoff set, the ramp then keeps firing past the peak until another 5% of the substrate has gone through.",
+    );
+    expect(render(0)).not.toContain("additional runoff");
+  });
   it("moves the rendered P3 draft floor immediately and retains the saved ghost line", () => {
     const render = (floor: number) =>
       renderToStaticMarkup(
@@ -597,6 +613,63 @@ describe("the rest of today, projected from now on the same rules", () => {
     // A ramp at its target, or out of shots, is over: P2 from now.
     expect(from({ hour: 2, phase: "P1", since: 1, value: 40.5 }).points[0].phase).toBe("P2");
     expect(from({ hour: 2, phase: "P1", since: 1, p1Shots: 10 }).shots[0]?.phase).not.toBe("P1");
+  });
+  it("past the peak with additional runoff: a runoff shot each interval at the peak, then P2", () => {
+    // 5% to go from the fifth shot: the ramp's 4%, then the 1% left, 20 minutes apart from the last.
+    const day = from({
+      hour: 2,
+      phase: "P1",
+      since: 1,
+      value: 40.5,
+      p1Shots: 4,
+      lastShot: 1.9,
+      runoffLeft: 5,
+    });
+    expect(day.points[0]).toEqual({ hour: 2, value: 40.5, phase: "P1" });
+    const runoff = day.shots.filter((shot) => shot.phase === "P1");
+    expect(runoff.map((shot) => shot.size)).toEqual([4, 1]);
+    expect(runoff[0].hour).toBeCloseTo(1.9 + 1 / 3, 9);
+    expect(runoff[1].hour).toBeCloseTo(1.9 + 2 / 3, 9);
+    // The zone is full: a runoff shot lifts it no higher than its peak; the water runs off.
+    for (const shot of runoff) expect(shot.to).toBeLessThanOrEqual(Math.max(shot.from, 40));
+    // The engine hands over at its next check after the last one.
+    expect(day.points.find((point) => point.phase === "P2")!.hour).toBeCloseTo(
+      runoff[1].hour + 1 / 60,
+      9,
+    );
+    expect(runoff.every((shot) => shot.runoff)).toBe(true);
+    // Drained back under the peak since: still runoff, as the controller says, each shot filling the
+    // zone back to its peak and no more, never a ramp climbing again.
+    const drained = from({
+      hour: 2,
+      phase: "P1",
+      since: 1,
+      value: 39.2,
+      p1Shots: 5,
+      lastShot: 1.9,
+      runoffLeft: 3,
+    });
+    const after = drained.shots.filter((shot) => shot.phase === "P1");
+    expect(after.map((shot) => [shot.size, shot.runoff, shot.to])).toEqual([[3, true, 40]]);
+    // Never more shots than the ramp has left, and none without runoff to go: P2 from now.
+    const capped = from({
+      hour: 2,
+      phase: "P1",
+      since: 1,
+      value: 40.5,
+      p1Shots: 9,
+      lastShot: 1.9,
+      runoffLeft: 12,
+    });
+    expect(capped.shots.filter((shot) => shot.phase === "P1").map((shot) => shot.size)).toEqual([
+      6.5,
+    ]);
+    expect(
+      from({ hour: 2, phase: "P1", since: 1, value: 40.5, runoffLeft: null }).points[0].phase,
+    ).toBe("P2");
+    expect(
+      from({ hour: 2, phase: "P1", since: 1, value: 40.5, runoffLeft: 0.2 }).points[0].phase,
+    ).toBe("P2");
   });
   it("P2: a shot each time VWC dries to the threshold, none after lights-off", () => {
     const day = from({ hour: 5, phase: "P2", since: 4, value: 34.5 });

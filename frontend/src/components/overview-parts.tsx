@@ -678,9 +678,13 @@ export interface Upcoming {
 /** Shots the projection draws closer together than this, outside the ramp-up, are one top-up. */
 const TOP_UP_MS = 10 * 60_000;
 /** What a shot the projection expects is, by its phase. */
-function predictedShot(shot: { phase: string; emergency: boolean }, ramp: number): string {
-  const what =
-    shot.phase === "P1"
+function predictedShot(
+  shot: { phase: string; emergency: boolean; runoff?: boolean },
+  ramp: number,
+): string {
+  const what = shot.runoff
+    ? "Runoff shot"
+    : shot.phase === "P1"
       ? `Ramp-up shot ${ramp}`
       : shot.phase === "P2"
         ? "Maintenance shot"
@@ -705,6 +709,15 @@ export function controllerShot(
     return {
       time: Math.max(now, waiting.at + (timer.in_min ?? 0) * 60_000),
       text: `Timer shot: no moisture reading, then one every ${number(timer.every_min ?? NaN)} minutes`,
+      trigger: NaN,
+    };
+  // Past the peak with additional runoff to go through: a runoff shot, the time between P1 shots after
+  // the last, with no reading to wait for.
+  const runoff = lane.phase === "P1" ? find("p1_runoff") : undefined;
+  if (runoff)
+    return {
+      time: Math.max(now, waiting.at + (runoff.in_min ?? 0) * 60_000),
+      text: `Runoff shot, ${number(runoff.runoff_done ?? NaN)}% of ${number(runoff.runoff ?? NaN)}% through`,
       trigger: NaN,
     };
   const rule =
@@ -815,7 +828,7 @@ export function comingUp(lanes: Lane[], day: GrowDay, now: number, shared = fals
         previous: number | null = live;
       ahead.forEach((shot, order) => {
         const topUp = shot.phase !== "P1" && previous !== null && shot.time - previous < TOP_UP_MS;
-        if (shot.phase === "P1") ramp += 1;
+        if (shot.phase === "P1" && !shot.runoff) ramp += 1;
         if (!topUp) previous = shot.time;
         if (topUp || (live !== null && (order === 0 || shot.time <= live))) return;
         const text = predictedShot(shot, ramp);

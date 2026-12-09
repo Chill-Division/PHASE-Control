@@ -17,6 +17,7 @@ const steeringKeys = [
   "p1_shot_size_increment",
   "p1_maximum_shots",
   "p1_time_between_shots",
+  "p1_additional_runoff",
   "p0_maximum_wait_time",
   "p0_dryback_drop_percent",
   "p3_emergency_vwc_threshold",

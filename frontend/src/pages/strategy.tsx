@@ -327,6 +327,14 @@ export function Strategy({
     const words = settingWords(param);
     if (!words?.scale || value === null) return null;
     if (words.scale === "absolute") return "A moisture reading, on the probe’s own scale.";
+    if (param === "p1_additional_runoff") {
+      // The whole runoff, which goes through in several ramp-sized shots: not one shot, so not capped
+      // at the longest shot as a shot's estimate is.
+      const total = water && estimatePercent(water, value)?.requested;
+      return total && value > 0
+        ? `${number(value)}% of each plant’s substrate in all: ≈ ${plantText(total.mlPerPlant)} a plant, put through in ramp-sized shots.`
+        : `${number(value)}% of each plant’s substrate.`;
+    }
     if (words.scaleOf === "each plant’s substrate") {
       const given = water && estimatePercent(water, value);
       const shot = given?.effective ?? given?.requested;

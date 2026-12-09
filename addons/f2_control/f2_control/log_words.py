@@ -16,6 +16,7 @@ SETTING_NAMES = {
     "p1_time_between_shots": "Time between P1 shots",
     "p1_maximum_shots": "Maximum P1 shots",
     "p1_minimum_shots": "Minimum P1 shots",
+    "p1_additional_runoff": "Additional runoff",
     "p2_vwc_threshold": "Maintenance trigger",
     "p2_shot_size": "Maintenance shot",
     "p2_time_between_shots": "Time between P2 shots",

@@ -150,6 +150,13 @@ const WORDS: Record<string, SettingWords> = {
     short: "Minimum P1 shots",
     help: "The ramp hands over to P2 only once this many shots have gone in, even if moisture reaches the peak VWC target sooner.",
   },
+  p1_additional_runoff: {
+    label: "Additional runoff (%)",
+    short: "Additional runoff",
+    scale: "relative",
+    scaleOf: "each plant’s substrate",
+    help: "Extra water the ramp puts through after it reaches the peak VWC target. All of it runs off when that target is where the substrate stops taking water. 0 turns it off. Athena puts P1’s runoff at 2 to 7%.",
+  },
   p2_vwc_threshold: {
     label: "Maintenance shot when below",
     short: "Maintenance trigger",
@@ -198,7 +205,7 @@ const WORDS: Record<string, SettingWords> = {
   max_daily_volume: {
     label: "Daily water limit",
     short: "Daily water limit",
-    help: "The most water this zone gets in one grow-day, lights-on to lights-on: litres for all of its plants together, not per plant. Routine shots stop at it; ramp, rescue and watchdog shots and high-EC flushes can go past it.",
+    help: "The most water this zone gets in one grow-day, lights-on to lights-on: litres for all of its plants together, not per plant. Routine shots and additional runoff stop at it. Ramp shots up to the peak, rescue and watchdog shots and high-EC flushes can go past it.",
   },
   maximum_ec: {
     label: "Maximum substrate EC",
@@ -292,7 +299,7 @@ const EC_STAGES =
 const DETAILS: Record<string, SettingDetail> = {
   p0_maximum_wait_time: {
     what: "How long after lights-on the first shot can wait: Athena’s “transpiration before irrigation”.",
-    when: "P0 ends and the ramp starts at the first of: this long after lights-on; moisture at or below the maintenance trigger; moisture down by the additional dryback from its highest reading since lights-on. The ramp’s first shot then fires straight away, unless moisture is still at the peak VWC target.",
+    when: "P0 ends and the ramp starts at the first of: this long after lights-on; moisture at or below the maintenance trigger; moisture down by the additional dryback from its highest reading since lights-on. The ramp’s first shot then fires straight away, unless moisture is still at the peak VWC target. Then any additional runoff starts instead, once the time between P1 shots has passed.",
     athena:
       "Additional dryback is “the decrease in VWC% that occurs during P3, after the lights turn on and before the first irrigation event of the day” (p. 33): 1 to 5%, first shot 30 minutes to 2 hours after lights-on (p. 39). The P1 page says 1 to 2 hours (p. 36).",
   },
@@ -306,7 +313,7 @@ const DETAILS: Record<string, SettingDetail> = {
   },
   p1_target_vwc: {
     what: "The moisture the morning ramp brings the substrate up to: the top of the day’s range. Athena calls it the Peak VWC% Target.",
-    when: "In P1, a ramp shot fires while moisture is below it (or below full saturation, if that is lower) and the time between P1 shots has passed. P1 hands over to P2 once moisture has reached it, the P1 minimum shots have fired (3 by default, set in Home Assistant) and substrate EC is no more than 15% above the P1 target; or after the maximum P1 shots.",
+    when: "In P1, a ramp shot fires while moisture is below it (or below full saturation, if that is lower) and the time between P1 shots has passed. P1 hands over to P2 once moisture has reached it, the P1 minimum shots have fired (3 by default, set in Home Assistant), any additional runoff has gone through and substrate EC is no more than 15% above the P1 target; or after the maximum P1 shots.",
     affects:
       "Where the day peaks, which the P3 dryback target is measured from, and how much runoff the ramp makes. The maintenance trigger is always kept at least 1 point below it.",
     auto: AUTO,
@@ -337,9 +344,18 @@ const DETAILS: Record<string, SettingDetail> = {
   },
   p1_minimum_shots: {
     what: "The minimum number of shots the ramp fires before it hands over to P2.",
-    when: "Each time the controller checks in P1, reaching the peak VWC target moves the zone to P2 only once this many ramp shots have gone in. Until then the zone stays in P1, and a ramp shot fires whenever moisture is back below the peak target.",
+    when: "Each time the controller checks in P1, reaching the peak VWC target moves the zone to P2 only once this many ramp shots have gone in. Until then the zone stays in P1, and once any additional runoff has gone through, a ramp shot fires whenever moisture is back below the peak target.",
     affects:
       "How many small shots build the morning up, and so how wet the substrate is at the top of the day. Maximum P1 shots still ends the ramp: a minimum above it runs as that maximum.",
+  },
+  p1_additional_runoff: {
+    what: `Extra water the morning ramp puts through after it reaches the peak VWC target, ${OF_SUBSTRATE}. With the peak target where the substrate stops taking water, all of it runs off. With a lower target, some of it wets the substrate further first, so the day peaks higher. It is Athena’s P1 runoff.`,
+    when: "Only after moisture reaches the peak VWC target (or full saturation, if that is lower). Until then the ramp waters exactly as it always has. From the peak on, the ramp keeps firing shots, spaced by Time between P1 shots like the rest of the ramp, each the size its next shot would have been and never more than is still to go. Each shot counts the water it actually delivered. Moisture dropping back under the peak between these shots does not start the ramp again. P1 hands over to P2 once the whole amount has gone through, the P1 minimum shots are in and substrate EC is no more than 15% above the P1 target. At 0 there are no extra shots, and the ramp ends at the peak as it always has.",
+    affects:
+      "How much water the ramp uses, and how much salt the runoff carries out of the substrate. More runoff lowers substrate EC. Maximum P1 shots still ends the ramp, so leave room for these shots. The daily water limit holds them too, and once it is spent the runoff stops where it is. A schedule does not set it, so the zone’s own value keeps applying while one runs.",
+    auto: "Auto setpoints never changes it. It keeps the peak VWC target where this zone stops taking water, so all of this water runs off.",
+    athena:
+      "“Use 2-6% shots every 15-30 minutes until 2-7% runoff is achieved” (p. 36). For the whole day, 8 to 16% of the substrate in vegetative steering and 1 to 7% in generative, with the volumes for each pot size on p. 40. To force runoff, “the Target Peak VWC% must be set between Field Capacity and Full Saturation” (p. 40).",
   },
   p2_vwc_threshold: {
     what: "The level that triggers a daytime maintenance shot. The peak VWC target minus this is how far the substrate dries back during the day.",
@@ -391,16 +407,16 @@ const DETAILS: Record<string, SettingDetail> = {
   },
   field_capacity: {
     what: "The wettest the substrate can be: the ceiling for the peak VWC target.",
-    when: "The ramp stops at the lower of this and the peak VWC target. EC flushes and dilution shots only run while moisture is more than 2 points below it. The zone’s safety status reports approaching saturation within 5 points of it, and over-saturated at or above it.",
+    when: "The ramp stops at the lower of this and the peak VWC target. EC flushes and dilution shots only run while moisture is more than 2 points below it. Additional runoff shots need no room below it. The zone’s safety status reports approaching saturation within 5 points of it, and over-saturated at or above it.",
     auto: AUTO,
     athena:
       "Full saturation: “a substrate can no longer hold anymore water and peak VWC% can no longer increase” (p. 33), and a target above it “is a target that is impossible to reach” (p. 40). That is how this setting behaves. Field capacity, “maximum VWC% of a substrate prior to runoff” (p. 33), is lower: enter that here and a vegetative peak target above it (p. 40) is capped and never reached.",
   },
   max_daily_volume: {
     what: "The most water this zone gets in one grow-day, in litres for all of its plants together: not per plant, and not for the whole room. Each zone has its own.",
-    when: "Every shot’s water counts toward it: its size, times each plant’s substrate, times the plants in the zone. The count starts again at lights-on, not at midnight. Once it is spent, maintenance shots, dilution shots and the shots holding the P3 dryback stop until lights-on.",
+    when: "Every shot’s water counts toward it: its size, times each plant’s substrate, times the plants in the zone. The count starts again at lights-on, not at midnight. Once it is spent, maintenance shots, dilution shots, additional runoff and the shots holding the P3 dryback stop until lights-on.",
     affects:
-      "Ramp shots, rescue shots, watchdog shots and high-EC flushes still go past it, so a zone is never left to dry out or lock out. Under the field, the same limit is shown per plant.",
+      "Ramp shots up to the peak, rescue shots, watchdog shots and high-EC flushes still go past it, so a zone is never left to dry out or lock out. Under the field, the same limit is shown per plant.",
   },
   watchdog_hours: {
     what: "A safety net for daytime watering, in hours: a zone that needs water is never left without it for long.",
