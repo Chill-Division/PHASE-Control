@@ -4,6 +4,7 @@
 - On a phone, Home Assistant’s menu is the ☰ button at the top left of every page of the dashboard, not under More.
 - P0’s morning dryback now runs whenever the zone is over its rescue level at lights-on. It used to be skipped whenever moisture was at or under the maintenance trigger, which on most plans was every morning.
 - The controller’s notifications say what it does. A refill that stops part-way says a switch is off only once it reads back off, the hardware hold (CS-301) says every room sharing the hardware needs watering off, and a zone without a moisture probe is said to get its timer shots day and night until the daily water limit.
+- The Home Assistant card's next event names a rescue shot as one when moisture is under both the dryback line and the rescue level.
 
 # 1.11.1
 
