@@ -1171,9 +1171,35 @@ def test_an_old_state_file_or_a_damaged_batch_record_loads_as_no_batch():
 
 def test_a_plan_with_a_dose_it_cannot_read_is_not_run():
     assert controller.feed_plan({**FLOWER, "doses": [{"doser": 9, "ml": 1, "seconds": 1}]}) is None
-    assert controller.feed_plan({**FLOWER, "doses": [{"doser": 1, "ml": 1, "seconds": 99999}]}) is None
+    assert controller.feed_plan({**FLOWER, "doses": [{"doser": 1, "ml": 1, "seconds": -1}]}) is None
+    assert controller.feed_plan({**FLOWER, "doses": [{"doser": 1, "ml": 1, "seconds": "x"}]}) is None
     assert controller.feed_plan({**FLOWER, "fill_s": "soon"}) is None
     assert controller.feed_plan(FLOWER)["doses"][0]["label"] == "Bloom"
+
+
+LONG_DOSE = [{"doser": 2, "label": "Bloom", "ml": 1200.0, "seconds": 7200.0}]
+
+
+def test_a_dose_longer_than_a_doser_runs_is_the_plans_problem_and_its_level_still_counts():
+    # One dose over MAX_DOSE_S used to leave the whole plan unread: no batch, and no reservoir level
+    # or minimum with it, so nothing held watering above the minimum.
+    plan = controller.feed_plan({**FLOWER, "doses": LONG_DOSE})
+    assert plan["problem"] == "1200 mL of Bloom on doser 2 would take 120 minutes, and a doser runs at most 30 minutes"
+    assert (plan["full_mm"], plan["empty_mm"], plan["min_pct"]) == (FULL_MM, EMPTY_MM, 5.0)
+    # The integration's own problem comes first.
+    said = controller.feed_plan({**FLOWER, "problem": "No feed stage is chosen.", "doses": LONG_DOSE})
+    assert said["problem"] == "No feed stage is chosen."
+
+
+def test_a_plan_with_a_dose_too_long_is_refused_and_keeps_the_reservoir_minimum():
+    c, fake, room = _room(plan={**FLOWER, "doses": LONG_DOSE})
+    _tick(c, room)
+    assert room._res["min"] == 5.0 and room._res["pct"] is not None
+    _press(c, fake, room)
+    assert room.batch["step"] == "idle"
+    assert not [call for call in _switched(fake) if call[1] == "turn_on"]
+    (note,) = _alerts(fake, "CS-703")
+    assert "1200 mL of Bloom on doser 2 would take 120 minutes, and a doser runs at most 30 minutes" in note["message"]
 
 
 def test_a_plan_from_an_integration_before_the_level_reads_as_no_level_and_no_minimum():
