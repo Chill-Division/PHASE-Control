@@ -40,6 +40,7 @@ CAP_EXEMPT = {
     "p0_ec_flush": False,
     "p1_ramp": True,
     "p1_flush": False,  # the ramp is at its ceiling; only EC is keeping P1 open
+    "p1_runoff": False,  # past the peak on purpose, to run off: steering, so the budget holds it
     "p2_rescue": True,  # pore EC within 1 of max_ec
     "p2_dilute": False,
     "p2_topup": False,
@@ -90,6 +91,11 @@ class ZoneParams:
     #                                     rescue waits for nothing).
     p1_min_shots: int = 0           # P1 cannot graduate on "target reached" until this many ramp shots have
     #                                 landed (0 = off). The ramp runs as configured; max shots still bounds it.
+    p1_additional_runoff: float = 0.0  # Athena's P1 runoff, % of the substrate: once moisture reaches the
+    #                                 ramp's ceiling, P1 keeps firing ramp-sized shots until this much more
+    #                                 water has gone through (ZoneSnapshot.p1_runoff_pct), then hands over.
+    #                                 0 = off: the ramp ends at the ceiling, as before. Max shots and the
+    #                                 daily budget still bound it.
     additional_dryback: float | None = None  # P0 ends once VWC is this % below its lights-on reading:
     #                                 Athena's 1-5% "additional dryback" before the first shot. None: the
     #                                 P3 dryback_target, as before (a P3-sized number that the latest-first-
@@ -133,11 +139,56 @@ class ZoneSnapshot:
     #                                   dryback_pct. P0's and P3's relative rules go by it, the absolute
     #                                   ones by `vwc`, the room's reading. None: the zone's own, `vwc`.
     dryback_zone: int | None = None   # that zone's number, for the reasons; None on a zone's own valve
+    p1_at_peak: bool = False      # this P1 has had a reading at the ramp's ceiling (the caller remembers it
+    #                               until P1 ends). With additional runoff on, moisture draining back under
+    #                               the ceiling between its shots does not start the ramp again.
+    p1_runoff_pct: float = 0.0    # the water put through this P1 since that reading, % of the substrate: the
+    #                               additional runoff so far, from what each shot delivered.
 
 
 def p0_dryback(p: ZoneParams) -> float:
     """How far below its lights-on reading P0 lets a zone dry before the ramp starts."""
     return p.dryback_target if p.additional_dryback is None else p.additional_dryback
+
+
+# The additional runoff counts as through once less than this is left of it, % of the substrate: no runoff
+# shot is smaller, and a shot cut short by a few seconds does not leave a sliver of one to fire.
+RUNOFF_DONE_PCT = 0.25
+
+
+def p1_ceiling(p: ZoneParams) -> float:
+    """PURE. Where the ramp stops: the peak VWC target, or full saturation where that is lower."""
+    return min(p.p1_target, p.field_capacity)
+
+
+def p1_runoff_left(s: ZoneSnapshot, p: ZoneParams) -> float | None:
+    """PURE. How much of P1's additional runoff is still to go through, % of the substrate. None with it
+    off. 0 once it is through (within RUNOFF_DONE_PCT), and once the daily budget is spent: a runoff shot
+    is not exempt from the budget (CAP_EXEMPT), so the ramp then ends as it would without one."""
+    if not p.p1_additional_runoff or p.p1_additional_runoff <= 0:
+        return None
+    left = p.p1_additional_runoff - max(0.0, s.p1_runoff_pct or 0.0)
+    if left < RUNOFF_DONE_PCT or s.daily_vol >= p.max_daily_volume:
+        return 0.0
+    return left
+
+
+def p1_peak_reached(s: ZoneSnapshot, p: ZoneParams) -> bool:
+    """PURE. Is this P1 at its peak: moisture at the ramp's ceiling now, or, with additional runoff on, at
+    any reading since P1 began (p1_at_peak). Between runoff shots the free water drains and the reading
+    falls back under the ceiling, which must not start the ramp again. Without additional runoff it is
+    the reading now, as it always was."""
+    if s.vwc >= p1_ceiling(p):
+        return True
+    return bool(s.p1_at_peak) and p1_runoff_left(s, p) is not None
+
+
+def _runoff_words(s: ZoneSnapshot, p: ZoneParams) -> str:
+    """decide()'s words for P1's additional runoff when the ramp hands over: "P1 runoff 5.0/5%", and
+    " cut at daily budget" when the budget ended it before it was through."""
+    done = max(0.0, s.p1_runoff_pct or 0.0)
+    cut = p.p1_additional_runoff - done >= RUNOFF_DONE_PCT
+    return f"P1 runoff {done:.1f}/{p.p1_additional_runoff:g}%" + (" cut at daily budget" if cut else "")
 
 
 def p3_gaps(p: ZoneParams) -> tuple[float, float]:
@@ -275,18 +326,26 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
         # Ramp to the ACHIEVABLE ceiling, graduate once pore EC is flushed back to band.
         p1_ceiling = min(p.p1_target, p.field_capacity)
         # P1 is the ramp AS CONFIGURED and ends only when the ramp is complete: target reached (with the
-        # minimum shots in) or the maximum shots delivered. There is deliberately NO time-based exit - a
-        # zone gate-blocked before or during the ramp (a refill, a hold) waits in P1 and resumes;
-        # phases always run in order. Lights-off -> P3 (above) is the only other way out.
+        # minimum shots in and any additional runoff through) or the maximum shots delivered. There is
+        # deliberately NO time-based exit - a zone gate-blocked before or during the ramp (a refill, a
+        # hold) waits in P1 and resumes; phases always run in order. Lights-off -> P3 (above) is the
+        # only other way out.
         min_in = s.shot_count >= p.p1_min_shots
-        if s.vwc >= p1_ceiling and ec_known and ec <= p.ec_target_p1 * 1.15 and min_in:
-            phase, treason = "P2", f"P1 recovered {s.vwc:.0f}>={p1_ceiling:.0f} EC ok {ec:.1f}"
-        elif not ec_known and s.vwc >= p1_ceiling and s.shot_count > 0 and min_in:
+        # Additional runoff off (None), every test below is the reading against the ceiling, as always.
+        left = p1_runoff_left(s, p)
+        top = p1_peak_reached(s, p)
+        if top and not left and ec_known and ec <= p.ec_target_p1 * 1.15 and min_in:
+            phase, treason = "P2", (
+                f"P1 recovered {s.vwc:.0f}>={p1_ceiling:.0f} EC ok {ec:.1f}" if left is None
+                else f"{_runoff_words(s, p)} EC ok {ec:.1f}")
+        elif not ec_known and top and not left and s.shot_count > 0 and min_in:
             # Do not claim EC recovery or keep watering an already-full slab blindly.
-            phase, treason = "P2", "P1 VWC recovered after watering; EC unknown (flush unverified)"
+            phase, treason = "P2", (
+                "P1 VWC recovered after watering; EC unknown (flush unverified)" if left is None
+                else f"{_runoff_words(s, p)}, EC unknown (flush unverified)")
         elif s.shot_count >= p.p1_max_shots:
             phase, treason = "P2", f"P1 max shots {s.shot_count}/{p.p1_max_shots}"
-        elif s.vwc >= p1_ceiling and min_in and s.daily_vol >= p.max_daily_volume:
+        elif top and min_in and s.daily_vol >= p.max_daily_volume:
             # The ramp is complete and only pore EC holds P1 open, but the flush it wants is not exempt
             # from the daily budget, which is spent: staying would hold the zone here with nothing to fire.
             phase, treason = "P2", "P1 complete at ceiling; EC flush over daily budget"
@@ -350,16 +409,27 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
         elif phase == "P1":
             p1_ceiling = min(p.p1_target, p.field_capacity)
             ec_high = ec_known and ec > p.ec_target_p1 * 1.15 and flush_ok
-            ramp = s.vwc < p1_ceiling
-            if s.minutes_since_shot >= p.p1_time_between_min and (ramp or (ec_high and settle_ok)):
+            # Past the peak with additional runoff still to go through, each shot is a runoff shot: the
+            # ramp's next size, spaced like the ramp, never more than is left. It does not need room in
+            # the slab, as a flush does: running off is what it is for.
+            left = p1_runoff_left(s, p)
+            runoff = bool(left) and p1_peak_reached(s, p)
+            ramp = s.vwc < p1_ceiling and not runoff
+            if s.minutes_since_shot >= p.p1_time_between_min and (ramp or runoff or (ec_high and settle_ok)):
                 raw = min(p.p1_initial + p.p1_incr * s.shot_count,
                           p.p1_initial + p.p1_incr * p.p1_max_shots)
-                if ramp:
+                if runoff:
+                    ir, kind = (f"P1 runoff shot {s.p1_runoff_pct:.1f}/{p.p1_additional_runoff:g}% "
+                                f"(peak {p1_ceiling:.0f} reached)", "p1_runoff")
+                elif ramp:
                     ir, kind = f"P1 ramp VWC {s.vwc:.0f}<{p1_ceiling:.0f}", "p1_ramp"
                 else:
                     ir, kind = f"P1 flush/runoff EC {ec:.1f} (at ceiling {p1_ceiling:.0f})", "p1_flush"
                 fire, size = True, ec_adjust(raw, sized_by, p.ec_target_p1)
-                ir += _ec_note(raw, sized_by, p.ec_target_p1)
+                if runoff and size > left:
+                    size = left  # the last runoff shot puts through only what is left of it
+                else:
+                    ir += _ec_note(raw, sized_by, p.ec_target_p1)
         elif phase == "P2":
             topup = s.vwc < p2_thr and s.minutes_since_shot >= p.p2_time_between_min
             if ec_known and ec >= p.max_ec - 1.0:
@@ -417,15 +487,19 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
 
 def next_shot_size(s: ZoneSnapshot, p: ZoneParams) -> float:
     """PURE. The size of this zone's next routine shot, % of substrate, as decide() would size it now:
-    in P0 the ramp's first shot; in P1 its next ramp shot, or a maintenance shot once the ramp is done
-    (at its ceiling, or every ramp shot in); in P2 a maintenance shot; in P3 a rescue-sized one. For
-    planning water (a reservoir refilled before it runs short), not a forecast of when it fires; EC
-    corrections and flushes are left out."""
+    in P0 the ramp's first shot; in P1 its next ramp shot (or runoff shot, past the peak with additional
+    runoff to go through), or a maintenance shot once the ramp is done (at its ceiling, or every ramp shot
+    in); in P2 a maintenance shot; in P3 a rescue-sized one. For planning water (a reservoir refilled
+    before it runs short), not a forecast of when it fires; EC corrections and flushes are left out."""
     settled = s.ec_settled is not None and math.isfinite(s.ec_settled)
     ec = (s.ec_settled if settled else s.ec) if p.ec_sizing else None
     if s.phase in ("P0", "P1"):
         count = s.shot_count if s.phase == "P1" else 0
         ceiling = min(p.p1_target, p.field_capacity)
+        left = p1_runoff_left(s, p) if s.phase == "P1" else None
+        if count < p.p1_max_shots and left and p1_peak_reached(s, p):
+            raw = min(p.p1_initial + p.p1_incr * count, p.p1_initial + p.p1_incr * p.p1_max_shots)
+            return min(ec_adjust(raw, ec, p.ec_target_p1), left)
         if count < p.p1_max_shots and (s.phase == "P0" or s.vwc < ceiling):
             raw = min(p.p1_initial + p.p1_incr * count, p.p1_initial + p.p1_incr * p.p1_max_shots)
             return ec_adjust(raw, ec, p.ec_target_p1)
@@ -441,9 +515,11 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
     A list of conditions; whichever comes first acts. Each is {"rule", "shot", "to"} (a shot, or the
     phase it leads to) with a reading test {"metric": "vwc"|"ec", "op", "value", "now"}, a wait
     {"in_min"}, or both when a shot needs both. The EC reading is the settled one when there is one,
-    as decide() uses. A held plan (steering_held) leaves out the routine shots it stops. It says what
-    the engine checks, not what will happen: the controller's gates (switches, feed water, the daily
-    water limit), the EC flush and rescue rules, the watchdog and P2's early move
+    as decide() uses. In P1 with additional runoff on, `p1_done` also carries what is left of it
+    (`runoff_left`) and whether the peak is reached: the ramp then ends only once both hold, and past
+    the peak the next shot is `p1_runoff`. A held plan (steering_held) leaves out the routine shots it
+    stops. It says what the engine checks, not what will happen: the controller's gates (switches,
+    feed water, the daily water limit), the EC flush and rescue rules, the watchdog and P2's early move
     to P3 in the last three hours before lights-off are not in it, and nothing is forecast.
     """
     settled = s.ec_settled is not None and math.isfinite(s.ec_settled)
@@ -470,15 +546,27 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
                 **({} if s.dryback_zone is None else {"zone": s.dryback_zone}))
     elif s.phase == "P1":
         ceiling = min(p.p1_target, p.field_capacity)
+        # Additional runoff (None: off). Past the peak with some still to go through, the next shot is a
+        # runoff shot, which waits only the time between P1 shots: no reading test.
+        left = p1_runoff_left(s, p)
+        top = p1_peak_reached(s, p)
         if s.shot_count < p.p1_max_shots and not s.steering_held:
-            add("p1_ramp", shot=True, metric="vwc", op="<", value=ceiling, now=s.vwc,
-                in_min=p.p1_time_between_min - s.minutes_since_shot)
+            if left and top:
+                add("p1_runoff", shot=True, in_min=p.p1_time_between_min - s.minutes_since_shot,
+                    runoff=round(p.p1_additional_runoff, 2), runoff_done=round(max(0.0, s.p1_runoff_pct), 2),
+                    runoff_left=round(left, 2))
+            else:
+                add("p1_ramp", shot=True, metric="vwc", op="<", value=ceiling, now=s.vwc,
+                    in_min=p.p1_time_between_min - s.minutes_since_shot)
         # With no EC reading the ramp ends only after a shot has gone in.
         shots = p.p1_min_shots if ec_known else max(p.p1_min_shots, 1)
         add("p1_done", to="P2", metric="vwc", op=">=", value=ceiling, now=s.vwc,
             shots_left=max(0, shots - s.shot_count),
             ec_max=round(p.ec_target_p1 * 1.15, 2) if ec_known else None,
-            ec_now=round(ec, 2) if ec_known else None)
+            ec_now=round(ec, 2) if ec_known else None,
+            # With additional runoff on, the ramp also waits for it to go through once at the peak.
+            **({} if left is None else {"runoff": round(p.p1_additional_runoff, 2),
+                                        "runoff_left": round(left, 2), "peak_reached": top}))
         add("p1_max_shots", to="P2", shots_left=max(0, p.p1_max_shots - s.shot_count))
     elif s.phase == "P2":
         if not s.steering_held:
@@ -593,6 +681,7 @@ _PARAM_BOUNDS = {
     "p2_time_between_min": (0.0, 120.0), "p3_time_between_min": (0.0, 120.0),
     "p0_max_wait_min": (5.0, 240.0), "p3_emergency_shot": (0.5, 15.0),
     "max_daily_volume": (10.0, 2000.0), "additional_dryback": (1.0, 40.0),
+    "p1_additional_runoff": (0.0, 25.0),
 }
 
 
