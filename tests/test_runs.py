@@ -314,7 +314,7 @@ def test_zone_count_and_duplicate_ids_are_bounded():
     store, _, _ = ready()
     record = store.capture(raw())
     record["zones"] = [record["zones"][0]] * 25
-    with pytest.raises(ValueError, match="1–24"):
+    with pytest.raises(ValueError, match="1 to 24"):
         normalize_record(record, "room:", ZONES)
     record["zones"] = record["zones"][:2]
     with pytest.raises(ValueError, match="unique"):

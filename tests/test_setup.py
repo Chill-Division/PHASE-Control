@@ -185,7 +185,7 @@ def test_setup_new_ids_append_and_existing_ids_cannot_disappear():
     hass, _, _ = rig()
     data = payload()
     data["zones"] = data["zones"][1:]
-    with pytest.raises(ValueError, match="archive"):
+    with pytest.raises(ValueError, match="Archive the zone"):
         asyncio.run(api.save_setup(hass, data))
     data = payload()
     data["zones"].append(

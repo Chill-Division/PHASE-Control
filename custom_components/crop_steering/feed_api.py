@@ -73,8 +73,8 @@ class FeedStore:
                 self.data = feed.clean(value, {"revision": value["revision"]})
         except Exception as error:
             self.error = (
-                "Stored feed settings could not be loaded; they have not been overwritten: "
-                f"{error}"
+                "Stored feed settings could not be loaded, and have not been overwritten "
+                f"({error})"
             )
 
     @staticmethod

@@ -80,8 +80,8 @@ class StockStore:
                 self.data = _valid(value)
         except Exception as error:
             self.error = (
-                "Stored stock tanks could not be loaded; they have not been overwritten: "
-                f"{error}"
+                "Stored stock tanks could not be loaded, and have not been overwritten "
+                f"({error})"
             )
 
     @property

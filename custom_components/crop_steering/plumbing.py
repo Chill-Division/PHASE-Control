@@ -63,7 +63,7 @@ def problems(layout, hardware) -> list[str]:
         return []
     if layout not in PLUMBING_LAYOUTS:
         return [
-            f"Unknown plumbing layout {layout!r}; choose one of: "
+            f"Unknown plumbing layout {layout!r}. Choose one of: "
             + ", ".join(PLUMBING_LAYOUTS)
         ]
     hardware = hardware or {}

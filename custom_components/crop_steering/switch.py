@@ -277,7 +277,7 @@ class CropSteeringSwitch(SwitchEntity, RestoreEntity):
                 or not math.isfinite(timeout_minutes)
                 or not 1 <= timeout_minutes <= 1440
             ):
-                raise HomeAssistantError("timeout_minutes must be within 1–1440")
+                raise HomeAssistantError("timeout_minutes must be from 1 to 1440")
             self._schedule_override(
                 dt_util.utcnow() + timedelta(minutes=timeout_minutes)
             )

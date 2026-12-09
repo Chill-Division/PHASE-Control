@@ -172,7 +172,7 @@ def clean(payload, old: dict | None = None) -> dict:
         doc[key] = _number(value, low, high, whole, key.replace("_", " "))
     if 0 < doc["leak_factor"] < LEAK_FACTOR_LOWEST:
         raise ValueError(
-            f"The leak factor must be 0 (off) or at least {LEAK_FACTOR_LOWEST:g}: under that, ordinary "
+            f"The leak factor must be 0 (off) or at least {LEAK_FACTOR_LOWEST:g}. Under that, ordinary "
             "shots would read as leaks"
         )
     hold = payload.get("leak_hold", old.get("leak_hold", True))
@@ -181,7 +181,7 @@ def clean(payload, old: dict | None = None) -> dict:
     doc["leak_hold"] = hold
     if 0 < doc["empty_mm"] <= doc["full_mm"]:
         raise ValueError(
-            "The distance when full must be less than the distance when empty: the level sensor "
+            "The distance when full must be less than the distance when empty. The level sensor "
             "is above the water, so it reads further as the reservoir empties"
         )
     dosers = payload.get("dosers", old.get("dosers", {}))
@@ -247,7 +247,7 @@ def clean(payload, old: dict | None = None) -> dict:
         per_litre = strength * sum(dose["parts"] for dose in clean_doses.values())
         if per_litre > MAX_ML_PER_L:
             raise ValueError(
-                f"{name} comes to {per_litre:.1f} mL per litre; more than {MAX_ML_PER_L:g} "
+                f"{name} comes to {per_litre:.1f} mL per litre. More than {MAX_ML_PER_L:g} "
                 "is refused as a likely typo in its strength or parts"
             )
         order = raw.get("order")
@@ -412,7 +412,7 @@ def plan(doc: dict, mapped: dict[int, str], today: date | None = None) -> dict:
         if missing:
             problem = f"{stage['name']} uses doser {missing[0]}, which has no switch in Settings → Rooms & hardware."
         elif not wanted:
-            problem = f"{stage['name']} doses nothing: give its nutrients some parts."
+            problem = f"{stage['name']} doses nothing. Give its nutrients some parts."
         for number in recipe_order(stage, mapped):
             if number not in wanted:
                 continue
@@ -426,7 +426,7 @@ def plan(doc: dict, mapped: dict[int, str], today: date | None = None) -> dict:
                 }
             )
         if not problem and not any(dose["ml"] > 0 for dose in doses):
-            problem = f"{stage['name']}'s strength is 0: nothing would be dosed."
+            problem = f"{stage['name']}'s strength is 0, so nothing would be dosed."
     schedule = doc.get("schedule") or {}
     return {
         "stage": stage["name"] if stage else None,

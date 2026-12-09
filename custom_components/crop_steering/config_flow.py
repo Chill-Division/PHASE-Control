@@ -378,7 +378,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data_schema=vol.Schema({vol.Required("room_name"): str}),
                 description_placeholders={
                     "info": "Name this room (e.g. Veg, Flower B). It gets its own zones, "
-                    "sensors, pump and setpoints — completely isolated from your other rooms.",
+                    "sensors, pump and setpoints, completely isolated from your other rooms.",
                     "version": SOFTWARE_VERSION,
                 },
             )
@@ -422,7 +422,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             (
                 f"Pick the one valve that waters all {num} zones at once, then each zone's "
                 "substrate probes. The zones share every shot, so they share one phase and one set "
-                "of targets; each keeps its own readings."
+                "of targets. Each keeps its own readings."
                 if _one_valve(plumbing)
                 else f"Pick the valve and the substrate probes for each of your {num} zones."
             )
@@ -631,7 +631,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 description_placeholders={
                     "info": "Set how many zones you have, and how the room is plumbed. Increase the "
                     "count to ADD a zone, decrease it to archive the highest ones. You'll map their "
-                    "valves and probes on the next screen; a zone archived in PHASE Control is "
+                    "valves and probes on the next screen. A zone archived in PHASE Control is "
                     "restored there, under Settings → Rooms & hardware."
                 },
             )
@@ -681,7 +681,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 "lights hours."
             )
             + " A zone's name, plant count, pot size and drippers are on the dashboard, under "
-            "Settings → Rooms & hardware; its targets under Irrigation strategy → Today."
+            "Settings → Rooms & hardware, and its targets under Irrigation strategy → Today."
         )
         if user_input is None:
             return self.async_show_form(

@@ -42,7 +42,7 @@ def _resolve_prefix(hass: HomeAssistant, room_slug: str | None) -> str:
         ):
             return room_prefix(entry)
     raise HomeAssistantError(
-        f"Unknown crop_steering room '{room_slug}' — no config entry has that slug"
+        f"Unknown crop_steering room '{room_slug}'. No config entry has that slug"
     )
 
 
@@ -91,7 +91,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         if override.entity_id != expected_entity_id:
             raise HomeAssistantError(
                 f"Restore the manual override entity ID to {expected_entity_id} in "
-                "Home Assistant before using timed overrides; the controller cannot "
+                "Home Assistant before using timed overrides. The controller cannot "
                 f"read its renamed ID {override.entity_id}"
             )
         await override.async_set_manual_override(enable, timeout_minutes)

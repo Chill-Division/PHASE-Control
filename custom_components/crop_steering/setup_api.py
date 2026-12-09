@@ -230,14 +230,14 @@ def _entry(hass, entry_id):
 
 def _name(value):
     if not isinstance(value, str) or not value.strip() or len(value.strip()) > 80:
-        raise ValueError("Room and zone names must contain 1–80 characters")
+        raise ValueError("Room and zone names must contain 1 to 80 characters")
     return value.strip()
 
 
 def _entity(hass, eid, domains, kind=None):
     if not isinstance(eid, str) or eid.split(".")[0] not in domains:
         raise ValueError(
-            f"Invalid entity domain for {eid!r}; expected {', '.join(sorted(domains))}"
+            f"Invalid entity domain for {eid!r}. Expected {', '.join(sorted(domains))}"
         )
     state = hass.states.get(eid)
     if state is None:
@@ -277,7 +277,7 @@ def prepare_setup(hass, payload, old=None, entry_id=None, check_plumbing=True):
     result["active"] = active
     rows = payload.get("zones")
     if not isinstance(rows, list) or not rows or len(rows) > MAX_ZONES:
-        raise ValueError(f"Provide 1–{MAX_ZONES} zone slots (archive unused slots)")
+        raise ValueError(f"Provide 1 to {MAX_ZONES} zone slots (archive unused slots)")
     old_zones = {int(k): v for k, v in old.get("zones", {}).items()}
     ids = [row.get("id") for row in rows if isinstance(row, dict)]
     if (
@@ -288,7 +288,7 @@ def prepare_setup(hass, payload, old=None, entry_id=None, check_plumbing=True):
         raise ValueError("Every zone requires a unique valid integer id")
     if not set(old_zones).issubset(ids):
         raise ValueError(
-            "Existing zone IDs cannot disappear; archive the zone with active=false"
+            "Existing zone IDs cannot disappear. Archive the zone with active=false"
         )
     if sorted(ids) != list(range(1, max(ids) + 1)):
         raise ValueError("New zone IDs must append in sequential order")
@@ -378,7 +378,7 @@ def prepare_setup(hass, payload, old=None, entry_id=None, check_plumbing=True):
                 or not low <= value <= high
                 or (integer and int(value) != value)
             ):
-                raise ValueError(f"{key} must be within {low}–{high}")
+                raise ValueError(f"{key} must be from {low} to {high}")
             prior[key] = int(value) if integer else float(value)
         zones[str(z)] = prior
     hw = deepcopy(old.get("hardware", {}))
@@ -596,7 +596,7 @@ def _selected(hass, payload):
         type(payload.get("expected_revision")) is not int
         or payload["expected_revision"] != revision
     ):
-        raise ValueError("Room setup changed; refresh and review again")
+        raise ValueError("Room setup changed. Refresh and review again.")
     return entry
 
 
