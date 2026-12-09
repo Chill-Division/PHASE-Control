@@ -108,7 +108,7 @@ def test_a_phase_change_says_why(snap, words):
             S(phase="P2", vwc=40, ec=None, ec_smooth=None),
             (
                 "maintenance shot",
-                "VWC 40% under the 45% maintenance trigger; EC unknown, watering by moisture alone",
+                "VWC 40% under the 45% maintenance trigger, and EC is unknown, so it waters by moisture alone",
             ),
         ),
         # A shot pore EC sized says the size it was set to, and why (GR1, 2 Nov 2026: every 5% ramp
@@ -117,7 +117,7 @@ def test_a_phase_change_says_why(snap, words):
             S(phase="P1", vwc=50, ec=2),
             (
                 "ramp shot",
-                "VWC 50% under the 60% peak target; halved from 2% because root-zone EC 2 is under "
+                "VWC 50% under the 60% peak target, halved from 2% because root-zone EC 2 is under "
                 "half its 5 target",
             ),
         ),
@@ -125,7 +125,7 @@ def test_a_phase_change_says_why(snap, words):
             S(phase="P2", vwc=40, ec=4.5),
             (
                 "maintenance shot",
-                "VWC 40% under the 45% maintenance trigger; cut from 5% because root-zone EC 4.5 is "
+                "VWC 40% under the 45% maintenance trigger, cut from 5% because root-zone EC 4.5 is "
                 "under 0.8 times its 6 target",
             ),
         ),
@@ -133,7 +133,7 @@ def test_a_phase_change_says_why(snap, words):
             S(phase="P2", vwc=40, ec=6.6),
             (
                 "maintenance shot",
-                "VWC 40% under the 45% maintenance trigger; raised from 5% because root-zone EC 6.6 "
+                "VWC 40% under the 45% maintenance trigger, raised from 5% because root-zone EC 6.6 "
                 "is over its 6 target",
             ),
         ),
@@ -149,7 +149,7 @@ def test_a_held_zone_says_why_and_a_quiet_one_nothing():
     _, _, fire, _, reason = decide(S(phase="P2", vwc=40, daily_vol=300), P())
     assert not fire and reason.kind == "block_daily_cap"
     assert log_words.hold(reason) == (
-        "the daily water limit is spent (300 of 300 L); rescue shots still run"
+        "the daily water limit is spent (300 of 300 L), and rescue shots still run"
     )
     _, _, fire, _, reason = decide(S(phase="P2", vwc=69, ec=10), P())
     assert not fire and reason.kind == "block_high_ec"
@@ -280,7 +280,7 @@ def test_every_line_is_dated_and_each_zone_says_its_readings_each_minute(monkeyp
     assert lines and all(re.match(STAMP + " ", line) for line in lines), lines
     zone = [line for line in lines if " GR2 · Bench 1 (Z1) · P2 · " in line]
     assert zone, lines
-    assert re.fullmatch(STAMP + r" GR2 · Bench 1 \(Z1\) · P2 · VWC 47\.0% · EC — · 0\.0 L today · .+", zone[-1])
+    assert re.fullmatch(STAMP + r" GR2 · Bench 1 \(Z1\) · P2 · VWC 47\.0% · no EC reading · 0\.0 L today · .+", zone[-1])
 
 
 def test_a_setting_change_is_logged_with_who_made_it(monkeypatch, capsys):

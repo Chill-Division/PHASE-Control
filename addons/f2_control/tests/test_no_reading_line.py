@@ -72,7 +72,7 @@ def test_a_room_whose_zones_all_read_is_in_band_as_before(monkeypatch):
     for zone in ZONES:
         probe(fake, zone, 60)
     c._publish_status(room, c._loop_room(room, Clock.now()), Clock.now())
-    assert fake.sets[DECISION] == ("Holding — all zones in band", {"fired": [], "blocked": [], "blind": []})
+    assert fake.sets[DECISION] == ("Holding, all zones in band", {"fired": [], "blocked": [], "blind": []})
 
 
 def test_the_vitals_say_the_next_timer_shot():

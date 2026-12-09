@@ -15,7 +15,7 @@ OPTIONS = {"num_zones": 1, "hardware": HARDWARE, "notify_service": "notify/mobil
 PUB = {"default": {1: {"phase": "P2", "vwc": 84.1, "ec": 0.5}}}
 SENT = [("notify", "mobile_app_phone"), ("persistent_notification", "create")]
 GONE = [("persistent_notification", "dismiss", {"notification_id": "f2_vitals"})]
-LINE = "Z1 P2: VWC 84% EC 0.5 (FC≈—) | 0.0L day | last never"
+LINE = "Z1 P2: VWC 84% EC 0.5 | 0.0L day | last never"
 
 
 def _services(fake):
@@ -76,7 +76,7 @@ def test_with_several_rooms_one_switched_off_is_left_out_and_the_report_keeps_it
     c.rooms.append(veg)
     veg.state = {1: dict(c.rooms[0].state[1])}  # seeded as a load would
     c._maybe_notify({**PUB, "veg": {1: {"phase": "P1", "vwc": 60.0, "ec": 1.2}}}, NOW)
-    veg_lines = ["veg (watering off)", "  Z1 P1: VWC 60% EC 1.2 (FC≈—) | 0.0L day | last never"]
+    veg_lines = ["veg (watering off)", "  Z1 P1: VWC 60% EC 1.2 | 0.0L day | last never"]
     assert _services(fake) == SENT  # veg is still in it: nothing is dismissed
     assert fake.calls[0][2]["message"].splitlines() == veg_lines  # the push
     assert fake.calls[1][2]["message"].splitlines() == veg_lines

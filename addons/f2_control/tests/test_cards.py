@@ -46,7 +46,8 @@ def test_nothing_is_predicted_without_drying_or_past_lights_off():
 def test_p0_ends_by_its_longest_wait_at_the_latest_or_sooner_as_it_dries():
     conditions = [_cond("p0_timeout", in_min=90.0), _cond("p0_bypass", 45, 58.0), _cond("p0_dryback", 54, 55.0)]
     events = cards.zone_events(conditions, AT, 2.0, 0)
-    assert (AT + timedelta(minutes=90), "First ramp-up shot, at the latest", False, "P1") in events
+    assert (AT + timedelta(minutes=90),
+            "First ramp-up shot, at the latest, unless moisture is still at the peak target", False, "P1") in events
     assert (AT + timedelta(minutes=30), "First ramp-up shot", True, "P1") in events  # 1 point at 2 an hour
     # watering off: no shot, but the phase still moves
     assert [what for _when, what, _e, _p in cards.zone_events(conditions, AT, 2.0, 0, watering=False)] == [

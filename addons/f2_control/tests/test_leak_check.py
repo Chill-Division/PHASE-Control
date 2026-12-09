@@ -124,7 +124,7 @@ def test_gr1_the_first_leaky_shot_warns_and_the_second_holds_watering():
     assert warning["message"].startswith(
         "A 7.2 L shot took 19% of the reservoir (about 39 L), where this room's shots that size usually "
         "take 5.0% (about 10 L). Water may be escaping, from a burst line, a loose fitting or a lateral off "
-        "its clip: check the lines and fittings. If the next shot does the same, watering in this room is "
+        "its clip. Check the lines and fittings. If the next shot does the same, watering in this room is "
         "held.")
     assert room.batch["leaky"] == 1 and room.batch["leak_hold"] is None
     assert c._leak_block(room, 1, {1: S(vwc=50)}, {1: P()}, controller.Reason("P2", "p2_topup")) is None
@@ -133,8 +133,8 @@ def test_gr1_the_first_leaky_shot_warns_and_the_second_holds_watering():
     _settle(c, room, passes=2)
     (hold,) = _alerts(fake, "CS-709")
     assert hold["title"] == "Watering held, a leak? (CS-709)"
-    assert ("Two shots in a row took far more from the reservoir than this room's shots usually do. The "
-            "last: a 7.2 L shot took 20% of the reservoir (about 41 L), where this room's shots that size "
+    assert ("Two shots in a row took far more from the reservoir than this room's shots usually do. Most "
+            "recently, a 7.2 L shot took 20% of the reservoir (about 41 L), where this room's shots that size "
             "usually take 5.0% (about 10 L).") in hold["message"]
     assert ("Fix the leak, then switch the room's watering off (Watching only) and back on to carry on."
             in hold["message"])
@@ -219,7 +219,7 @@ def test_with_its_hold_off_the_leak_check_only_warns():
     assert not _alerts(fake, "CS-709")
     warnings = _alerts(fake, "CS-708")
     assert len(warnings) == 3
-    assert "Watering carries on: this room's leak check is set not to hold it." in warnings[0]["message"]
+    assert "Watering carries on, because this room's leak check is set not to hold it." in warnings[0]["message"]
 
 
 def test_a_factor_of_zero_switches_the_check_off():
@@ -422,7 +422,7 @@ def test_in_a_pass_a_held_shot_says_why_and_nothing_opens():
     label, _attrs = fake.sets["sensor.crop_steering_zone_1_status_app"]
     assert label == f"Blocked: {controller.LEAK_HOLD}"
     (hold,) = _alerts(fake, "CS-709")  # brought back by the held shot: a restart had lost it
-    assert "The last: a 7.2 L shot took 20% of the reservoir (about 41 L)" in hold["message"]
+    assert "Most recently, a 7.2 L shot took 20% of the reservoir (about 41 L)" in hold["message"]
 
 
 def test_in_a_pass_a_zone_at_its_rescue_level_is_watered_through_the_hold():

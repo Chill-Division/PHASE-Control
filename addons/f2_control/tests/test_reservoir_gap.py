@@ -59,7 +59,7 @@ def test_gr1_26_nov_the_shot_gives_what_the_reservoir_has_above_its_minimum():
     assert (reason.kind, reason.cap_exempt) == ("p1_ramp", True)  # still the rule's shot
     assert log_words.shot(reason) == (
         "ramp shot",
-        "VWC 70% under the 83% peak target; halved from 27% because root-zone EC 1.26 is under half its 3 target; "
+        "VWC 70% under the 83% peak target, halved from 27% because root-zone EC 1.26 is under half its 3 target, "
         "cut from 13.5% because the reservoir, at 13%, was too low for the whole shot and too full for its refill",
     )
 
@@ -127,7 +127,7 @@ def test_a_fill_too_big_for_the_reservoir_even_at_its_minimum_holds_watering_and
     assert c._reservoir_block(room, 1, 13.5) == (
         f"reservoir too low: the reservoir reads 20%, and this shot would take it under its 15% minimum ({cannot})")
     (note,) = _alerts(fake, "CS-704")
-    assert f"It can't refill by itself now: {cannot}." in note["message"]
+    assert f"It can't refill by itself now ({cannot})." in note["message"]
     room._next_round_l = 17.28
     _tick(c, room)
     assert fake.sets[STATUS][1]["watering_held"] == {
@@ -183,7 +183,7 @@ def test_in_a_pass_the_part_shot_runs_for_its_share_of_the_time_and_the_log_says
     assert (PUMP, "turn_on") in _switched(fake) and (VALVE, "turn_on") in _switched(fake)
     shot = [line for line in capsys.readouterr().out.splitlines() if " maintenance shot " in line]
     assert len(shot) == 1 and " maintenance shot 8.11% for 103 s (~10.3 L): " in shot[0], shot
-    assert shot[0].endswith("; cut from 13.5% because the reservoir, at 13%, was too low for the whole shot "
+    assert shot[0].endswith(", cut from 13.5% because the reservoir, at 13%, was too low for the whole shot "
                             "and too full for its refill")
     fired = fake.sets["sensor.crop_steering_current_decision"][1]["fired"]
     assert fired == ["Z1 P2 P2 top-up VWC 44<45 | EC unknown: base VWC watering; salt protection unverified | "

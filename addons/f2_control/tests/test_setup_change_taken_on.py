@@ -33,7 +33,7 @@ def test_a_remapped_valve_waits_one_pass_for_watering_off_not_the_re_scan():
     assert room._setup_pending == controller.SETUP_WAITING and room.setup_revision == 4
     assert c._blocked(room, 1) == controller.SETUP_WAITING
     message = _setup_alerts(fake)[0]["message"]
-    assert KILL in message and "Switch watering off: within a minute" in message
+    assert KILL in message and "Switch watering off. Within a minute" in message
     fake.set_state(KILL, "off")
     c._check_setups()  # the next pass
     assert room._setup_pending is None and room.setup_revision == 5

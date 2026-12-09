@@ -126,8 +126,8 @@ _TRANSITIONS = [
         lambda m: f"VWC {m[1]}% reached the {m[2]}% peak target, EC {m[3]} back in range",
     ),
     (
-        r"P1 VWC recovered after watering; EC unknown \(flush unverified\)",
-        lambda m: "VWC reached the peak target; EC is unknown, so its flush is unverified",
+        r"P1 VWC recovered after watering[;,] EC unknown \(flush unverified\)",
+        lambda m: "VWC reached the peak target, and EC is unknown, so its flush is unverified",
     ),
     (
         r"P1 runoff (\S+)/(\S+)%( cut at daily budget)? EC ok (\S+)",
@@ -139,8 +139,8 @@ _TRANSITIONS = [
     ),
     (r"P1 max shots (\S+)/(\S+)", lambda m: f"all {m[2]} ramp shots are in"),
     (
-        r"P1 complete at ceiling; EC flush over daily budget",
-        lambda m: "the ramp is complete; the EC flush it wants would pass the daily water limit",
+        r"P1 complete at ceiling[;,] EC flush over daily budget",
+        lambda m: "the ramp is complete, and the EC flush it wants would pass the daily water limit",
     ),
     (
         r"predictive P3 \(need (\S+)h, (\S+)h to on\)",
@@ -235,7 +235,7 @@ _SHOTS = {
     ),
     "watchdog": (
         "watchdog shot",
-        r"WATCHDOG (\S+)h no water \(VWC (\S+)<(\S+)\)( — over the daily budget)?",
+        r"WATCHDOG (\S+)h no water \(VWC (\S+)<(\S+)\)((?: —|,) over the daily budget)?",
         lambda m: f"no water for {m[1]} h and VWC {m[2]}% under the {m[3]}% maintenance trigger"
         + (", past the daily water limit" if m[4] else ""),
     ),
@@ -260,7 +260,9 @@ _SHOTS = {
         lambda m: f"{m[1]} s asked for, to test the watering",
     ),
 }
-_EC_UNKNOWN = "EC unknown: base VWC watering; salt protection unverified"
+# An engine before 1.12 wrote it with a semicolon.
+_EC_UNKNOWN = ("EC unknown: base VWC watering, salt protection unverified",
+               "EC unknown: base VWC watering; salt protection unverified")
 # decide()'s note on a shot pore EC sized (crop_steering_engine.ec_sized): the size it was set to goes in
 # bigger or smaller, and the log says from what and why.
 _EC_SIZED = re.compile(
@@ -286,7 +288,7 @@ def shot(reason, names=None):
     kind = getattr(reason, "kind", None)
     what, pattern, why = _SHOTS.get(kind, ("shot", None, None))
     found = re.search(pattern, text) if pattern else None
-    said = why(found) if found else "; ".join(_rule(part) for part in _segments(text)) or text
+    said = why(found) if found else ", ".join(_rule(part) for part in _segments(text)) or text
     zone = re.match(r" Z(\d+)", text[found.end():]) if found and kind == "p3_hold" else None
     if zone:
         said = (f"{_zone_name(names, zone[1])} at {found[1]}%, under {found[2]}%, the {found[3]}% P3 "
@@ -294,13 +296,13 @@ def shot(reason, names=None):
     sized = _EC_SIZED.search(text)
     if sized:
         ec, where, target, size, done, _now = sized.groups()
-        said += f"; {done} from {size}% because root-zone EC {ec} is {_EC_WHERE[where]} its {target} target"
-    if _EC_UNKNOWN in text:
-        said += "; EC unknown, watering by moisture alone"
+        said += f", {done} from {size}% because root-zone EC {ec} is {_EC_WHERE[where]} its {target} target"
+    if any(note in text for note in _EC_UNKNOWN):
+        said += ", and EC is unknown, so it waters by moisture alone"
     cut = _RESERVOIR_CUT.search(text)
     if cut:
         level, whole, _part = cut.groups()
-        said += (f"; cut from {whole}% because the reservoir, at {level}%, was too low for the whole shot "
+        said += (f", cut from {whole}% because the reservoir, at {level}%, was too low for the whole shot "
                  "and too full for its refill")
     return what, said
 
@@ -308,13 +310,13 @@ def shot(reason, names=None):
 # Why the engine holds a zone it would otherwise water.
 _HOLDS = [
     (
-        r"BLOCK high EC (\S+) — (.+) \(self-clears\)",
+        r"BLOCK high EC ([\d.]+)(?: —|,) (.+) \(self-clears\)",
         lambda m: f"EC {m[1]} over the maximum and a flush can't bring it down now ({m[2]}), "
         "so nothing runs until one can",
     ),
     (
-        r"HOLD high EC (\S+) — flush draining \((\S+)/(\S+)min\)",
-        lambda m: f"EC {m[1]} over the maximum; the last flush is draining ({m[2]} of {m[3]} min)",
+        r"HOLD high EC ([\d.]+)(?: —|,) flush draining \((\S+)/(\S+)min\)",
+        lambda m: f"EC {m[1]} over the maximum, and the last flush is draining ({m[2]} of {m[3]} min)",
     ),
     (
         r"BLOCK daily-cap (\S+)/(\S+)L \(blind irrigation budget\)",
@@ -322,12 +324,12 @@ _HOLDS = [
         "its probe gets no more",
     ),
     (
-        r"BLOCK daily-cap (\S+)/(\S+)L \(budget; emergencies exempt\)",
-        lambda m: f"the daily water limit is spent ({m[1]} of {m[2]} L); rescue shots still run",
+        r"BLOCK daily-cap (\S+)/(\S+)L \(budget[;,] emergencies exempt\)",
+        lambda m: f"the daily water limit is spent ({m[1]} of {m[2]} L), and rescue shots still run",
     ),
     (
         r"probe unreadable (\S+) min: waiting (\S+) min before watering without it",
-        lambda m: f"the probe has been unreadable {m[1]} min; watering without it after {m[2]}",
+        lambda m: f"the probe has been unreadable {m[1]} min, and it is watered without it after {m[2]}",
     ),
 ]
 
@@ -336,9 +338,9 @@ def hold(reason):
     """Why a zone the engine would water is held, or "" when nothing is due: it is simply holding."""
     text = str(reason or "")
     parts = [_rule(part) for part in _segments(text)]
-    if _EC_UNKNOWN in text:
+    if any(note in text for note in _EC_UNKNOWN):
         parts.append("EC unknown, watering by moisture alone")
-    return "; ".join(parts)
+    return ", ".join(parts)
 
 
 def _segments(text):
@@ -348,7 +350,7 @@ def _segments(text):
         part
         for part in str(text or "").split(" | ")
         if part
-        and part != _EC_UNKNOWN
+        and part not in _EC_UNKNOWN
         and not _EC_SIZED.fullmatch(part)
         and not _RESERVOIR_CUT.fullmatch(part)
         and not _is_transition(part)

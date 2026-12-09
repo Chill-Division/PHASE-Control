@@ -48,7 +48,7 @@ def test_an_ec_unchanged_for_more_than_6_hours_is_not_and_says_so(rig):  # noqa:
     pub = c._loop_room(room, FixedDateTime.now())
     assert pub[1]["ec"] is None
     (alert,) = _ec_alerts(fake)
-    assert "it is missing, unavailable, out of range, or hasn't changed for 6 hours." in alert["message"]
+    assert "It is missing, unavailable, out of range, or hasn't changed for 6 hours." in alert["message"]
 
 
 def test_the_ec_notification_goes_once_the_ec_reads_again_and_is_not_dismissed_every_pass(rig):  # noqa: F811

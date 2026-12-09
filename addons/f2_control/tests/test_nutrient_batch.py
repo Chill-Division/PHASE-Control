@@ -237,8 +237,8 @@ def test_half_way_a_reservoir_that_is_not_filling_stops_before_the_pump_runs_fro
     assert (PUMP, "turn_on") not in _switched(fake) and fake.states[FRESH][0] == "off"
     assert not any(entity in DOSER.values() for entity, _ in _switched(fake))
     (note,) = _alerts(fake, "CS-702")
-    assert "reads 7% (it started at 4%): it is not filling" in note["message"]
-    assert "the pump never started" in note["message"]
+    assert "reads 7% (it started at 4%). It is not filling" in note["message"]
+    assert "The fresh water was switched off and the pump never started" in note["message"]
 
 
 def test_half_way_a_level_that_reads_nothing_stops_it_too():
@@ -249,6 +249,32 @@ def test_half_way_a_level_that_reads_nothing_stops_it_too():
     _step_on(c, room)
     assert room.batch["last"]["result"] == "stopped: the reservoir did not fill"
     assert "reservoir reads nothing" in _alerts(fake, "CS-702")[0]["message"]
+
+
+def test_a_fresh_water_that_does_not_read_off_is_not_said_to_be_off():
+    """The notification goes before the hardware hold is latched: it says the fresh water was switched
+    off only once it reads back OFF."""
+    c, fake, room = _room(pct=4.0)
+    _tick(c, room)
+    _press(c, fake, room)
+    _level(fake, 7.0)
+    plain = controller.ha_call
+
+    def stuck(domain, service, **data):  # the solenoid's relay reports on whatever it is told
+        if data.get("entity_id") == FRESH and service == "turn_off":
+            fake.calls.append((domain, service, data))
+            return True
+        return plain(domain, service, **data)
+
+    controller.ha_call = stuck
+    try:
+        _step_on(c, room)
+    finally:
+        controller.ha_call = plain
+    assert room.hardware_fault and FRESH in room.hardware_fault["reason"]
+    (note,) = _alerts(fake, "CS-702")
+    assert "could not confirm it reads off, so it may still be running" in note["message"]
+    assert "The fresh water was switched off" not in note["message"]
 
 
 def test_a_still_reservoir_reads_however_long_since_its_level_last_changed():
@@ -693,7 +719,7 @@ def test_without_automatic_refills_watering_is_held_and_said_so_until_it_reads_e
     assert hold == ("reservoir too low: the reservoir reads 4%, under its 5% minimum "
                     "(automatic refills are off)")
     (note,) = _alerts(fake, "CS-704")
-    assert "no zone is watered from it: a pump that runs it dry loses its prime" in note["message"]
+    assert "no zone is watered from it. A pump that runs it dry loses its prime" in note["message"]
     _level(fake, 70.0)  # refilled by hand
     _tick(c, room)
     assert _dismissed(fake, f"res_low_{room.slug}")
@@ -811,7 +837,7 @@ def test_a_plan_the_integration_cannot_run_is_refused_in_its_own_words():
     _tick(c, room)
     _press(c, fake, room)
     (note,) = _alerts(fake, "CS-703")
-    assert "could not start: No feed stage is chosen." in note["message"]
+    assert "could not start (No feed stage is chosen)." in note["message"]
 
 
 def test_switching_watering_off_mid_dose_stops_it_and_counts_what_went_in():
@@ -899,6 +925,10 @@ def test_a_doser_that_will_not_switch_off_latches_the_hardware_hold():
     assert room.batch["step"] == "idle" and room.hardware_fault
     assert DOSER[2] in room.hardware_fault["reason"]
     assert _alerts(fake, "CS-301") and _alerts(fake, "CS-701")
+    # Said before the hold is latched, and not as if everything were off.
+    stopped = _alerts(fake, "CS-701")[-1]["message"]
+    assert "could not confirm every switch reads off" in stopped
+    assert "Everything it had switched on was switched off" not in stopped
 
 
 def test_while_it_refills_the_rooms_shots_wait_and_other_rooms_while_it_fills_or_doses():
@@ -1003,8 +1033,8 @@ def test_with_automatic_refills_off_a_low_reservoir_reminds_after_three_passes_a
     (alert,) = _alerts(fake, "CS-706")
     assert alert["title"] == "Reservoir down to 19%, refill it (CS-706)"
     assert alert["message"].startswith(
-        "The reservoir is down to 19%: refill it by hand. Watering stops at its 5% minimum. It comes "
-        "again each day it stays at or under 20%, and goes once it reads 25%."
+        "The reservoir is down to 19%. Refill it by hand. Watering stops at its 5% minimum. This "
+        "reminder comes again each day the reservoir stays at or under 20%, and goes once it reads 25%."
     )
     _passes(c, room, 90)
     assert len(_alerts(fake, "CS-706")) == 1  # not each pass, nor each half hour
@@ -1017,7 +1047,7 @@ def test_once_a_refill_has_shown_what_one_percent_holds_it_says_the_litres_and_r
     _passes(c, room, 3)
     (alert,) = _alerts(fake, "CS-706")
     assert alert["message"].startswith(
-        "The reservoir is down to 20% (about 41 L): refill it by hand. Watering stops at its 5% "
+        "The reservoir is down to 20% (about 41 L). Refill it by hand. Watering stops at its 5% "
         "minimum, about 6 rounds of shots from now."  # 15 points of 2.07 L, 5 L a round
     )
     _level(fake, 90.0)  # refilled, then run down again by a room drinking 40 L a round

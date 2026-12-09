@@ -94,7 +94,7 @@ def test_a_still_100_whose_ec_kept_changing_is_the_top_of_its_scale():
     # GT1-AT, 3 Nov 2026: 100% for over an hour, said as a probe that might have stopped.
     message = _probe_alert("100", last_updated=STALE_47, both=True)["message"]
     assert ("stayed at 100% for 47 minutes, but its EC has kept changing, so the probe is probably "
-            "still working: 100% is the top of its scale, which a probe reads sitting in water") in message
+            "still working. 100% is the top of its scale, which a probe reads sitting in water") in message
     assert "isn't sitting in water or run-off" in message and "no plant in it" not in message
 
 
