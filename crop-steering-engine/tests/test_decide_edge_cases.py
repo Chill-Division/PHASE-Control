@@ -683,18 +683,24 @@ def test_zone_status_label():
     assert zone_status_label("P2", True, None, False, "P2 top-up") == "Topping up"
     assert zone_status_label("P1", True, None, False, "P1 ramp") == "Refilling"
     assert zone_status_label("P0", False, None, False, "") == "Drying back"
-    assert (
-        zone_status_label("P2", False, None, True, "COPY Z1") == "Probe dead — copying"
-    )
+    assert zone_status_label("P2", False, None, True, "COPY Z1") == "No moisture reading"
     assert zone_status_label("P2", False, "manual override", False, "").startswith(
         "Blocked:"
     )
+    # decide()'s own blocks say which: high EC, or the daily water limit.
     assert (
         zone_status_label(
             "P2", False, None, False, "BLOCK high EC 10.5 — feed not dilutive"
         )
-        == "Blocked — EC/cap"
+        == "Blocked by high EC"
     )
+    assert (
+        zone_status_label(
+            "P2", True, None, False, "BLOCK daily-cap 100/100L (budget; emergencies exempt)"
+        )
+        == "Blocked by the daily water limit"
+    )
+    assert zone_status_label("P2", False, None, False, "BLOCK something new") == "Blocked"
 
 
 def test_p1_runs_its_full_configured_cycle_never_cut_short_by_a_clock():

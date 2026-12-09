@@ -197,4 +197,4 @@ def test_status_helpers():
         ["ec_limit_exceeded", "approaching_saturation", "safe"]
     ) == ("unsafe", 1, 1, 1)
     assert zone_status_label("P2", False, None, False, "P2 hold") == "Optimal"
-    assert zone_status_label("P2", False, None, True, "") == "Probe dead — copying"
+    assert zone_status_label("P2", False, None, True, "") == "No moisture reading"

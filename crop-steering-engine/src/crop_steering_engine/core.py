@@ -740,13 +740,18 @@ def system_safety_status(zone_labels):
 
 
 def zone_status_label(phase, fire, blocked, blind, reason=""):
-    """PURE. Human one-liner for the per-zone status tile."""
+    """PURE. Human one-liner for the per-zone status tile. A zone with no moisture reading (`blind`)
+    is said only as that: how it is watered meanwhile is the caller's to say (the controller knows
+    whether it copies another zone's shots, runs on a timer or still waits)."""
     if blind:
-        return "Probe dead — copying"
+        return "No moisture reading"
     if blocked:
         return ("Blocked: " + str(blocked))[:80]
     if "BLOCK" in (reason or ""):
-        return "Blocked — EC/cap"
+        # decide()'s own blocks: the daily water limit, or high EC that a flush can't bring down.
+        if "daily-cap" in reason:
+            return "Blocked by the daily water limit"
+        return "Blocked by high EC" if "high EC" in reason else "Blocked"
     if fire:
         if "P3 hold" in (reason or ""):
             return "Holding dryback"
