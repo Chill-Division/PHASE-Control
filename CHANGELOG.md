@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A rescue shot is named as one.** Overnight, with moisture under both the dryback line and the
   rescue level, Coming up and the Home Assistant card called the next shot a dryback hold shot. The
   controller fires the rescue first, and both now say so, with its time.
+- **A zone with no moisture reading says how it is watered.** Its label said the probe was dead and
+  the zone copying another, whatever was happening. It now says the zone is waiting its first 15
+  minutes, watered with another zone's shots, watered on a timer, or at its daily water limit. A
+  zone held by its daily water limit or by high EC says which.
 
 ### 🔧 Technical notes
 
@@ -110,6 +114,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   card's next event (`cards.zone_events`) take the next P3 shot as `decide()` fires it, the rescue
   first when the reading is under its level or the rescue level is at or over where the dryback
   ends, and the hold otherwise (`lib/coming-up.test.ts`, `test_cards.py`).
+- Engine, controller and dashboard: `zone_status_label` gives a zone without a reading only "No
+  moisture reading", and its own blocks "Blocked by the daily water limit" or "Blocked by high EC".
+  The controller's `_status_label` adds how a blind zone is watered from its decision
+  (`blind_wait`, `blind_copy` with the zone it copies, `blind_fallback`, the blind daily cap), and
+  the dashboard's `noReadingLabel` (`lib/controller-health.ts`) reads the same from the reason,
+  which older controllers give too. `cards.needs_you` names the block, and still reads an older
+  controller's single label (`test_no_reading_label.py`, `controller-health.test.ts`).
 
 ## [1.11.1] - 2026-12-06
 
