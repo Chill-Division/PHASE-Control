@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Empty, Heading, number, ReviewDialog, type Page } from "@/components/dashboard";
 import { Pill } from "@/components/mini-visuals";
 import {
+  MAX_DOSE_S,
   canRefill,
   reminderPct,
   documentOf,
@@ -1481,6 +1482,11 @@ export function Reservoir({
                             Flow is how many mL the doser pumps a minute, as calibrated on the doser
                             itself. The controller uses it to work out how long to run the doser for
                             each dose.
+                          </p>
+                          <p>
+                            A doser runs at most {MAX_DOSE_S / 60} minutes a dose, so its dose can
+                            be at most {MAX_DOSE_S / 60} times its flow. A recipe with a longer dose
+                            isn&apos;t saved, and the controller won&apos;t mix one.
                           </p>
                           <p>The order the dosers run in is set in each feed recipe.</p>
                         </Popover.Content>
