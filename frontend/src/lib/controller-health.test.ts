@@ -665,6 +665,17 @@ describe("room status line", () => {
     ]);
     expect(status(late)).toMatchObject({ detail: "Z2 P2 watering off (Watching only)" });
   });
+  it("does not call a zone with no EC probe mapped short of a reading", () => {
+    const ec = (attributes: Record<string, unknown>) =>
+      fixture([entity("sensor.crop_steering_ec_zone_1", "unknown", attributes)]);
+    const titles = (states: States) => view(states).alerts.map((notice) => notice.title);
+    expect(titles(ec({ mapped: [] }))).not.toContain("Zone 1: sensor data unavailable");
+    expect(titles(ec({ mapped: ["sensor.zone_1_pwec"] }))).toContain(
+      "Zone 1: sensor data unavailable",
+    );
+    // An integration that doesn't list the probes: as before.
+    expect(titles(ec({}))).toContain("Zone 1: sensor data unavailable");
+  });
   it("reads the holding line with or without a dash, as older and newer controllers write it", () => {
     for (const state of ["Holding — all zones in band", "Holding, all zones in band"])
       expect(status(fixture([entity(DECISION, state, { fired: [], blocked: [] })]))).toMatchObject({
