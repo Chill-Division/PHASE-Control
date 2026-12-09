@@ -106,8 +106,10 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
             if when is not None and (off is None or when < at + timedelta(minutes=off)):
                 events.append((max(when, due(topup)), "Maintenance shot", True, "P2"))
     rescue, hold = find("p3_emergency"), find("p3_hold")
-    if rescue and hold and (hold.get("value") or 0) <= (rescue.get("value") or 0):
-        hold = None  # a rescue level at or over the dryback's end fires first, every time
+    if rescue and hold and ((hold.get("value") or 0) <= (rescue.get("value") or 0) or _under(rescue)):
+        # decide() checks the rescue first: under its level, or with it at or over where the dryback
+        # ends, the next P3 shot is the rescue, never the hold.
+        hold = None
     on = _minutes(find("lights_on"))
     for item, what in ((hold, "Dryback hold shot"), (rescue, "Rescue shot")):
         if item is None:
