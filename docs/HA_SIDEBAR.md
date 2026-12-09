@@ -1,6 +1,6 @@
 # Home Assistant sidebar
 
-When opened inside a compatible Home Assistant shell, PHASE Control temporarily collapses the HA sidebar. Use **Home Assistant** at the bottom of PHASE Control's menu on the left to open the HA menu over the workspace on a tablet or a computer; on a phone it is **More → Home Assistant’s menu**.
+When opened inside a compatible Home Assistant shell, PHASE Control temporarily collapses the HA sidebar. On a tablet or a computer, use **Home Assistant** at the bottom of PHASE Control's menu on the left to open the HA menu over the workspace. On a phone, use the **☰** button at the top left of every page, where Home Assistant keeps its own.
 
 Leaving PHASE Control restores the prior kiosk state. This does not change Home Assistant's saved sidebar preference. Standalone tabs and unsupported or cross-origin embeddings retain their normal navigation.
 

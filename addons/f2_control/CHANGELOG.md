@@ -1,6 +1,7 @@
 # Unreleased
 
 - Once a zone reaches its peak VWC target, P1 can put additional runoff through. It fires ramp-sized shots until the zone's Additional runoff (%) has gone through, counting what each shot delivered. The setting is 0 to 25% of the substrate, and 0 unless set. Maximum P1 shots and the daily water limit still bound it.
+- On a phone, Home Assistant’s menu is the ☰ button at the top left of every page of the dashboard, not under More.
 
 # 1.11.1
 
