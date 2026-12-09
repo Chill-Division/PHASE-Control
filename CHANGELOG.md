@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hardware fault, a setup change, its watering switch, a held schedule or a suspected leak, or held
   a zone on manual override, Coming up, the clock and the zone's line still gave a next shot. They
   now say the zone isn't watered and why, or that only rescue and watchdog shots run.
+- **A dose too long for its doser is refused when it is saved.** A doser runs at most 30 minutes a
+  dose. One recipe, fill size or doser flow that asked for longer used to stop every refill, and
+  with it the reservoir's minimum, so nothing held watering above it. Saving now refuses it and
+  says which dose and why. Settings saved before still load, and the Reservoir page says what to
+  change, while the minimum keeps holding.
 
 ### 🔧 Technical notes
 
@@ -130,6 +135,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one valve with a zone that is. A held schedule and a suspected leak read "only rescue and watchdog
   shots" (`stoppedText`). Coming up, the clock and the zone's Next line then project nothing for the
   zone (`day-timeline.test.ts`, `controller-health.test.ts`).
+- Controller, integration and dashboard: `feed_plan()` reads a dose over `MAX_DOSE_S` (1800 s) as the
+  plan's `problem` instead of leaving the plan unread, so the reservoir's distances and minimum still
+  count and the batch is refused in its words (CS-703). `feed.long_dose()` refuses such a dose in
+  `feed_save` (not in `clean()`, so a stored document still loads) and `feed.plan()` gives it as the
+  problem. `draftErrors` refuses it before saving, and the Dosers card's help says the limit.
+  `feed.MAX_DOSE_S` is held equal to the controller's and the dashboard's by tests
+  (`test_feed.py`, `test_nutrient_batch.py`, `feed.test.ts`, `tests_ha/test_dose_limit.py`).
 
 ## [1.11.1] - 2026-12-06
 
