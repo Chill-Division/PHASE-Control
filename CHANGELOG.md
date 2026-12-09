@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
   the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
   It used to be under More.
+- **The morning dryback runs on every plan.** P0 used to start the ramp at lights-on whenever
+  moisture was at or under the maintenance trigger. The night's dryback ends well under the daytime
+  trigger on most plans, and on the default settings, so the morning dryback, Athena's "transpiration
+  before irrigation", was skipped every morning unless Auto setpoints was on. Now P0 waits for its
+  additional dryback or the latest first shot, and only a zone under its rescue level is watered at
+  once.
 
 ### 🔧 Technical notes
 
@@ -59,6 +65,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button, and with one room no row. More no longer has a row for the menu. `verify-ha-shell.mjs`
   checks the button sits at the top left in line with the rooms, is the only one on a phone and
   opens the menu, and `lib/phone-top.test.ts` covers one room and several.
+- Engine: `decide()`'s P0 early start compares with `p3_emergency_floor` (strictly under) instead of
+  `p2_threshold`, as `P0 bypass VWC 39<rescue 40`, and `waiting_for()`'s `p0_bypass` gives that level
+  with `<`. The log keeps its words for the old reason. The dashboard's projection from now starts P1
+  at the same level, and the P0, rescue level, trigger and Help words say it. Auto setpoints still
+  lowers the trigger after its planned stop and overnight, and its comment no longer says that keeps
+  P0. `test_p0_start.py` (engine and controller) covers the default settings, the latest first shot,
+  a zone under its rescue level or drying under it in P0, and a one-valve room.
 
 ## [1.11.1] - 2026-12-06
 

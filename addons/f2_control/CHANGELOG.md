@@ -2,6 +2,7 @@
 
 - Once a zone reaches its peak VWC target, P1 can put additional runoff through. It fires ramp-sized shots until the zone's Additional runoff (%) has gone through, counting what each shot delivered. The setting is 0 to 25% of the substrate, and 0 unless set. Maximum P1 shots and the daily water limit still bound it.
 - On a phone, Home Assistant’s menu is the ☰ button at the top left of every page of the dashboard, not under More.
+- P0’s morning dryback now runs whenever the zone is over its rescue level at lights-on. It used to be skipped whenever moisture was at or under the maintenance trigger, which on most plans was every morning.
 
 # 1.11.1
 
