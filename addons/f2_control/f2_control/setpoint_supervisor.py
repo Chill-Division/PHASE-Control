@@ -38,10 +38,11 @@ def desired(model, recipe, plan, p2_shot, ctx, ec_seen_max):
     """The setpoints this zone should hold RIGHT NOW: attainable, and scheduled by where the day is.
     `p2_shot` is the maintenance shot, % of substrate."""
     peak = plan.peak
-    # A threshold the zone sits above, after the planned stop, overnight and through P0: no top-ups, no
-    # P0 bypass. Under where the dryback TARGET ends, not the plan's own floor: when the plan expects a
-    # shallower night, the night can still dry to the target (P3 holds the zone there, not lower), and
-    # a threshold above that skipped P0 at lights-on (seen live: "P0 bypass VWC 61<=rewater 63").
+    # A threshold the zone sits above, after the planned stop, overnight and through P0: no top-ups.
+    # Under where the dryback TARGET ends, not the plan's own floor: when the plan expects a shallower
+    # night, the night can still dry to the target (P3 holds the zone there, not lower). A threshold
+    # above that once skipped P0 at lights-on ("P0 bypass VWC 61<=rewater 63"). P0 now skips only under
+    # the rescue level, so it no longer can, but the threshold stays where no top-up follows the stop.
     low = round(peak * (1.0 - recipe.dryback_pct / 100.0) - 2.0, 1)
     band_lo = round(peak - model.gain * p2_shot, 1)
     mins_on = ctx.get("minutes_since_lights_on")
