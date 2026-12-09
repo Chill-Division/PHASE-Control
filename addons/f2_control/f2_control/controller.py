@@ -4062,6 +4062,14 @@ class Controller:
             room._ec_up, room._ec_read = set(), set()
         return room._ec_up, room._ec_read
 
+    def _ec_unmapped(self, room, zone):
+        """No EC probe is mapped to the zone: the integration's EC sensor for it lists none (`mapped`).
+        False when it says nothing of it: an integration from before `mapped`, or an EC sensor the
+        app's `zones` option names, so a missing reading there is still said (CS-104)."""
+        attrs = ha_get(self._fused_id(room.prefix, "ec", zone, room.zones[zone].get("ec")))[1] or {}
+        mapped = attrs.get("mapped") if isinstance(attrs, dict) else None
+        return isinstance(mapped, list) and not mapped
+
     def _ec_reads_again(self, room, zone):
         """The zone's EC reads again: its CS-104 card goes, and so, at its first reading after a start,
         does one raised before it (a notification stays in Home Assistant until it is dismissed). The
@@ -5955,7 +5963,11 @@ class Controller:
                 continue
             room._blind_since.pop(zone, None)
             snaps[zone] = snap
-            if snap.ec is None:
+            if snap.ec is None and self._ec_unmapped(room, zone):
+                # No EC probe mapped: EC is optional and the zone steers by moisture alone, so there is
+                # nothing to say. A card raised before the probe was unmapped goes.
+                self._ec_reads_again(room, zone)
+            elif snap.ec is None:
                 if self._alert(
                     f"ec_unknown_{room.slug}_z{zone}",
                     "CS-104",
@@ -6461,7 +6473,9 @@ class Controller:
         names, statuses = self._log_names(room), getattr(room, "_statuses", {}) or {}
         zones = [
             {"zone": zone, "name": names[zone], "label": (statuses.get(zone) or ("",))[0],
-             "vwc_missing": pub[zone]["vwc"] is None, "ec_missing": pub[zone]["ec"] is None}
+             "vwc_missing": pub[zone]["vwc"] is None,
+             # A zone with no EC probe mapped has no EC to miss.
+             "ec_missing": pub[zone]["ec"] is None and not self._ec_unmapped(room, zone)}
             for zone in sorted(pub)
         ]
         stock = ha_get(f"sensor.crop_steering_{room.prefix}stock_low")[1] or {}
