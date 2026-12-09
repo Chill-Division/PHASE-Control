@@ -310,10 +310,27 @@ def test_a_zone_reads_its_probes_as_its_selects_say_moisture_and_ec_apart():
     assert entity._get_zone_ec(1) == 0.68  # 525 and 832 µS/cm, averaged in mS/cm
     entity.entity_description = SimpleNamespace(key="vwc_zone_1")
     assert entity.extra_state_attributes == {
+        "mapped": [DOOR, AC],
         "method": "Lowest",
         "probes": {DOOR: 83.5, AC: 87.7},
         "combined": {"Average": 85.6, "Median": 85.6, "Lowest": 83.5, "Highest": 87.7},
     }
+
+
+def test_a_zone_says_which_probes_are_mapped_reading_or_not_and_none_without_one():
+    # The controller tells a zone with no EC probe (nothing to say) from one whose probe is down
+    # (CS-104) by this list.
+    states = {
+        DOOR: _probe(83.5, "%"),
+        DOOR_EC: SimpleNamespace(state="unavailable", attributes={}),
+    }
+    entity = zone(states, ec_sensors=[DOOR_EC])
+    entity.entity_description = SimpleNamespace(key="ec_zone_1")
+    assert entity.extra_state_attributes["mapped"] == [DOOR_EC]
+    assert entity.extra_state_attributes["probes"] == {}
+    entity = zone(states, ec_sensors=[])
+    entity.entity_description = SimpleNamespace(key="ec_zone_1")
+    assert entity.extra_state_attributes["mapped"] == []
 
 
 def test_an_unknown_choice_or_a_dead_probe_leaves_a_sensible_reading():
