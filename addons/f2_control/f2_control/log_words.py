@@ -123,6 +123,14 @@ _TRANSITIONS = [
         r"P1 VWC recovered after watering; EC unknown \(flush unverified\)",
         lambda m: "VWC reached the peak target; EC is unknown, so its flush is unverified",
     ),
+    (
+        r"P1 runoff (\S+)/(\S+)%( cut at daily budget)? EC ok (\S+)",
+        lambda m: _runoff_through(m) + f", EC {m[4]} back in range",
+    ),
+    (
+        r"P1 runoff (\S+)/(\S+)%( cut at daily budget)?, EC unknown \(flush unverified\)",
+        lambda m: _runoff_through(m) + ", but EC is unknown, so its flush is unverified",
+    ),
     (r"P1 max shots (\S+)/(\S+)", lambda m: f"all {m[2]} ramp shots are in"),
     (
         r"P1 complete at ceiling; EC flush over daily budget",
@@ -134,6 +142,14 @@ _TRANSITIONS = [
         "so it starts now",
     ),
 ]
+
+
+def _runoff_through(m):
+    """P1's additional runoff at the hand-over: all of it through, or as much as the daily water limit
+    let through."""
+    if m[3]:
+        return f"the daily water limit is spent, so the additional runoff stopped at {m[1]}% of {m[2]}%"
+    return f"the {m[2]}% additional runoff is through ({m[1]}%)"
 
 
 # A reason that went by one zone of several on one valve ends its rule's text with that zone: " Z2"
@@ -170,6 +186,11 @@ _SHOTS = {
         "EC flush",
         r"P1 flush/runoff EC (\S+) \(at ceiling (\S+)\)",
         lambda m: f"EC {m[1]} too high, with VWC already at the {m[2]}% ceiling",
+    ),
+    "p1_runoff": (
+        "runoff shot",
+        r"P1 runoff shot (\S+)/(\S+)% \(peak (\S+) reached\)",
+        lambda m: f"{m[1]}% of the {m[2]}% additional runoff through since VWC reached the {m[3]}% peak target",
     ),
     "p2_topup": (
         "maintenance shot",

@@ -42,6 +42,7 @@ from crop_steering_engine import (
     decide,
     ec_sizing,
     next_shot_size,
+    p1_ceiling,
     waiting_for,
     ZoneParams,
     ZoneSnapshot,
@@ -444,8 +445,12 @@ def next_text(conditions, at):
     done = find("p1_done")
     if done:
         parts = []
-        ramp = find("p1_ramp")
-        if ramp:
+        ramp, runoff = find("p1_ramp"), find("p1_runoff")
+        if runoff:  # past the peak: P1's additional runoff, a shot each time between P1 shots
+            due = when(runoff)
+            parts.append(f"runoff shot {'at ' + due if due else 'due'} "
+                         f"({_num(runoff.get('runoff_done'))}% of {_num(runoff.get('runoff'))}% through)")
+        elif ramp:
             below = ramp.get("now") is not None and ramp["now"] < (ramp.get("value") or 0)
             due = when(ramp)
             parts.append(
@@ -460,9 +465,18 @@ def next_text(conditions, at):
                 "" if done.get("ec_now") is None else f" (now {_num(done['ec_now'])})"
             )
         most = (find("p1_max_shots") or {}).get("shots_left")
-        parts.append(
-            f"P2 at {test(done, '%', 'VWC')}{shots}{ec}" + (f", or after {more(most, 'ramp shot')}" if most else "")
-        )
+        # With additional runoff on, P2 waits for it too: still to come after the peak, what is left of it
+        # past the peak, or nothing more once it is through.
+        left = done.get("runoff_left")
+        if left is None:
+            first = f"P2 at {test(done, '%', 'VWC')}"
+        elif not done.get("peak_reached"):
+            first = f"P2 once {test(done, '%', 'VWC')} and then {_num(left)}% has run off"
+        else:
+            first = f"P2 after {_num(left)}% more runoff" if left else "P2"
+        # Maximum P1 shots counts every P1 shot, the runoff's too.
+        shot = "ramp shot" if left is None else "P1 shot"
+        parts.append(first + shots + ec + (f", or after {more(most, shot)}" if most else ""))
         return " · ".join(parts)
     topup, off = find("p2_topup"), find("lights_off")
     if topup or off:
@@ -1263,6 +1277,11 @@ class Controller:
             "water_history": None,
             "water_history_legacy_excluded_l": 0.0,
             "learn": auto_setpoints.fresh(),
+            # P1's additional runoff: whether this P1 has had a reading at the ramp's ceiling, and the
+            # water put through since, % of the zone's substrate (_advance_shot_counters). Both start
+            # again whenever P1 does.
+            "p1_at_peak": False,
+            "p1_runoff_pct": 0.0,
         }
 
     def _apply_saved_zone(self, fresh, d):
@@ -1298,6 +1317,14 @@ class Controller:
             own_peak = float(d.get("own_peak"))
             if math.isfinite(own_peak):
                 s["own_peak"] = own_peak
+        except (TypeError, ValueError):
+            pass
+        if isinstance(d.get("p1_at_peak"), bool):
+            s["p1_at_peak"] = d["p1_at_peak"]
+        try:
+            runoff = float(d.get("p1_runoff_pct"))
+            if math.isfinite(runoff) and runoff >= 0:
+                s["p1_runoff_pct"] = runoff
         except (TypeError, ValueError):
             pass
         if isinstance(d.get("last_shot_is_anchor"), bool):
@@ -1772,6 +1799,8 @@ class Controller:
             "last_phase_change": lpc.isoformat() if isinstance(lpc, datetime) else None,
             "last_ec_steer": les.isoformat() if isinstance(les, datetime) else None,
             "last_daily_reset": ldr.isoformat() if isinstance(ldr, date) else None,
+            "p1_at_peak": bool(s.get("p1_at_peak")),
+            "p1_runoff_pct": float(s.get("p1_runoff_pct") or 0.0),
         }
 
     def _save_state(self):
@@ -2150,6 +2179,11 @@ class Controller:
             p1_incr=self._zone_num(room, zone, "p1_shot_size_increment", 0.5),
             p1_max_shots=int(self._zone_num(room, zone, "p1_maximum_shots", 12)),
             p1_min_shots=int(self._zone_num(room, zone, "p1_minimum_shots", 0)),
+            # Optional: an integration older than this controller has no such setting, and P1 then ends
+            # at its peak as before, without holding the room for a missing setpoint.
+            p1_additional_runoff=self._zone_num(
+                room, zone, "p1_additional_runoff", 0, optional=True
+            ),
             p1_time_between_min=self._zone_num(room, zone, "p1_time_between_shots", 15),
             # Optional: an integration older than this controller has no such setting, and the
             # default then applies without holding the room for a missing setpoint.
@@ -2310,7 +2344,8 @@ class Controller:
     # and the day it is in, its shot count and its EC steer, so each says what the room does. Not its
     # water: a shot gives each zone its own flow's worth (_shares), and each counts its own.
     _FOLLOWED = ("phase", "last_phase_change", "peak", "shots", "last_daily_reset",
-                 "last_shot", "last_shot_is_anchor", "ec_offset", "last_ec_steer")
+                 "last_shot", "last_shot_is_anchor", "ec_offset", "last_ec_steer",
+                 "p1_at_peak", "p1_runoff_pct")
 
     def _follow_lead(self, room, group):
         lead = room.state[group[0]]
@@ -2463,6 +2498,8 @@ class Controller:
             ec_settled=ec_settled,
             # a held plan holds the steering; decide() then fires only the rescues (PLAN_HOLD_EXEMPT)
             steering_held=bool(strategy_block(getattr(room, "strategy_snapshot", None), zone)),
+            p1_at_peak=bool(st.get("p1_at_peak")),
+            p1_runoff_pct=float(st.get("p1_runoff_pct") or 0.0),
             **({"feed_ec": feed_ec} if feed_ec is not None else {}),
         )
         return snap, self._params(room, zone, ec_known=ec is not None)
@@ -3068,7 +3105,10 @@ class Controller:
             if p is None or (group and zone in group[1:]):  # watered by the first zone's (_shot_litres)
                 continue
             st, snap = room.state[zone], snaps.get(zone)
-            size = (next_shot_size(dataclasses.replace(snap, phase=st["phase"], shot_count=st["shots"]), p)
+            size = (next_shot_size(dataclasses.replace(
+                        snap, phase=st["phase"], shot_count=st["shots"],
+                        p1_at_peak=bool(st.get("p1_at_peak")),
+                        p1_runoff_pct=float(st.get("p1_runoff_pct") or 0.0)), p)
                     if snap is not None else p.p2_shot_size)
             litres += self._shot_litres(room, zone, size)
         return litres
@@ -4549,6 +4589,12 @@ class Controller:
         if steering:
             auto_setpoints.shot(st["learn"], st.get("phase"), size_pct, st.get("last_vwc"), now.timestamp())
             st["shots"] += 1
+            if st.get("phase") == "P1" and st.get("p1_at_peak"):
+                # Past the peak, what goes in runs off: P1's additional runoff so far, % of the substrate,
+                # from what this shot delivered (a shot cut short counts what it gave).
+                substrate = self._substrate_l(room, zone)
+                if math.isfinite(substrate) and substrate > 0 and math.isfinite(delivered_l):
+                    st["p1_runoff_pct"] = float(st.get("p1_runoff_pct") or 0.0) + max(0.0, delivered_l) / substrate * 100.0
         st["last_shot"] = now
         st["last_shot_is_anchor"] = False  # water was delivered: this one is an irrigation
         room.__dict__.setdefault("_unanswered", {}).setdefault(zone, now)  # until the reading moves
@@ -5568,10 +5614,10 @@ class Controller:
                 "until lights-on starts the next day, the overnight emergency shot included. Check "
                 "its probe (this zone's moisture notification says what is wrong)."
                 if blind
-                else "This zone has had its daily water limit, so routine top-ups and EC-correction "
-                "shots stop until lights-on starts the next day. The morning ramp, the "
-                "overnight emergency shot, the no-water-for-hours safety shot and high-EC "
-                "flushes still run."
+                else "This zone has had its daily water limit, so routine top-ups, EC-correction "
+                "shots and any additional runoff after the ramp's peak stop until lights-on starts "
+                "the next day. The ramp up to its peak, the overnight emergency shot, the "
+                "no-water-for-hours safety shot and high-EC flushes still run."
             )
             + f"\n\nDetail ({st['phase']}): {detail}",
             room=room,
@@ -5712,6 +5758,7 @@ class Controller:
                 st["daily_vol"], st["shots"] = 0.0, 0
                 st["ec_offset"], st["last_ec_steer"] = 0.0, None
                 st["last_daily_reset"] = gds
+                st["p1_at_peak"], st["p1_runoff_pct"] = False, 0.0
             st["phase"] = new_phase
             st["last_phase_change"] = now
             self._save_state()
@@ -5736,6 +5783,8 @@ class Controller:
         if wanted == "P0":
             st["peak"] = 0.0
             self._restart_own_peaks(room)
+        if wanted in ("P0", "P1"):  # a ramp starts again from nothing: no peak reached, no runoff yet
+            st["p1_at_peak"], st["p1_runoff_pct"] = False, 0.0
         if wanted == "P1":
             st["shots"] = 0
         st["phase"], st["last_phase_change"] = wanted, now
@@ -5876,6 +5925,13 @@ class Controller:
             else:
                 self._ec_reads_again(room, zone)
             healthy.append((zone, p.p1_target))
+            if st["phase"] == "P1" and not st.get("p1_at_peak") and snap.vwc >= p1_ceiling(p):
+                # The ramp's peak reached: remembered until P1 ends, so the reading draining back under
+                # it between additional-runoff shots does not start the ramp again, and from here what
+                # goes in is counted as runoff (_advance_shot_counters).
+                st["p1_at_peak"] = True
+                snap = snaps[zone] = dataclasses.replace(snap, p1_at_peak=True)
+                self._save_state()
             new_phase, new_thr, fire, size, reason = decide(snap, p)
             if fire and not getattr(reason, "cap_exempt", False) and self._budget_spent(room, zone, p, st):
                 # Less of the daily budget is left than the shortest shot: decide again as the engine
@@ -5894,8 +5950,13 @@ class Controller:
                     st["ec_offset"], st["last_ec_steer"] = 0.0, None
                     st["last_daily_reset"] = self._grow_day_start(room, now)
                     room._vmax_wetup[zone] = []  # fresh wet-up curve for today's ramp
+                if new_phase in ("P0", "P1"):  # the ramp starts again: no peak reached, no runoff yet
+                    st["p1_at_peak"], st["p1_runoff_pct"] = False, 0.0
                 if new_phase == "P1":
                     st["shots"] = 0
+                    # A ramp that starts at its peak (P0 timed out on a wet zone) is there already: this
+                    # pass's shot, if decide() fired one, is runoff and is counted as such.
+                    st["p1_at_peak"] = snap.vwc >= p1_ceiling(p)
                 st["phase"] = new_phase
                 st["last_phase_change"] = now
                 self._save_state()
@@ -5904,7 +5965,8 @@ class Controller:
                     snap, phase=new_phase, phase_minutes=0.0,
                     **({"peak_vwc": snap.vwc if snap.dryback_vwc is None else snap.dryback_vwc,
                         "dryback_pct": 0.0} if new_phase == "P0" else {}),
-                    **({"shot_count": 0} if new_phase == "P1" else {}),
+                    **({"shot_count": 0, "p1_at_peak": st["p1_at_peak"], "p1_runoff_pct": 0.0}
+                       if new_phase == "P1" else {}),
                 )
             self._publish_waiting_for(room, zone, shown, p, now,
                                       peak=st.get("own_peak") if group else st.get("peak"))

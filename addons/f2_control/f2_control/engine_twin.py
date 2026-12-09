@@ -11,7 +11,7 @@ it towards the feed EC, and runoff above the knee carries salt away.
 import math
 import random
 
-from crop_steering_engine import ZoneParams, ZoneSnapshot, decide
+from crop_steering_engine import ZoneParams, ZoneSnapshot, decide, p1_ceiling
 
 LITRES_PER_PCT = 6.75 * 42 / 100.0  # one 1% shot across the zone (42 plants x 6.75 L)
 SHOT_MIN_PER_PCT = 1.0  # a 1% shot holds the valve open about a minute (0.0467 L/s); the controller is busy meanwhile
@@ -30,6 +30,7 @@ def params_from(sp):
         max_daily_volume=sp["max_daily_volume"], field_capacity=sp["field_capacity"], max_ec=sp["maximum_ec"],
         stacking_on=False, watchdog_hours=sp.get("watchdog_hours", 3.0),
         p1_min_shots=int(sp.get("p1_minimum_shots", 0)),
+        p1_additional_runoff=sp.get("p1_additional_runoff", 0.0),
         p2_time_between_min=sp.get("p2_time_between_shots", 5.0),
         p3_time_between_min=sp.get("p3_time_between_shots", 10.0),
         additional_dryback=sp.get("p0_dryback_drop_percent"),
@@ -48,6 +49,7 @@ def run(model, setpoints, start_vwc, start_ec, feed_ec, days=1, lights_on_h=10, 
     water, salt = start_vwc, start_vwc * start_ec
     phase, peak, shots, since, phase_min, daily_l = "P3", start_vwc, 0, 999.0, 0.0, 0.0
     pending, recent, responses, watch, runoff_today, busy_until = {}, [], [], None, 0.0, -1
+    at_peak, p1_runoff = False, 0.0  # P1's additional runoff, as the controller keeps it
     trace, changes = [], []
     for m in range(days * 24 * 60):
         dm = m % 1440
@@ -70,6 +72,8 @@ def run(model, setpoints, start_vwc, start_ec, feed_ec, days=1, lights_on_h=10, 
         if watch and m == watch[0]:
             responses, watch = (responses + [round(seen - watch[1], 2)])[-4:], None
         peak = max(peak, seen)
+        if phase == "P1" and not at_peak and seen >= p1_ceiling(params_from(sp)):
+            at_peak = True  # the controller remembers the peak until P1 ends
         snap = ZoneSnapshot(
             vwc=seen, ec=ec, phase=phase, peak_vwc=peak,
             dryback_pct=max(0.0, (peak - seen) / peak * 100.0) if peak > 0 else 0.0,
@@ -78,6 +82,7 @@ def run(model, setpoints, start_vwc, start_ec, feed_ec, days=1, lights_on_h=10, 
             ec_smooth=ec, lights_on=lights, lights_just_on=dm == 0,
             hours_to_lights_on=(1440 - dm) / 60.0 if lights else (1440 - dm) / 60.0,
             hours_to_lights_off=max(0.0, (day_min - dm) / 60.0), uptime_min=m + 60.0, feed_ec=feed_ec,
+            p1_at_peak=at_peak, p1_runoff_pct=p1_runoff,
         )
         new_phase, _thr, fire, size, reason = decide(snap, params_from(sp))
         if m < busy_until:  # the real controller runs a shot synchronously: no second decision until it ends
@@ -85,10 +90,15 @@ def run(model, setpoints, start_vwc, start_ec, feed_ec, days=1, lights_on_h=10, 
         if new_phase != phase:  # the controller's bookkeeping on a phase change
             if new_phase == "P0":
                 daily_l, shots, peak, runoff_today = 0.0, 0, seen, 0.0
+            if new_phase in ("P0", "P1"):
+                at_peak, p1_runoff = False, 0.0
             if new_phase == "P1":
                 shots = 0
+                at_peak = seen >= p1_ceiling(params_from(sp))
             phase, phase_min = new_phase, 0.0
         if fire and size > 0:
+            if phase == "P1" and at_peak:
+                p1_runoff += size  # what the controller counts: the water put through past the peak
             pending[m + latency_min] = pending.get(m + latency_min, 0.0) + model.gain * size
             watch, since, shots, daily_l = (m + 8, seen), 0.0, shots + 1, daily_l + size * LITRES_PER_PCT
             busy_until = m + max(latency_min, int(round(size * SHOT_MIN_PER_PCT))) + 1
