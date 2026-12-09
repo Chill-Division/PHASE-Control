@@ -308,6 +308,66 @@ def test_the_stage_is_chosen_by_its_recipes_name():
         asyncio.run(store.set_stage("Fade"))
 
 
+# Bloom: 5 parts of 1.667 mL per litre in a 145 L fill is 1208 mL, 121 minutes at 10 mL a minute.
+LONG = (
+    "Flower: 1208 mL of Bloom on doser 3 would take 121 minutes at 10 mL a minute, and a doser "
+    "runs at most 30 minutes. Lower the fill litres, the recipe's strength or its parts, or check "
+    "the doser's flow"
+)
+
+
+def test_a_dose_longer_than_a_doser_runs_is_refused_when_saved():
+    # The controller app refuses a plan with a dose over its MAX_DOSE_S, and with it every batch.
+    store = rig()
+    with pytest.raises(ValueError) as refused:
+        save(
+            store,
+            recipes=[FLOWER],
+            stage="flower",
+            batch_l=145,
+            dosers={"3": {"flow_ml_min": 10}},
+        )
+    assert str(refused.value) == LONG
+    assert store.data["revision"] == 0 and store._store.saves == 0
+    # At a flow that gives it in time, the same recipe saves.
+    save(
+        store,
+        recipes=[FLOWER],
+        stage="flower",
+        batch_l=145,
+        dosers={"3": {"flow_ml_min": 60}},
+    )
+    assert store.data["revision"] == 1
+
+
+def test_a_document_stored_with_a_dose_too_long_loads_and_its_plan_says_why():
+    # Saved before the check: it loads as it was (clean() keeps it), and the plan says what is wrong,
+    # so the controller reads the plan, holds watering at the minimum and starts no batch.
+    stored = settings(dosers={"3": {"flow_ml_min": 10}})
+    assert feed.long_dose(stored) == LONG
+    store = rig({**stored, "revision": 4})
+    assert store.error is None and store.data["dosers"]["3"]["flow_ml_min"] == 10
+    plan = feed.plan(store.data, MAPPED)
+    assert plan["problem"] == f"{LONG}."
+    assert [dose["seconds"] for dose in plan["doses"] if dose["doser"] == 3] == [7248.0]
+    assert (
+        feed.long_dose(settings()) is None
+        and feed.plan(settings(), MAPPED)["problem"] is None
+    )
+
+
+def test_the_longest_dose_is_the_controllers():
+    from pathlib import Path
+    import re
+
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "addons/f2_control/f2_control/controller.py"
+    ).read_text(encoding="utf-8")
+    (limit,) = re.findall(r"^MAX_DOSE_S = ([0-9.]+)", source, re.M)
+    assert feed.MAX_DOSE_S == float(limit)
+
+
 def test_a_stored_document_that_cannot_be_read_is_kept_and_named():
     store = rig({"revision": "one"})
     assert store.error and "have not been overwritten" in store.error

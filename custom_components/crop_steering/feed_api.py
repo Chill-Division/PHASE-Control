@@ -124,7 +124,11 @@ class FeedStore:
                 raise ValueError(
                     "Feed settings changed elsewhere. Reload before saving."
                 )
-            await self._commit(feed.clean(data.get("document"), self.data))
+            draft = feed.clean(data.get("document"), self.data)
+            too_long = feed.long_dose(draft)
+            if too_long:
+                raise ValueError(too_long)
+            await self._commit(draft)
             return self.response()
 
     def forced(self):
