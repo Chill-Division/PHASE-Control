@@ -73,7 +73,7 @@ export function boundedRange(startDate: string, endDate: string, zone: string, n
     daysBetween(startDate, endDate) < 0 ||
     daysBetween(startDate, endDate) > 365
   )
-    throw new Error("Choose 1–366 inclusive calendar days.");
+    throw new Error("Choose 1 to 366 inclusive calendar days.");
   const start = midnight(startDate, zone),
     end = Math.min(now, midnight(addDays(endDate, 1), zone));
   if (end <= start) throw new Error("This range has no elapsed time yet.");

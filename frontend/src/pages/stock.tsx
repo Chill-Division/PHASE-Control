@@ -121,7 +121,7 @@ function TankCard({
           <div>
             <dt>Per batch</dt>
             <dd>
-              {dose ? number(dose, 0) : "—"}
+              {dose ? number(dose, 0) : "-"}
               {!!dose && <span className="unit"> mL</span>}
               {tank.doser ? (
                 <small title="What the feed recipe in use gives from this doser in each Reservoir batch">
@@ -134,7 +134,7 @@ function TankCard({
           </div>
           <div>
             <dt>Batches left</dt>
-            <dd>{left === null ? "—" : `about ${left}`}</dd>
+            <dd>{left === null ? "-" : `about ${left}`}</dd>
           </div>
           <div>
             <dt>Low mark</dt>
@@ -245,8 +245,8 @@ function Editor({
           <DialogTitle>Stock tanks</DialogTitle>
           <DialogDescription>
             {doserNumbers.length
-              ? "Put each tank on the doser its bottle feeds: every batch the Reservoir mixes takes what that doser gave, which the feed recipes say, week by week."
-              : "Map the room's dosers in Settings → Rooms & hardware, then put each tank on the doser its bottle feeds: every batch the Reservoir mixes takes what that doser gave."}
+              ? "Put each tank on the doser its bottle feeds. Each batch the Reservoir mixes takes what that doser gave, which is the feed recipe's dose, week by week, or less from a batch stopped part-way. With two tanks on one doser, a batch takes from the one named like the nutrient its recipe puts there."
+              : "Map the room's dosers in Settings → Rooms & hardware, then put each tank on the doser its bottle feeds. Each batch the Reservoir mixes takes what that doser gave."}
           </DialogDescription>
         </DialogHeader>
         <div className="stock-editor-rows">
@@ -406,13 +406,15 @@ export function StockTanks({
       {doc &&
         (Object.keys(doc.dosers ?? {}).length ? (
           <p className="stock-source" data-stock-dosers>
-            A tank on a doser loses what that doser gives in each batch the Reservoir mixes: what
-            the feed recipe in use says, week by week. Last Reservoir batch counted:{" "}
+            A tank on a doser loses what that doser gives in each batch the Reservoir mixes. That is
+            what the feed recipe in use says, week by week, or less from a batch stopped part-way.
+            With two tanks on one doser, a batch takes from the one named like the nutrient its
+            recipe puts there. Last Reservoir batch counted:{" "}
             {when(doc.history.find((batch) => batch.source === "reservoir")?.at ?? null)}.
           </p>
         ) : (
           <p className="stock-source" data-stock-source>
-            No dosers are mapped, so no batch takes from these tanks: set each tank&apos;s level by
+            No dosers are mapped, so no batch takes from these tanks. Set each tank&apos;s level by
             hand, or{" "}
             <Button variant="link" className="inline-link" onClick={() => navigate("setup")}>
               map the dosers in Settings → Rooms & hardware
@@ -477,7 +479,7 @@ export function StockTanks({
                     </td>
                     {doc.tanks.map((tank) => (
                       <td key={tank.id} className="numeric">
-                        {batch.draw_ml[tank.id] === undefined ? "—" : number(batch.draw_ml[tank.id], 0)}
+                        {batch.draw_ml[tank.id] === undefined ? "-" : number(batch.draw_ml[tank.id], 0)}
                         {batch.draw_ml[tank.id] !== undefined && <span className="unit"> mL</span>}
                       </td>
                     ))}

@@ -195,7 +195,7 @@ export function createDemo(now = Date.now()): States {
     const fired = index ? [] : ["Z1 P1 ramp shot 3/6 (demo)"];
     put(
       `sensor.crop_steering_${prefix}current_decision`,
-      fired[0] ?? "Holding — all zones in band",
+      fired[0] ?? "Holding, all zones in band",
       { fired, blocked: [] },
     );
     put(`select.crop_steering_${prefix}steering_mode`, index ? "Generative" : "Vegetative", {
@@ -230,10 +230,10 @@ export function createDemo(now = Date.now()): States {
       put(
         `${base}${key}status`,
         index && id === 3
-          ? "Paused — zone disabled for inspection"
+          ? "Paused, zone disabled for inspection"
           : !index && id === 1
-            ? "Demo irrigation pulse — valve on"
-            : "Holding — within target band",
+            ? "Demo irrigation pulse, valve on"
+            : "Holding, within target band",
         // The controller always posts its zone status with a reason.
         { reason: "demo" },
       );
@@ -612,12 +612,12 @@ export function demoReact(states: States, entityId: string, value: unknown): Sta
       if (status && (held || status.state === `Blocked: ${HELD}`))
         next[status.entity_id] = {
           ...status,
-          state: held ? `Blocked: ${HELD}` : "Holding — within target band",
+          state: held ? `Blocked: ${HELD}` : "Holding, within target band",
         };
     }
     next[decision.entity_id] = {
       ...decision,
-      state: blocked[0] ?? "Holding — all zones in band",
+      state: blocked[0] ?? "Holding, all zones in band",
       attributes: { ...decision.attributes, fired: [], blocked },
     };
     return next;
@@ -784,7 +784,7 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
             time: at(hold[0]),
             zone,
             list: "blocked",
-            text: "P1 BLOCK high EC 8.7 — slab saturated (self-clears)",
+            text: "P1 BLOCK high EC 8.7, slab saturated (self-clears)",
           },
           { time: at(hold[1]), zone, list: "blocked", text: null },
         );
@@ -815,7 +815,7 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
       [...entries].sort(([a], [b]) => a - b).map(([zone, text]) => `Z${zone} ${text}`);
     const decision: TimelineRow[] = [
       {
-        state: "Holding — all zones in band",
+        state: "Holding, all zones in band",
         time: request.start,
         attributes: { fired: [], blocked: [] },
       },
@@ -828,7 +828,7 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
       // One post per moment, as the controller posts every zone at once.
       if (events[index + 1]?.time === event.time) continue;
       decision.push({
-        state: listed(fired)[0] ?? listed(blocked)[0] ?? "Holding — all zones in band",
+        state: listed(fired)[0] ?? listed(blocked)[0] ?? "Holding, all zones in band",
         time: event.time,
         attributes: { fired: listed(fired), blocked: listed(blocked) },
       });

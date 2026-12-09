@@ -38,7 +38,7 @@ export interface PlanningModel {
   warnings: string[];
 }
 export const planningClock = (lightsOn: number, elapsed: number) => {
-  if (!Number.isFinite(lightsOn) || !Number.isFinite(elapsed)) return "—";
+  if (!Number.isFinite(lightsOn) || !Number.isFinite(elapsed)) return "-";
   const minutes = Math.round(((((lightsOn + elapsed) % 24) + 24) % 24) * 60) % 1440;
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 };
@@ -55,7 +55,7 @@ export function buildPlanningCurve(
     const raw = parameters[key];
     if (raw === undefined || raw === null) return null;
     if (!Number.isFinite(raw) || raw < min || raw > max) {
-      warnings.push(`${key.replaceAll("_", " ")} is outside the planning range ${min}–${max}.`);
+      warnings.push(`${key.replaceAll("_", " ")} is outside the planning range ${min} to ${max}.`);
       return null;
     }
     return raw;
@@ -97,9 +97,17 @@ export function buildPlanningCurve(
   const interval = value("p1_time_between_shots", 0, 1440);
   const maxShots = value("p1_maximum_shots", 0, 200);
   if (wait === null)
-    notes.push("P0 is drawn as a 1-hour layout window; the latest first shot was not supplied.");
+    notes.push(
+      "P0 is drawn as a 1-hour layout window because the latest first shot was not supplied.",
+    );
+  else
+    notes.push(
+      "P0 is drawn to the latest first shot. The controller starts the ramp sooner once moisture has dropped by the additional dryback from its highest reading since lights-on, and at once under the rescue level.",
+    );
   if (interval === null || maxShots === null)
-    notes.push("P1 is drawn as a 2-hour layout window; shot count/interval were not supplied.");
+    notes.push(
+      "P1 is drawn as a 2-hour layout window because the maximum P1 shots or the time between P1 shots was not supplied.",
+    );
   else
     notes.push(
       "P1 width uses maximum shots × shot interval as a planning window, not a prediction of when the target will be reached.",
@@ -107,7 +115,7 @@ export function buildPlanningCurve(
   const lastOffset = value("p3_last_irrigation", 0, 1440);
   if (lastOffset === null)
     notes.push(
-      "P3 begins at lights-off in this illustration; an earlier final-irrigation offset was not supplied.",
+      "P3 is drawn from lights-off. In the last 3 hours before lights-off, the controller starts it sooner when drying back to the P3 dryback target by lights-on needs the rest of the night.",
     );
   const p3Start = Math.max(0, photoperiod - (lastOffset ?? 0) / 60);
   const rawP0End = (wait ?? 60) / 60;
@@ -115,7 +123,7 @@ export function buildPlanningCurve(
     rawP0End + (interval !== null && maxShots !== null ? (interval * maxShots) / 60 : 2);
   if (rawP0End >= p3Start || rawP1End > p3Start)
     warnings.push(
-      "The illustrated P0/P1 planning windows overlap the P3 cutoff; actual phase transitions depend on controller conditions.",
+      "The illustrated P0 and P1 planning windows overlap the start of P3. The real phase changes depend on the controller's conditions.",
     );
   const p0End = Math.min(rawP0End, p3Start);
   const p1End = Math.min(rawP1End, p3Start);
@@ -134,7 +142,7 @@ export function buildPlanningCurve(
       : [];
   if (p1Windows.length)
     notes.push(
-      "P1 ticks show eligible irrigation windows at the supplied spacing, starting from the illustrated P1 boundary. Sensor feedback may end ramp-up sooner; they are not scheduled or recorded shots.",
+      "P1 ticks show eligible irrigation windows at the supplied spacing, starting from the illustrated P1 boundary. Moisture reaching the peak can end the ramp sooner. They are not scheduled or recorded shots.",
     );
   // Draw a periodic reference cycle. Reusing field capacity at lights-on would
   // invent overnight rehydration; the next cycle starts at the same endpoint.
@@ -143,12 +151,12 @@ export function buildPlanningCurve(
     daytimeEnd !== null && morningDryback !== null ? Math.min(daytimeEnd, morningDryback) : null;
   if (daytimeEnd !== null && morningDryback !== null && morningDryback > daytimeEnd)
     warnings.push(
-      "The relative dryback endpoint is above the last daytime VWC reference. Overnight is shown flat because those settings do not define a further drop; no rehydration is invented.",
+      "The relative dryback endpoint is above the last daytime VWC reference. Overnight is shown flat because those settings do not define a further drop. No rehydration is invented.",
     );
   const emergencyReferenceActive = floor !== null && overnightEnd !== null && overnightEnd <= floor;
   if (emergencyReferenceActive)
     warnings.push(
-      "The overnight reference reaches or crosses the rescue level. A rescue shot would be relevant at that reading; the chart does not predict or schedule one.",
+      "The overnight reference reaches or crosses the rescue level, where a rescue shot fires. This illustration does not predict or schedule one.",
     );
   // The ramp is a staircase, one riser per eligible shot. Each shot takes the share of the climb
   // that its configured size is of the ramp's total water; retained water is not predicted.
@@ -168,7 +176,7 @@ export function buildPlanningCurve(
       level = to;
     });
     notes.push(
-      "P1 is drawn one step per eligible shot. Each step takes the share of the climb that its configured shot size is of the ramp's total; how much water the substrate actually retains is not predicted.",
+      "P1 is drawn one step per eligible shot. Each step takes the share of the climb that its configured shot size is of the ramp's total. How much water the substrate actually retains is not predicted.",
     );
   }
   const vwc: PlanningPoint[] = [];
@@ -246,20 +254,20 @@ export function buildPlanningCurve(
     );
   }
   notes.push(
-    "EC is a continuous schematic through configured phase anchors. Its dashed overnight connection interpolates to the next morning reference; there is no P3 EC setpoint, salt-balance model or predicted EC response.",
+    "EC is a continuous schematic through configured phase anchors. Its dashed overnight connection interpolates to the next morning reference. There is no P3 EC setpoint, salt-balance model or predicted EC response.",
   );
   const envelope: [number, number] | null =
     p2 !== null && shot !== null ? [p2, Math.min(100, p2 + shot)] : null;
   notes.push(
-    "Dryback follows the engine: (peak − VWC) / peak × 100. The illustrated reference stands in for a measured peak. Lines connect setpoints for planning only. They do not forecast measured VWC, EC, uptake or runoff.",
+    "Dryback is worked out as the engine does, (peak − VWC) / peak × 100. The illustrated reference stands in for a measured peak. Lines connect setpoints for planning only. They do not forecast measured VWC, EC, uptake or runoff.",
   );
   if (envelope)
     notes.push(
-      "The P2 shaded band adds nominal shot volume to VWC assuming full retention; actual retained water can be lower.",
+      "The P2 shaded band adds nominal shot volume to VWC assuming full retention. The substrate can keep less.",
     );
   if (p2 !== null && shot !== null && p2 + shot > 100)
     warnings.push(
-      "The maintenance trigger plus a maintenance shot exceeds 100% VWC; the illustrated band is clipped at 100%.",
+      "The maintenance trigger plus a maintenance shot exceeds 100% VWC, so the illustrated band is clipped at 100%.",
     );
   return {
     phases,

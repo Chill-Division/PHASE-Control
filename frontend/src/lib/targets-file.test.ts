@@ -105,7 +105,7 @@ describe("Today's targets as a file", () => {
     expect(loaded.rounded).toEqual([expect.stringMatching(/85.3 → 85$/)]);
     expect(loaded.drafts["number.crop_steering_zone_1_p1_target_vwc"].value).toBe("85");
     expect(loaded.skipped).toHaveLength(2);
-    expect(loaded.skipped.join(" ")).toMatch(/takes 2 to 60/);
+    expect(loaded.skipped.join(" ")).toMatch(/is outside this room’s 2 to 60/);
     expect(loaded.drafts).not.toHaveProperty(
       "number.crop_steering_zone_1_generative_dryback_target",
     );

@@ -38,6 +38,7 @@ import {
   HOW_IT_WORKS,
   PRIORITY_NOTES,
   STATUS_NAMES,
+  TAKES_OVER_ONCE,
   lightsOnText,
   scheduleMeaning,
   scheduleStatus,
@@ -204,7 +205,7 @@ export function GrowPlanner({
       setDay(1);
     }
     setNotice(
-      `Local draft updated: ${result.added.length} zone assignments added; ${result.removed.length} archived assignments removed. Existing profiles are retained. Review and save before arming.${result.unseeded.length ? " Current values are unavailable for zones " + result.unseeded.join(", ") + "; supply their endpoints before saving." : ""}`,
+      `Local draft updated. ${result.added.length} zone assignments added, ${result.removed.length} archived assignments removed. Existing profiles are retained. Review and save before arming.${result.unseeded.length ? " Current values are unavailable for zones " + result.unseeded.join(", ") + ", so supply their endpoints before saving." : ""}`,
     );
   }
   const firstDay = granularity === "week" ? Math.floor((day - 1) / 7) * 7 + 1 : day;
@@ -261,7 +262,7 @@ export function GrowPlanner({
   // Focusing a grid cell selects it, so a typed balance edits the same block as the slider.
   function applyBalance(bias: number) {
     // The plan can turn read only while a value is typed (disconnected, busy or armed elsewhere).
-    if (disabled) setRejected(`${bias}% was not applied: the strategy cannot be edited right now.`);
+    if (disabled) setRejected(`${bias}% was not applied. The strategy can’t be edited right now.`);
     else if (
       zonePlan &&
       (rangeBlock(zonePlan, firstDay, lastDay).mixed || currentBlock?.bias !== bias)
@@ -365,10 +366,10 @@ export function GrowPlanner({
         review === "save"
           ? "Draft saved to Home Assistant. It changes nothing until you arm it."
           : review === "activate"
-            ? `Armed: it takes over from Today’s targets ${lightsOnText(result.armed_after)}.`
+            ? `Armed. It takes over from Today’s targets ${lightsOnText(result.armed_after)}, ${TAKES_OVER_ONCE}.`
             : result.status === "draft"
-              ? "Disarmed: the room carries on with Today’s targets."
-              : `Disarming: it hands back to Today’s targets ${lightsOnText(result.disarm_after)}.`,
+              ? "Disarmed. The room carries on with Today’s targets."
+              : `Disarming. It hands back to Today’s targets ${lightsOnText(result.disarm_after)}.`,
       );
     } catch (e) {
       setError(errorText(e));
@@ -449,8 +450,8 @@ export function GrowPlanner({
       />
       <div className="schedule-intro">
         <p>
-          Plan each zone’s targets by date. A schedule steers the room only once it’s armed; until
-          then the room runs on Today’s targets.
+          Plan each zone’s targets by date. A schedule runs the room only from the first lights-on
+          after it’s armed. Until then the room runs on Today’s targets.
         </p>
         <div className="workspace-actions">
           <Button variant="outline" onClick={exportPlan} disabled={!plan}>
@@ -661,8 +662,8 @@ export function GrowPlanner({
           )}
           {!editable && (
             <div className="workspace-message">
-              Disarm the schedule to edit it. One that hasn’t started yet stops at once; a running
-              one stops at the next lights-on.
+              Disarm the schedule to edit it. One that hasn’t started yet stops at once. A running
+              or held one stops at the next lights-on.
             </div>
           )}
           {!!errors.length && (
@@ -700,7 +701,7 @@ export function GrowPlanner({
                   <div>
                     <h2>Whole-grow overview</h2>
                     <p className="muted">
-                      Each row is a zone. Type a balance (0–100% generative) into a week or day;
+                      Each row is a zone. Type a balance (0-100% generative) into a week or day.
                       Enter applies, Esc cancels, arrows move.
                     </p>
                   </div>
@@ -788,7 +789,7 @@ export function GrowPlanner({
                                   inputMode="numeric"
                                   autoComplete="off"
                                   readOnly={disabled}
-                                  placeholder={mixed ? "Mixed" : "—"}
+                                  placeholder={mixed ? "Mixed" : "-"}
                                   value={editing ? cell.text : mixed || !b ? "" : b.bias + "%"}
                                   onFocus={(e) => {
                                     setZone(z.zone_id);
@@ -843,7 +844,7 @@ export function GrowPlanner({
                   <div>
                     <h2>
                       {selectedZone?.name || "Zone " + zoneId} ·{" "}
-                      {granularity === "week" ? "days " + firstDay + "–" + lastDay : "day " + day}
+                      {granularity === "week" ? "days " + firstDay + "-" + lastDay : "day " + day}
                     </h2>
                     <p className="muted">
                       {zonePlan ? dateForDay(zonePlan.start_date, firstDay) : ""} ·{" "}
@@ -922,7 +923,7 @@ export function GrowPlanner({
                 </div>
                 {(configuredLightsOn == null || configuredLightsOff == null) && (
                   <p className="workspace-message">
-                    Light schedule unavailable: this illustration assumes{" "}
+                    Light schedule unavailable. This illustration assumes{" "}
                     {configuredLightsOn == null
                       ? "00:00 lights-on"
                       : "the configured lights-on time"}{" "}
@@ -950,7 +951,7 @@ export function GrowPlanner({
                     <h2>Zone schedule blocks</h2>
                     <p className="muted">
                       Exact inclusive grow-day ranges. Editing a day or week splits its block
-                      without changing neighboring days.
+                      without changing neighbouring days.
                     </p>
                   </div>
                   <Button
@@ -995,7 +996,7 @@ export function GrowPlanner({
                       onClick={() => setDay(block.start_day)}
                     >
                       <strong>
-                        Days {block.start_day}–{block.end_day}
+                        Days {block.start_day}-{block.end_day}
                       </strong>
                       <span>
                         {plan.profiles.find((p) => p.id === block.profile_id)?.name} · {block.bias}%
@@ -1109,7 +1110,7 @@ export function GrowPlanner({
                       {parameterHelp[key] || "Configured controller parameter."}
                     </p>
                     <small className="muted">
-                      {limit.min}–{limit.max} {limit.unit}
+                      {limit.min}-{limit.max} {limit.unit}
                     </small>
                     {key === "field_capacity" && capacitySuggestion && (
                       <FieldSuggestionLine
@@ -1181,9 +1182,9 @@ export function GrowPlanner({
               {review === "save"
                 ? "Saving stores a draft and does not change active irrigation."
                 : review === "activate"
-                  ? "It takes over from Today’s targets at the next lights-on. Arming never switches watering on."
+                  ? `It takes over from Today’s targets at the next lights-on, ${TAKES_OVER_ONCE}. Without them it waits, and tries again each minute. Arming never switches watering on.`
                   : document?.active.zones.length || document?.status === "error"
-                    ? "It keeps running until the next lights-on. From then the room runs on the targets set on Today."
+                    ? "It carries on as it is until the next lights-on. From then the room runs on the targets set on Today."
                     : "It hasn’t started, so it stops at once and the room carries on with the targets set on Today."}
             </DialogDescription>
           </DialogHeader>
@@ -1197,14 +1198,15 @@ export function GrowPlanner({
                 {preview?.preview?.zones.map((z) => (
                   <div className="workspace-message" key={z.zone_id}>
                     <strong>
-                      Zone {z.zone_id} · grow day {z.day} · {z.bias ?? "—"}% G
+                      Zone {z.zone_id} · grow day {z.day} ·{" "}
+                      {z.bias === null || z.bias === undefined ? "no balance" : `${z.bias}% G`}
                     </strong>
                     {z.errors?.length ? (
                       <p>{z.errors.join(" ")}</p>
                     ) : (
                       <p>
-                        VWC target {number(z.parameters.p1_target_vwc ?? null)}% · P2 trigger{" "}
-                        {number(z.parameters.p2_vwc_threshold ?? null)}% · P2 EC{" "}
+                        Peak target {number(z.parameters.p1_target_vwc ?? null)}% · Maintenance
+                        trigger {number(z.parameters.p2_vwc_threshold ?? null)}% · P2 EC target{" "}
                         {number(z.parameters.ec_target_p2 ?? null)} mS/cm
                       </p>
                     )}

@@ -67,7 +67,7 @@ export function choiceLabel(
     option === "Lowest" || option === "Highest"
       ? choice.readings.find((reading) => Math.abs(reading.value - value) < 0.005)
       : undefined;
-  return `${option} — ${format(value)}${unit}${probe ? ` (${probe.name})` : ""}`;
+  return `${option} · ${format(value)}${unit}${probe ? ` (${probe.name})` : ""}`;
 }
 
 /** What the room's tile for a reading from probes is called. One zone's is that zone's reading,

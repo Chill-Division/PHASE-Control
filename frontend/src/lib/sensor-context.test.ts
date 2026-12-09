@@ -272,7 +272,7 @@ describe("field hints", () => {
   };
   it("summarises what the probe read beside a moisture target", () => {
     const hint = fieldHint("p1_target_vwc", 35, vwc, 72)!;
-    expect(hint.text).toBe("Now 32.4% · 72 h range 26.8–36.0% · typical peak 35.9%");
+    expect(hint.text).toBe("Now 32.4% · 72 h range 26.8-36.0% · typical peak 35.9%");
     expect(hint.warning).toBeNull();
   });
   it("warns gently when a target or field capacity is above anything the probe read", () => {
@@ -296,7 +296,7 @@ describe("field hints", () => {
   });
   it("notes an emergency floor that the probe already dropped below", () => {
     expect(fieldHint("p3_emergency_vwc_threshold", 30, vwc, 72)!.warning).toBe(
-      "this probe read below this level in 72 h (trough 26.8%), so rescue shots would have fired",
+      "this probe read below this level in 72 h (trough 26.8%), and a reading that low in P3 fires a rescue shot",
     );
     expect(fieldHint("p3_emergency_vwc_threshold", 20, vwc, 72)!.warning).toBeNull();
   });
@@ -310,7 +310,7 @@ describe("field hints", () => {
   });
   it("uses pore EC readings and units for EC setpoints", () => {
     const hint = fieldHint("ec_target_veg_p1", 3, ec, 72)!;
-    expect(hint.text).toBe("Now 3.12 mS/cm · 72 h range 2.61–3.84 mS/cm · typical peak 3.70 mS/cm");
+    expect(hint.text).toBe("Now 3.12 mS/cm · 72 h range 2.61-3.84 mS/cm · typical peak 3.70 mS/cm");
     expect(hint.warning).toBeNull();
     expect(fieldHint("ec_target_gen_p2", 6, ec, 72)!.warning).toBe(
       "above anything this probe has read in 72 h (peak 3.84 mS/cm)",
@@ -326,7 +326,7 @@ describe("field hints", () => {
   it("shows a stale reading as stale, never as the current value", () => {
     const hint = fieldHint("p1_target_vwc", 35, { ...vwc, current: null }, 72)!;
     expect(hint.text).toBe(
-      "Now stale (last recorded 32.4%) · 72 h range 26.8–36.0% · typical peak 35.9%",
+      "Now stale (last recorded 32.4%) · 72 h range 26.8-36.0% · typical peak 35.9%",
     );
   });
   it("stays silent for unmapped settings, missing history and unfinished input", () => {
@@ -340,11 +340,11 @@ describe("field hints", () => {
     expect(formatReading(3.842, "ec", false)).toBe("3.84");
   });
   describe("field capacity suggestion", () => {
-    it("prefers the peak the controller has learned, and says where it came from", () => {
+    it("prefers the peak the controller has learned, says where it came from, and where Auto setpoints puts Full saturation", () => {
       expect(fieldCapacitySuggestion(61.4, vwc, 72)).toEqual({
         value: 61.4,
         source: "learned",
-        text: "Learned peak 61.4%, the ceiling the controller’s Auto Setpoints has learned for this zone",
+        text: "Learned peak 61.4%, the ceiling Auto setpoints has learned for this zone. Auto setpoints itself sets Full saturation 2 points above the peak VWC target",
       });
     });
     it("falls back to the typical daily peak from recorded history", () => {

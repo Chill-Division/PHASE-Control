@@ -320,12 +320,12 @@ export function planOf(draft: FeedDraft, mapped: number[], today = localDay()): 
     if (missing.length)
       problem = `${stage.name} uses doser ${missing[0]}, which has no switch in Settings → Rooms & hardware.`;
     else if (!wanted.length)
-      problem = `${stage.name} doses nothing: give its nutrients some parts.`;
+      problem = `${stage.name} doses nothing. Give its nutrients some parts.`;
     for (const n of doserOrder(stage.order ?? draft.order, mapped))
       if (wanted.includes(n))
         doses.push({ doser: n, label: stage.doses[String(n)].label, ...doseOf(draft, stage, n) });
     if (!problem && !doses.some((d) => d.ml > 0))
-      problem = `${stage.name}'s strength is 0: nothing would be dosed.`;
+      problem = `${stage.name}'s strength is 0, so nothing would be dosed.`;
   }
   const now = scheduleWeek(draft, today),
     held = heldUntil(draft, today);
@@ -362,11 +362,11 @@ export function draftErrors(draft: FeedDraft, maxRecipes = 12): string[] {
       );
   if (draft.leak_factor > 0 && draft.leak_factor < LEAK_FACTOR_LOWEST)
     errors.push(
-      `The leak factor must be 0 (off) or at least ${LEAK_FACTOR_LOWEST}: under that, ordinary shots would read as leaks.`,
+      `The leak factor must be 0 (off) or at least ${LEAK_FACTOR_LOWEST}. Under that, ordinary shots would read as leaks.`,
     );
   if (draft.empty_mm > 0 && draft.full_mm >= draft.empty_mm)
     errors.push(
-      "The distance when full must be less than the distance when empty: the level sensor is above the water, so it reads further as the reservoir empties.",
+      "The distance when full must be less than the distance when empty. The level sensor is above the water, so it reads further as the reservoir empties.",
     );
   for (const [n, doser] of Object.entries(draft.dosers))
     if (!inRange(doser.flow_ml_min, 1, 10000))
@@ -398,7 +398,7 @@ export function draftErrors(draft: FeedDraft, maxRecipes = 12): string[] {
     const total = perLitre(recipe);
     if (Number.isFinite(total) && total > MAX_ML_PER_L)
       errors.push(
-        `${label} comes to ${total.toFixed(1)} mL per litre; more than ${MAX_ML_PER_L} is refused as a likely typo in its strength or parts.`,
+        `${label} comes to ${total.toFixed(1)} mL per litre. More than ${MAX_ML_PER_L} is refused as a likely typo in its strength or parts.`,
       );
   }
   const ids = new Set(draft.recipes.map((recipe) => recipe.id));
@@ -407,7 +407,7 @@ export function draftErrors(draft: FeedDraft, maxRecipes = 12): string[] {
   const gone = weeks.flatMap((id, i) => (ids.has(id) ? [] : [i + 1]));
   if (gone.length)
     errors.push(
-      `Week${gone.length === 1 ? "" : "s"} ${gone.join(", ")} of the feed schedule ${gone.length === 1 ? "uses" : "use"} a recipe that is removed: choose another.`,
+      `Week${gone.length === 1 ? "" : "s"} ${gone.join(", ")} of the feed schedule ${gone.length === 1 ? "uses" : "use"} a recipe that is removed. Choose another.`,
     );
   if (draft.schedule?.start && !/^\d{4}-\d{2}-\d{2}$/.test(draft.schedule.start))
     errors.push("The day Week 1 starts on must be a date.");
@@ -449,7 +449,7 @@ export const documentOf = (draft: FeedDraft) => ({
 
 /** "10 min", "1 min 30 s", "45 s". */
 export function duration(seconds: number): string {
-  if (!Number.isFinite(seconds)) return "—";
+  if (!Number.isFinite(seconds)) return "-";
   const whole = Math.round(seconds);
   if (whole < 60) return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)} s`;
   const minutes = Math.floor(whole / 60),

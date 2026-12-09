@@ -189,7 +189,7 @@ export function loadTargets(file: TargetsFile, view: RoomView): LoadedTargets {
       const taken = suggestedDraft(wanted, setting);
       if (taken === null) {
         result.skipped.push(
-          `${where} · ${setting.label} ${value}: this room takes ${setting.min} to ${setting.max}`,
+          `${where} · ${setting.label} ${value} is outside this room’s ${setting.min} to ${setting.max}`,
         );
         continue;
       }

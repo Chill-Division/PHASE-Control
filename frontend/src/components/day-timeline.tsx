@@ -86,7 +86,7 @@ const PHASES: Record<string, string> = {
   P3: "P3 overnight",
 };
 const HELD: Record<Block["kind"], string> = {
-  cap: "daily budget spent",
+  cap: "daily water limit reached",
   block: "blocked",
   hold: "held",
 };
@@ -102,7 +102,7 @@ const STOPPED = "Maintenance stopped";
 const MARKS = [
   ["key-shot", "Shot (valve open)"],
   ["key-expected", "Expected shot"],
-  ["key-cap", "Blocked or budget spent"],
+  ["key-cap", "Blocked, or daily water limit reached"],
   ["key-hold", "Held by a gate"],
   ["key-change", "Setpoint change"],
   ["key-night", "Lights off"],
@@ -113,7 +113,7 @@ const NO_ESTIMATE: Partial<Record<NextShot["basis"], string>> = {
   settling: "VWC is still settling after the last shot",
   "no-dry-down": "VWC is not falling measurably",
   "no-reading": "no live VWC reading",
-  "ramp-done": "the ramp is at its ceiling, P2 is next",
+  "ramp-done": "the ramp is at its peak target, P2 is next",
 };
 export type Compare = "yesterday" | "typical" | "none";
 /** What the chart draws besides today, remembered in this browser. `compared` is the comparison's
@@ -789,16 +789,14 @@ export function useLanes(
       setupNote: !moved
         ? null
         : layers.compare === "yesterday"
-          ? "Rooms & hardware saved since yesterday: its probe may have differed"
+          ? "Rooms & hardware saved since yesterday, so its probe may have differed"
           : `${moved} of ${compared.length} days before the last Rooms & hardware save`,
       status:
         unprojected(stopped, beat.at, now) ??
         (next.basis === "held" && held
-          ? `${HELD[held.kind]}: ${held.text}`
-          : waitingLine(zone, phase, next.basis === "dry-down" ? next.at : null) ||
-            (next.basis === "night"
-              ? `overnight: emergency shots only until ${clock(day.end)}`
-              : null)),
+          ? `${HELD[held.kind]} (${held.text})`
+          : waitingLine(zone, phase, next.basis === "dry-down" ? next.at : null, target) ||
+            (next.basis === "night" ? overnightText(day) : null)),
     };
   });
   const roomChanges = changes.filter((change) => change.zoneId === undefined);
@@ -1101,8 +1099,8 @@ function Timeline({
                 aria-label="Chart key"
               >
                 <p>
-                  Point at or tap the chart for details. A projection is an estimate: the controller
-                  waters by the probe.
+                  Point at or tap the chart for details. A projection is an estimate. The
+                  controller waters by the probe.
                 </p>
                 <TimelineKey toggle={toggle} compare={layers.compare} typicalDays={typicalDays} />
               </Popover.Content>
@@ -1254,7 +1252,7 @@ function Axis({
       16,
       34,
       2,
-      () => `${clock(day.start)}–${clock(day.lightsOff)} · lights on`,
+      () => `${clock(day.start)} to ${clock(day.lightsOff)} · lights on`,
     ),
     mark(
       day.lightsOff,
@@ -1262,7 +1260,7 @@ function Axis({
       16,
       34,
       2,
-      () => `${clock(day.lightsOff)}–${clock(day.end)} · lights off`,
+      () => `${clock(day.lightsOff)} to ${clock(day.end)} · lights off`,
     ),
     ...changes.map((change) => mark(change.time, change.time, 36, 52, 0, () => changeText(change))),
   ];
@@ -1457,7 +1455,7 @@ function LaneChart({
       const point = typical.find((item) => Math.abs(item.hour - hour) <= 1 / 12);
       parts.push(
         point
-          ? `typical at ${clock(time)}: ${number(point.median)} % (middle half ${number(point.low)}–${number(point.high)} %, ${lane.past.length} days)`
+          ? `typical at ${clock(time)}: ${number(point.median)} % (middle half ${number(point.low)} to ${number(point.high)} %, ${lane.past.length} days)`
           : `typical at ${clock(time)}: not enough recorded days`,
       );
     }
@@ -1465,7 +1463,7 @@ function LaneChart({
     if (step)
       parts.push(
         step.stopped
-          ? `maintenance stopped for the dryback: a top-up only below ${number(step.value)} %`
+          ? `maintenance stopped for the dryback, a top-up only below ${number(step.value)} %`
           : `${TARGETS[step.phase]} ${number(step.value)} %, what the controller aims at`,
       );
     return parts.map((part) => ` · ${part}`).join("");
@@ -1473,9 +1471,11 @@ function LaneChart({
   const vwcAt = (time: number) => {
     if (time > now) {
       const value = projectedAt(time);
+      // Why there is none, as its own sentence, unless the zone's status already says so.
+      const why = lane.status ?? NO_ESTIMATE[next.basis] ?? "not enough to go on";
       return value !== null
-        ? `≈${clock(time)} · ${name} · projected VWC ≈${number(value)} %, an estimate: the controller waters by the probe${beside(time)}`
-        : `${name} · no projection: ${lane.status ?? NO_ESTIMATE[next.basis] ?? "not enough to go on"}${beside(time)}`;
+        ? `≈${clock(time)} · ${name} · projected VWC ≈${number(value)} %, an estimate (the controller waters by the probe)${beside(time)}`
+        : `${name} · ${/^no projection/.test(why) ? why : `no projection. ${why.charAt(0).toUpperCase()}${why.slice(1)}`}${beside(time)}`;
     }
     const point = nearest(time);
     const phase = point && phaseAt(lane.bands, point.time);
@@ -1497,7 +1497,7 @@ function LaneChart({
     if (end - began < day.end - day.start - 60_000)
       edges.push({
         time: aligned(yesterday, end),
-        text: `Yesterday’s grow-day ended here: it was ${duration(end - began)} long`,
+        text: `Yesterday’s grow-day ended here, ${duration(end - began)} after its lights-on`,
       });
   }
   const labels = targetLabels(targets, x, plot);
@@ -1510,7 +1510,7 @@ function LaneChart({
         20,
         2,
         () =>
-          `${clock(band.start)}–${band.end >= now ? "now" : clock(band.end)} · ${name} · ${PHASES[band.phase]} (${duration(band.end - band.start)})`,
+          `${clock(band.start)} to ${band.end >= now ? "now" : clock(band.end)} · ${name} · ${PHASES[band.phase]} (${duration(band.end - band.start)})`,
       ),
     ),
     ...projected.map((band) =>
@@ -1520,7 +1520,7 @@ function LaneChart({
         0,
         20,
         3,
-        () => `${clock(band.start)}–${clock(band.end)} · ${name} · expected: ${band.text}`,
+        () => `${clock(band.start)} to ${clock(band.end)} · ${name} · expected ${band.text}`,
       ),
     ),
     mark(day.start, day.end, 20, below + 2, 4, vwcAt),
@@ -1542,7 +1542,7 @@ function LaneChart({
         below + 24,
         0,
         () =>
-          `≈${clock(shot.time)} · ${name} · expected ${shot.emergency ? "P3 emergency" : shot.runoff ? "P1 runoff" : shot.phase} shot${shot.size === null ? "" : ` of ${number(shot.size, 2)} % of the substrate`}, an estimate`,
+          `≈${clock(shot.time)} · ${name} · expected ${shot.emergency ? "rescue" : shot.runoff ? "P1 runoff" : shot.phase === "P3" ? "dryback hold" : shot.phase} shot${shot.size === null ? "" : ` of ${number(shot.size, 2)} % of the substrate`}, an estimate`,
       ),
     ),
     ...earlierShots.map((shot) =>
@@ -1554,7 +1554,7 @@ function LaneChart({
         0,
         () =>
           [
-            `Yesterday ${clock(shot.start)}–${clock(shot.end)}`,
+            `Yesterday ${clock(shot.start)} to ${clock(shot.end)}`,
             name,
             `shot ${duration(shot.end - shot.start)}`,
             ...flowText(lane, shot),
@@ -1808,22 +1808,36 @@ function typicalBand(
 }
 
 /** What the controller waits for, by its own thresholds against the readings now, with this chart's
- * estimate of the next maintenance shot beside them: only for the phase this lane is in. */
-function waitingLine(zone: Zone, phase: string | null, shotEstimate: number | null): string {
+ * estimate of the next maintenance shot beside them, and the level that estimate is timed to. Only
+ * for the phase this lane is in. */
+function waitingLine(
+  zone: Zone,
+  phase: string | null,
+  shotEstimate: number | null,
+  shotLevel: number | null = null,
+): string {
   const text =
     zone.waiting && zone.phase === phase
-      ? waitingText(zone.waiting, { number: (value) => number(value), clock, shotEstimate })
+      ? waitingText(zone.waiting, {
+          number: (value) => number(value),
+          clock,
+          shotEstimate,
+          shotLevel,
+        })
       : "";
   return text && `next: ${text}`;
 }
+/** P3's shots, as Coming up lists them: those holding the dryback at its target, and the rescues. */
+const overnightText = (day: GrowDay) =>
+  `only dryback hold and rescue shots overnight, until ${clock(day.end)}`;
 export function nextText(lane: Lane, day: GrowDay): string {
   const { next } = lane;
-  if (lane.stopped) return `not watering: ${lane.stopped}`;
+  if (lane.stopped) return `not watering (${lane.stopped})`;
   const held = lane.blocks.at(-1);
-  if (next.basis === "held" && held) return `${HELD[held.kind]}: ${held.text}`;
+  if (next.basis === "held" && held) return `${HELD[held.kind]} (${held.text})`;
   const waiting = waitingLine(lane.zone, lane.phase, null);
   if (waiting) return waiting;
-  if (next.basis === "night") return `overnight: emergency shots only until ${clock(day.end)}`;
+  if (next.basis === "night") return overnightText(day);
   if (next.at !== null)
     switch (next.basis) {
       case "dry-down":
@@ -1833,7 +1847,8 @@ export function nextText(lane: Lane, day: GrowDay): string {
       case "p1-interval":
         return `next shot ≈ ${clock(next.at)} (P1 interval)`;
       case "p0-wait":
-        return `P1 starts, with a shot, by ${clock(next.at)} at the latest`;
+        // A zone still at its peak when P1 starts gets no ramp shot (decide()).
+        return `P1 starts by ${clock(next.at)} at the latest, with a ramp shot unless moisture is still at the peak target`;
     }
   return `no estimate: ${NO_ESTIMATE[next.basis] ?? "not enough to go on"}`;
 }
@@ -1934,7 +1949,7 @@ function flowText(lane: EventLane, shot: { start: number; end: number }): string
 }
 function shotText(shot: Shot, lane: EventLane): string {
   return [
-    `${clock(shot.start)}–${shot.open ? "now" : clock(shot.end)}`,
+    `${clock(shot.start)} to ${shot.open ? "now" : clock(shot.end)}`,
     lane.zone.name,
     `${shot.phase ? `${shot.phase} shot` : "shot"} ${duration(shot.end - shot.start)}${shot.open ? " so far" : ""}`,
     ...flowText(lane, shot),
@@ -1942,7 +1957,7 @@ function shotText(shot: Shot, lane: EventLane): string {
   ].join(" · ");
 }
 function blockText(block: Block, lane: EventLane): string {
-  return `${clock(block.start)}–${block.open ? "now" : clock(block.end)} · ${lane.zone.name} · ${HELD[block.kind]} for ${duration(block.end - block.start)}: ${block.text}`;
+  return `${clock(block.start)} to ${block.open ? "now" : clock(block.end)} · ${lane.zone.name} · ${HELD[block.kind]} for ${duration(block.end - block.start)} (${block.text})`;
 }
 /** What a zone's events are told from: its lane today, or its record of a past day. */
 type EventLane = Pick<Lane, "zone" | "bands" | "shots" | "blocks" | "changes" | "water" | "view">;

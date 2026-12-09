@@ -138,8 +138,8 @@ describe("grow planner", () => {
     expect(parseBalance("45.5")).toEqual({
       error: "Use a whole number from 0 to 100, no decimals.",
     });
-    expect(parseBalance("101")).toEqual({ error: "101 is outside 0–100." });
-    expect(parseBalance("-1")).toEqual({ error: "-1 is outside 0–100." });
+    expect(parseBalance("101")).toEqual({ error: "101 is outside 0-100." });
+    expect(parseBalance("-1")).toEqual({ error: "-1 is outside 0-100." });
   });
   it("lists every blended setpoint with explicit units, from the same interpolation", () => {
     const both = {

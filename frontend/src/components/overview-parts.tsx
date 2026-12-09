@@ -101,14 +101,14 @@ export function useWidth(ref: RefObject<HTMLElement | null>) {
 /** What a change of how the room runs does, in the words its two switches always used. */
 function modeNote(from: RoomMode | null, to: RoomMode, name: string): string {
   if (to === "off")
-    return `Nothing growing in ${name}? Irrigation and alerts stop until you switch it back on.`;
+    return `Nothing growing in ${name}? Watering, refills and alerts stop until you switch it back on. Only a hardware hold (CS-301) still shows.`;
   const waking =
     from === "off"
-      ? "Back on within a day, it carries on where it was. After longer, it starts a fresh run: daily counters and learned phase state reset. "
+      ? "Back on within a day, it carries on where it was. After longer, it starts a fresh run, with daily counters and learned phase state reset. "
       : "";
   return to === "steering"
     ? `${waking}The controller waters this room by its targets again.`
-    : `${waking}The controller opens no valve in this room and stops a running shot within a few seconds; it keeps reading the probes and following the phases. It is not an emergency stop: use the installation's physical shut-off for that.`;
+    : `${waking}The controller opens no valve in this room and stops a running shot within a few seconds. A refill under way stops too, and none starts. It keeps reading the probes and following the phases. It is not an emergency stop. Use the installation's physical shut-off for that.`;
 }
 /** Steering, Watching only or Room off: one choice in a pill, picked in a sheet and reviewed. */
 export function ModeControl({ controller }: { controller: Controller }) {
@@ -178,7 +178,7 @@ export function ModeControl({ controller }: { controller: Controller }) {
                   </span>
                   <span>
                     {waits
-                      ? `Waits for the controller to take on the saved setup change: ${state.waitingSetup}.`
+                      ? `Waits for the controller to take on the saved setup change, which it does ${state.waitingSetup}.`
                       : MODE_WORDS[mode].text}
                   </span>
                 </button>
@@ -283,7 +283,7 @@ export function TargetsSource({
         type="button"
         className="source-chip"
         data-source="today"
-        title="No schedule is armed: the room runs on the targets set in Irrigation strategy → Today."
+        title="No schedule is armed, so the room runs on the targets set in Irrigation strategy → Today."
         onClick={() => navigate("strategy")}
       >
         <SlidersHorizontal size={15} aria-hidden="true" />
@@ -296,7 +296,7 @@ export function TargetsSource({
       type="button"
       className="source-chip"
       data-source="schedule"
-      title="An armed schedule sets this room's targets at each lights-on: Irrigation strategy → Schedule."
+      title="An armed schedule sets this room's targets at each lights-on, in Irrigation strategy → Schedule."
       onClick={() => navigate("grow-plan")}
     >
       <CalendarRange size={15} aria-hidden="true" />
@@ -338,7 +338,7 @@ export function StatusRow({
         <Icon size={20} aria-hidden="true" />
         <span>
           <strong>{status.text}</strong>
-          {status.tone === "watering" || status.tone === "holding" ? ": " : ". "}
+          {status.tone === "watering" || status.tone === "holding" ? " · " : ". "}
           {status.detail}
           {action && (
             <>
@@ -609,18 +609,18 @@ export function TodayCard({
             now={hoursOf(day, now)}
             lightsOn={new Date(day.start).getHours() + new Date(day.start).getMinutes() / 60}
             zones={zones}
-            label={`${controller.room.room.name}'s grow-day: ${zones
+            label={`${controller.room.room.name}'s grow-day. ${zones
               .map((zone) => `${zone.name} ${zone.phase ?? "phase unknown"}${heldWords(zone)}`)
-              .join(", ")}; ${
+              .join(", ")}. ${
               shot
-                ? `next shot ${shot.due ? "now" : `${shot.estimate ? "about " : ""}${clock(shot.time)}`}, ${who}; `
+                ? `Next shot ${shot.due ? "now" : `${shot.estimate ? "about " : ""}${clock(shot.time)}`}, ${who}. `
                 : ""
-            }lights ${before ? "off" : "on"} ${inTime(until)}`}
+            }Lights ${before ? "off" : "on"} ${inTime(until)}`}
             center={center}
           />
         ) : (
           <p className="muted today-none">
-            No lights hours: set the room’s lights-on and lights-off hours in Irrigation strategy →
+            No lights hours. Set the room’s lights-on and lights-off hours in Irrigation strategy →
             Today to draw its grow-day.
           </p>
         )}
@@ -648,7 +648,7 @@ export function TodayCard({
             <span>
               <em aria-hidden="true" />a shot
             </span>
-            <span className="muted">· faded: still to come</span>
+            <span className="muted">· faded is still to come</span>
             {zones.some((zone) => zone.held?.length) && (
               <span>
                 <u aria-hidden="true" />
@@ -708,7 +708,7 @@ export function controllerShot(
   if (timer)
     return {
       time: Math.max(now, waiting.at + (timer.in_min ?? 0) * 60_000),
-      text: `Timer shot: no moisture reading, then one every ${number(timer.every_min ?? NaN)} minutes`,
+      text: `Timer shot (no moisture reading), then one every ${number(timer.every_min ?? NaN)} minutes`,
       trigger: NaN,
     };
   // Past the peak with additional runoff to go through: a runoff shot, the time between P1 shots after
@@ -738,10 +738,10 @@ export function controllerShot(
     : lane.phase === "P1"
       ? `Ramp-up shot ${lane.p1Shots + 1}`
       : lane.phase === "P2"
-        ? `A shot${time !== null && time <= now ? " now" : ""}: VWC ${number(reading)}% is under its ${level}% trigger`
+        ? `A shot${time !== null && time <= now ? " now" : ""} (VWC ${number(reading)}% is under its ${level}% trigger)`
         : rule.rule === "p3_emergency"
-          ? `Rescue shot: VWC ${number(reading)}% is under its ${level}% rescue level`
-          : `Dryback hold shot: VWC ${number(reading)}% is under the dryback's ${level}%`;
+          ? `Rescue shot (VWC ${number(reading)}% is under its ${level}% rescue level)`
+          : `Dryback hold shot (VWC ${number(reading)}% is under the dryback's ${level}%)`;
   return { time, text, trigger: rule.value };
 }
 /** The rest of the grow-day, in order: each zone's next shot, the shots and phase changes its
@@ -794,9 +794,10 @@ export function comingUp(lanes: Lane[], day: GrowDay, now: number, shared = fals
         next.basis === "due"
           ? said
             ? null
-            : `A shot now: at or under its ${number(lane.target)}% trigger`
+            : `A shot now (at or under its ${number(lane.target)}% trigger)`
           : next.basis === "p0-wait"
-            ? "First ramp-up shot, at the latest"
+            ? // A zone still at its peak when P1 starts gets no ramp shot (decide()).
+              "First ramp-up shot, at the latest, unless moisture is still at the peak target"
             : next.basis === "p1-interval"
               ? said
                 ? null
@@ -993,13 +994,13 @@ function zoneFoot(
   if (zone.override === true)
     return {
       tone: "paused",
-      text: `Paused by hand${zone.overrideUntil ? ` until ${clock(zone.overrideUntil)}` : ""}: no shots, its probes still read`,
+      text: `Paused by hand${zone.overrideUntil ? ` until ${clock(zone.overrideUntil)}` : ""} (no shots, its probes still read)`,
     };
   if (zone.enabled === false)
-    return { tone: "paused", text: "Scheduling paused: no water at all, not even a rescue shot" };
+    return { tone: "paused", text: "Scheduling paused (no water at all, not even a rescue shot)" };
   if (notice?.severity === "critical") return { tone: "critical", text: notice.title };
   if (zone.stale)
-    return { tone: "warning", text: "The controller is not reporting: this is its last word" };
+    return { tone: "warning", text: "The controller is not reporting, so this is its last word" };
   if (notice?.severity === "warning") return { tone: "warning", text: notice.title };
   const next = lane && day ? nextText(lane, day) : "";
   const text =
@@ -1096,7 +1097,7 @@ export function ZoneCard({
         <span className="zone-vwc">
           <span>
             <strong data-stale={zone.stale || undefined}>
-              {zone.vwc.value === null ? "–" : number(zone.vwc.value)}
+              {zone.vwc.value === null ? "-" : number(zone.vwc.value)}
             </strong>
             <small>%</small>
           </span>
@@ -1115,21 +1116,21 @@ export function ZoneCard({
           <>
             <span className="zone-stat" data-wide="peak">
               <small>Peak today{today.peakAt === null ? "" : ` · ${clock(today.peakAt)}`}</small>
-              <strong>{today.peak === null ? "–" : `${number(today.peak)}%`}</strong>
+              <strong>{today.peak === null ? "-" : `${number(today.peak)}%`}</strong>
             </span>
             <span className="zone-stat" data-wide="dryback">
               <small>Dryback from it</small>
-              <strong>{today.dryback === null ? "–" : `${number(today.dryback)}%`}</strong>
+              <strong>{today.dryback === null ? "-" : `${number(today.dryback)}%`}</strong>
             </span>
             <span className="zone-stat" data-wide="last-shot">
               <small>Last shot{today.last === null ? "" : ` · ${clock(today.last)}`}</small>
-              <strong>{today.last === null ? "None yet" : (today.given ?? "–")}</strong>
+              <strong>{today.last === null ? "None yet" : (today.given ?? "-")}</strong>
             </span>
           </>
         )}
         <span className="zone-stat">
           <small>EC</small>
-          <strong>{zone.ec.value === null ? "–" : number(zone.ec.value)}</strong>
+          <strong>{zone.ec.value === null ? "-" : number(zone.ec.value)}</strong>
         </span>
         <span
           className="zone-stat"
@@ -1146,7 +1147,7 @@ export function ZoneCard({
             {each !== null
               ? plantText(each)
               : water.zoneL === null
-                ? "–"
+                ? "-"
                 : `${number(water.zoneL)}${limit === null ? " L" : ""}`}
             {(eachLimit !== null || (each === null && limit !== null)) && (
               <small> / {eachLimit !== null ? plantText(eachLimit) : `${number(limit)} L`}</small>
@@ -1349,7 +1350,7 @@ export function EarlierToday({
       ) : shown.length ? (
         <ol className="earlier-list">
           {shown.map((event, index) => {
-            // "07:12–07:14 · Zone 1 · P1 shot 1 min 48 s": the time goes in its own column.
+            // "07:12 to 07:14 · Zone 1 · P1 shot 1 min 48 s": the time goes in its own column.
             const [, place, ...rest] = event.text.split(" · ");
             return (
               <li key={index}>

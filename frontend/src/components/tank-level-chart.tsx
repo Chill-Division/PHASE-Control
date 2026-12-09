@@ -62,14 +62,18 @@ export function TankLevelChart({
     at >= now - 60_000
       ? "Now"
       : new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  // What the dashed and dotted lines mark, one sentence after the readings.
+  const marks = [
+    source?.minPct ? `the dashed line is the ${source.minPct}% minimum` : "",
+    source?.remindPct
+      ? `the dotted line is ${source.remindPct}%, where a reminder to refill it comes`
+      : "",
+  ].filter(Boolean);
   const summary = shown.length
     ? `Tank level over the last ${hours} hours: ${Math.round(shown[0])}% then, ` +
       `${Math.round(shown[shown.length - 1])}% now, lowest ${Math.round(Math.min(...shown))}%, ` +
-      `highest ${Math.round(Math.max(...shown))}%` +
-      (source?.minPct ? `; the dashed line is the ${source.minPct}% minimum` : "") +
-      (source?.remindPct
-        ? `; the dotted line is ${source.remindPct}%, where a reminder to refill it comes`
-        : "")
+      `highest ${Math.round(Math.max(...shown))}%.` +
+      (marks.length ? ` ${marks.join(", and ").replace(/^t/, "T")}.` : "")
     : "";
   return (
     <div className="tank-history" aria-labelledby={titleId} role="group">

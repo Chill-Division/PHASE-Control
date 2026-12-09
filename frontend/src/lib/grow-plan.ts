@@ -108,7 +108,7 @@ export function parseBalance(text: string): { value: number } | { error: string 
   if (!match) return { error: "Enter a whole number from 0 to 100." };
   const value = Number(match[1]);
   if (!Number.isInteger(value)) return { error: "Use a whole number from 0 to 100, no decimals." };
-  if (value < 0 || value > 100) return { error: `${value} is outside 0–100.` };
+  if (value < 0 || value > 100) return { error: `${value} is outside 0-100.` };
   return { value };
 }
 const vwcKeys = [

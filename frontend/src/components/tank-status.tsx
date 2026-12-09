@@ -5,7 +5,7 @@ import { Pill } from "@/components/mini-visuals";
 import type { Controller } from "@/lib/types";
 import { tankTelemetry, type TankReading } from "@/lib/tank-telemetry";
 import { TankLevelChart } from "./tank-level-chart";
-import { refillByText, useRefillBy } from "./refill-estimate";
+import { refillByText, refillNow, useRefillBy } from "./refill-estimate";
 import { refillByWords } from "@/lib/refill-estimate";
 import { reservoirHold } from "@/lib/model";
 import "./tank-status.css";
@@ -76,16 +76,18 @@ export function TankStatus({
               <path key={p} d={`M86 ${119 - p * 1.18}h13`} className="tank-tick" />
             ))}
             <text x="50" y="58" textAnchor="middle" className="tank-percent">
-              {level === null ? "—" : `${Math.round(level)}%`}
+              {level === null ? "-" : `${Math.round(level)}%`}
             </text>
             <text x="50" y="76" textAnchor="middle" className="tank-caption">
               {tank.level.issue || "full"}
             </text>
           </svg>
+          {/* Held for the low reservoir only. A recirculation or leak hold says so elsewhere. The
+              words fit the tank's 96 px column. */}
           {held ? (
             <Pill tone="warn" data-watering-held>
               <TriangleAlert size={12} aria-hidden="true" />
-              Watering held
+              Too low, held
             </Pill>
           ) : (
             soon && (
@@ -181,7 +183,7 @@ export function ReservoirSummary({
         <div className="reservoir-text">
           <h2 id="reservoir-title">Reservoir</h2>
           <span className="muted">
-            No reservoir is mapped: its level sensor and pump show here once they are.
+            No reservoir is mapped. Its level sensor and pump show here once they are.
           </span>
         </div>
         <button type="button" className="button-quiet" onClick={configure}>
@@ -198,11 +200,11 @@ export function ReservoirSummary({
         : (refill?.now ?? (tank.pump.on === false ? "Pump off" : null));
   const estimate = refillBy?.estimate.at ?? null;
   const line = [
-    estimate !== null &&
-      estimate !== Infinity &&
-      (estimate <= refillBy!.now
-        ? "refill now"
-        : `${refillBy!.selfRefilling ? "estimated refill by" : "estimated refill needed by"} ${refillByWords(estimate, refillBy!.now)}`),
+    refillBy && refillNow(refillBy)
+      ? "refill now"
+      : estimate !== null &&
+        estimate !== Infinity &&
+        `${refillBy!.selfRefilling ? "estimated refill by" : "estimated refill needed by"} ${refillByWords(estimate, refillBy!.now)}`,
     refill?.lastAt &&
       `last refill ${new Date(refill.lastAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}${refill.lastStopped ? " (stopped)" : ""}`,
     min !== null && `minimum ${Math.round(min)}%`,
@@ -222,7 +224,7 @@ export function ReservoirSummary({
         aria-label={
           level === null
             ? `Reservoir level: ${tank.level.issue ?? "unknown"}`
-            : `Reservoir ${Math.round(level)}% full${min !== null ? `; its minimum ${Math.round(min)}%` : ""}`
+            : `Reservoir ${Math.round(level)}% full${min !== null ? `, its minimum ${Math.round(min)}%` : ""}`
         }
       >
         {level !== null && <span className="reservoir-water" style={{ height: `${level}%` }} />}
@@ -244,7 +246,7 @@ export function ReservoirSummary({
           {held ? (
             <span className="tone-badge" data-tone="warning" data-watering-held>
               <TriangleAlert size={12} aria-hidden="true" />
-              Watering held
+              Too low, watering held
             </span>
           ) : (
             soon && (
@@ -255,7 +257,7 @@ export function ReservoirSummary({
           )}
         </span>
         <span className="reservoir-level">
-          <strong>{level === null ? "–" : `${Math.round(level)}%`}</strong>
+          <strong>{level === null ? "-" : `${Math.round(level)}%`}</strong>
           <span>{level === null ? tank.level.issue : "full"}</span>
         </span>
         {line.length > 0 && <span className="reservoir-line">{line.join(" · ")}</span>}

@@ -8,14 +8,16 @@ import type { Change, Room, RoomStatus, States } from "./types";
 export type RoomMode = "steering" | "watching" | "off";
 
 export const MODE_WORDS: Record<RoomMode, { label: string; text: string }> = {
-  steering: { label: "Steering", text: "Waters each zone by its targets: the normal way to run." },
+  steering: { label: "Steering", text: "Waters each zone by its targets. The normal way to run." },
+  // Watching only and Room off both stop a refill under way and start none (the controller's
+  // _batch_interrupted and _batch_refusal).
   watching: {
     label: "Watching only",
-    text: "Reads the probes and follows the phases, but opens no valve: for maintenance, or a flush by hand. Not an emergency stop.",
+    text: "Reads the probes and follows the phases, but opens no valve. A refill under way stops, and none starts. For maintenance, or a flush by hand. Not an emergency stop.",
   },
   off: {
     label: "Room off",
-    text: "Nothing growing: no watering and no alerts. Back on within a day, it carries on where it was; after longer, a fresh run starts.",
+    text: "Nothing growing. No watering, no refills and no alerts, except a hardware hold (CS-301). Back on within a day, it carries on where it was. After longer, a fresh run starts.",
   },
 };
 

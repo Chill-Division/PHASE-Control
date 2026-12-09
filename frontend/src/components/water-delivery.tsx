@@ -40,7 +40,7 @@ function CoreLimitNote({
   return (
     <small className="wd-core-limit">
       Configured {quantity(limit.configured, unit, 2)} → controller {quantity(limit.value, unit, 2)}{" "}
-      (allowed {limit.min}–{limit.max}).
+      (allowed {limit.min} to {limit.max}).
     </small>
   );
 }
@@ -79,7 +79,7 @@ export function WaterDelivery({
     !positiveCount(config.plant_count) && "whole plant count",
     !positiveCount(config.drippers_per_plant) && "whole drippers per plant",
     !(config.dripper_flow_rate !== null && config.dripper_flow_rate > 0) && "positive dripper flow",
-    !capValid && "maximum shot duration of at least 5 seconds",
+    !capValid && "a longest shot of at least 5 seconds",
   ].filter(Boolean);
   return (
     <section className="wd-water" aria-label={`${zone.name} water delivery`}>
@@ -104,25 +104,26 @@ export function WaterDelivery({
           </dd>
         </div>
         <div>
-          <dt>Recorded water today · all plants</dt>
+          <dt>Water today · all plants</dt>
           <dd>
             {quantity(daily.zoneL, "L / zone", 2)}
             <small>
-              {quantity(daily.mlPerPlant, "mL / plant average", 1)} using the current live plant
-              count. Controller estimate; uniform distribution assumed.
+              {quantity(daily.mlPerPlant, "mL / plant average", 1)} at the plant count now,
+              shared evenly. The controller works it out from dripper flow and how long the valve
+              was open. It is not metered.
             </small>
           </dd>
         </div>
       </dl>
       <div className="wd-flow-line">
         {number(config.drippers_per_plant, 0)} drippers per plant at{" "}
-        {quantity(config.dripper_flow_rate, "L/h each", 2)}. Maximum shot duration:{" "}
+        {quantity(config.dripper_flow_rate, "L/h each", 2)}. The longest shot is{" "}
         {quantity(config.max_shot_duration, "seconds", 0)}.
       </div>
       {invalid.length > 0 && (
         <p className="wd-warning">
-          Unavailable or invalid: {invalid.join(", ")}. Affected estimates remain unavailable;
-          supply readable settings or correct the draft.
+          Unavailable or invalid: {invalid.join(", ")}. Affected estimates remain unavailable.
+          Supply readable settings or correct the draft.
         </p>
       )}
       <div className="wd-runtime">
@@ -154,14 +155,14 @@ export function WaterDelivery({
       </div>
       <p className="wd-note">
         {result.capped
-          ? "The configured maximum duration reduces this shot. "
+          ? "The longest shot setting cuts this shot short. "
           : result.minimumApplied
             ? "The controller’s five-second minimum increases this shot. "
             : result.rounded
               ? "The controller rounds runtime down to whole seconds. "
               : ""}
-        Effective values include whole-second timing, the five-second minimum and maximum-duration
-        cap. Controller parameter limits, safety gates, interruptions, pressure differences and EC
+        Effective values include whole-second timing, the five-second minimum and the longest
+        shot. Controller parameter limits, safety gates, interruptions, pressure differences and EC
         corrections can change delivered water.
       </p>
       <details className="wd-details">
@@ -193,7 +194,7 @@ export function WaterDelivery({
                     <td>
                       {label}
                       <small>
-                        Configured {quantity(config[key], "% of substrate", 2)}; requested{" "}
+                        Configured {quantity(config[key], "% of substrate", 2)}, requested{" "}
                         {quantity(phase.configured.requested?.mlPerPlant ?? null, "mL / plant", 1)}
                       </small>
                     </td>
@@ -224,10 +225,10 @@ export function WaterDelivery({
             {budget ? (
               <>
                 <p>
-                  If all {budget.count} ramp shots occur, the controller starts at{" "}
-                  {quantity(budget.initial.value, "%", 2)}, increases by{" "}
-                  {quantity(budget.increment.value, "%", 2)} per shot and ends at{" "}
-                  {quantity(budget.coreLastPercent, "%", 2)}:{" "}
+                  If all {budget.count} ramp shots fire, they start at{" "}
+                  {quantity(budget.initial.value, "%", 2)}, grow by{" "}
+                  {quantity(budget.increment.value, "%", 2)} a shot and end at{" "}
+                  {quantity(budget.coreLastPercent, "%", 2)}. That is{" "}
                   <strong>{quantity(budget.effectiveMlPerPlant, "mL / plant", 1)}</strong> and{" "}
                   <strong>{quantity(budget.effectiveZoneL, "L / zone", 2)}</strong> after parameter
                   and runtime limits. For these {budget.count} shots, the configured sizes request{" "}
@@ -236,12 +237,13 @@ export function WaterDelivery({
                 <CoreLimitNote limit={budget.initial} unit="% initial size" />
                 <CoreLimitNote limit={budget.increment} unit="% increment" />
                 <CoreLimitNote limit={budget.shotsLimit} unit="shots" />
-                <p className="wd-note">
-                  Controller spacing: {quantity(budget.spacing.value, "minutes", 1)}. The
-                  first-to-last shot span would be at least{" "}
-                  {quantity(budget.minimumSpacingMinutes, "minutes", 1)}; P1 has a 120-minute phase
-                  ceiling.
-                </p>
+                {budget.minimumSpacingMinutes !== null && (
+                  <p className="wd-note">
+                    With {quantity(budget.spacing.value, "minutes", 1)} between P1 shots, these
+                    shots take at least {quantity(budget.minimumSpacingMinutes, "minutes", 1)} from
+                    the first to the last.
+                  </p>
+                )}
                 <CoreLimitNote limit={budget.spacing} unit="minutes" />
               </>
             ) : (
@@ -251,18 +253,21 @@ export function WaterDelivery({
               </p>
             )}
             <p className="wd-note">
-              This is a conditional shot series, not a daily forecast. Moisture feedback, the phase
-              time limit and daily budget can end P1 sooner. P2 and P3 shot counts depend on live
-              feedback and are not predicted.
+              This is the ramp if every shot fires at its set size, not a forecast of the day. P1
+              has no time limit. It ends sooner at the peak VWC target, once the minimum P1 shots
+              have fired, any additional runoff has gone through and substrate EC is no more than
+              15% above the P1 EC target. Lights-off ends it too. The daily water limit never stops
+              a ramp shot below the peak. P2 and P3 shot counts depend on the readings and are not
+              predicted.
             </p>
           </div>
           <div>
-            <h4>Daily budget · all plants</h4>
+            <h4>Daily water limit · all plants</h4>
             <strong>{quantity(dailyLimit.value, "L / zone", 2)}</strong>
             <CoreLimitNote limit={dailyLimit} unit="L / zone" />
             <p className="wd-note">
-              Controller daily limit after parameter validation. Emergency rules can exceed this
-              budget; it is not guaranteed daily delivery.
+              The limit as the controller uses it. Ramp shots up to the peak, rescue and watchdog
+              shots and high-EC flushes can go past it. It is a limit, not what the zone will get.
             </p>
           </div>
         </div>

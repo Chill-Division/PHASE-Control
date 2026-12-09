@@ -3,12 +3,16 @@
  * reads on its own scale, so no fixed number says a level is risky; what does is how the levels
  * sit against each other, as the controller uses them:
  *
- * - the ramp stops at the lower of the peak VWC target and field capacity (decide()'s ceiling);
+ * - the ramp stops at the lower of the peak VWC target and Full saturation, the field_capacity
+ *   setting (decide()'s ceiling)
  * - the maintenance trigger is kept at least 3 points above the rescue level and 1 point under
- *   that ceiling (controller._params), whatever is typed;
+ *   that ceiling (controller._params), whatever is typed
  * - overnight the substrate dries to the P3 dryback target, a % below the day's peak, and is held
- *   there; a rescue level above where that ends stops the dryback early;
+ *   there. A rescue level above where that ends stops the dryback early.
  * - by day it dries from the peak to the trigger before a maintenance shot.
+ *
+ * The controller holds tonight's line from the day's own peak (core.py p3_hold_level). Before that
+ * peak, the plan here takes the ramp's ceiling as the peak.
  *
  * Advisory only: nothing here stops a value being saved.
  */
@@ -46,10 +50,10 @@ export function levelWarning(param: string, levels: ZoneLevels): string | null {
           : undefined;
   const ends = known(ceiling) && known(dryback) ? ceiling * (1 - dryback / 100) : undefined;
   // The peak the ramp aims for, named apart from the probe's own typical peak shown beside it.
-  const top = `the ${known(ceiling) ? pct(ceiling) : ""} ${known(peak) && known(fieldCapacity) && fieldCapacity < peak ? "field capacity" : "peak target"}`;
+  const top = `the ${known(ceiling) ? pct(ceiling) : ""} ${known(peak) && known(fieldCapacity) && fieldCapacity < peak ? "Full saturation" : "peak target"}`;
   if (param === "p1_target_vwc")
     return known(peak) && known(fieldCapacity) && peak > fieldCapacity
-      ? `the ramp stops at field capacity, ${pct(fieldCapacity)}, below this target`
+      ? `the ramp stops at Full saturation, ${pct(fieldCapacity)}, below this target`
       : null;
   if (param === "p2_vwc_threshold") {
     if (!known(trigger)) return null;
@@ -60,8 +64,8 @@ export function levelWarning(param: string, levels: ZoneLevels): string | null {
       const why =
         used === bottom
           ? "at least 3 points above the rescue level"
-          : `1 point under the ${known(peak) && known(fieldCapacity) && fieldCapacity < peak ? "field capacity" : "peak VWC target"}`;
-      return `the controller uses ${pct(used)}: it keeps the trigger ${why}`;
+          : `1 point under ${known(peak) && known(fieldCapacity) && fieldCapacity < peak ? "Full saturation" : "the peak VWC target"}`;
+      return `the controller uses ${pct(used)}, because it keeps the trigger ${why}`;
     }
     if (known(ceiling) && known(dryback) && ceiling > 0) {
       const daytime = ((ceiling - trigger) / ceiling) * 100;
@@ -72,7 +76,7 @@ export function levelWarning(param: string, levels: ZoneLevels): string | null {
   }
   if (param === "p3_emergency_vwc_threshold")
     return known(rescue) && known(ends) && rescue > ends
-      ? `rescue shots would stop tonight's dryback at ${pct(rescue)}: ${a(dryback!)} ${pct(dryback!)} dryback from ${top} ends at ${pct(ends)}`
+      ? `rescue shots would stop tonight's dryback at ${pct(rescue)}, because ${a(dryback!)} ${pct(dryback!)} dryback from ${top} ends at ${pct(ends)}`
       : null;
   if (/(^|_)dryback_target$/.test(param))
     return known(rescue) && known(ends) && rescue > ends

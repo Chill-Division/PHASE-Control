@@ -13,7 +13,7 @@ import {
   setpointRows,
 } from "@/lib/grow-plan";
 
-const value = (v?: number) => (v === undefined ? "—" : number(v, 2));
+const value = (v?: number) => (v === undefined ? "-" : number(v, 2));
 const reading = (m: Metric, digits = 1) =>
   m.value === null
     ? "Unavailable"
@@ -67,7 +67,7 @@ export function PlanCellContext({
     fixed = rows.filter((r) => r.vegetative === r.generative);
   const unit = (c: number) => (granularity === "week" ? "Week " : "Day ") + (c + 1);
   const shown = (b: number | null, isMixed: boolean) =>
-    b !== null ? b + "%" : isMixed ? "mixed" : "no strategy";
+    b !== null ? b + "%" : isMixed ? "mixed" : "no balance";
   const side = (c: number) => {
     if (c < 0 || c >= columns) return null;
     const range = columnRange(granularity, c),
@@ -98,15 +98,15 @@ export function PlanCellContext({
       <div className="plan-cell-head">
         <h3 id="plan-cell-title">
           {name} · {unit(column)}
-          {granularity === "week" ? `, days ${start}–${end}` : ""}
+          {granularity === "week" ? `, days ${start}-${end}` : ""}
         </h3>
         <p className="muted small">
           {typed !== null
-            ? `Preview at ${typed}%${now !== null ? `, now ${now}%` : mixed ? ", now mixed" : saved === null ? ", no strategy yet" : ""}. Enter applies it to the draft, Esc cancels.`
+            ? `Preview at ${typed}%${now !== null ? `, now ${now}%` : mixed ? ", now mixed" : saved === null ? ", no balance yet" : ""}. Enter applies it to the draft, Esc cancels.`
             : mixed
               ? `Mixed balance. One entry sets all ${end - start + 1} days.`
               : saved === null
-                ? "No strategy covers these days. Type a balance to add one."
+                ? "No balance is set for these days. On them, a running schedule gives the zone only rescue and watchdog shots. Type a balance to add one."
                 : `${saved}% generative.`}{" "}
           {profile ? `Endpoints: ${profile.name}.` : ""}
           {readOnly ? " Read only." : ""}
@@ -150,9 +150,9 @@ export function PlanCellContext({
             </p>
           )}
           <p className="plan-cell-note">
-            A planning model: each setpoint is blended between the two endpoints and rounded to its
-            step. % VWC is absolute water content; dryback is a drop relative to the detected peak.
-            The controller still steers by what the sensors read.
+            A planning model. Each setpoint is blended between the two endpoints and rounded to its
+            step. % VWC is absolute water content, and dryback is a drop relative to the detected
+            peak. The controller still steers by what the sensors read.
           </p>
         </div>
         <div className="plan-cell-side">

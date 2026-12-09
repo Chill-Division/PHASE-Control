@@ -62,7 +62,7 @@ describe("a zone's week", () => {
     expect(found[0]).toEqual({
       tone: "good",
       text: expect.stringMatching(
-        /^Overnight dryback averaged 26% over the last 3 grow-days, on its 25% target\.$/,
+        /^Overnight dryback averaged 26% over the last 3 grow-days, on today's 25% target\.$/,
       ),
     });
     expect(found[1].tone).toBe("warn");
@@ -73,7 +73,7 @@ describe("a zone's week", () => {
     const found = weekFindings(weekDays(null, [trace(0, 64, 3, 54, 9)]), 25);
     expect(found[0]).toEqual({
       tone: "warn",
-      text: "Overnight dryback averaged 16% over the last 1 grow-day, 9 points short of its 25% target.",
+      text: "Overnight dryback averaged 16% over the last 1 grow-day, 9 points short of today's 25% target.",
     });
   });
   it("says nothing about days that were not recorded", () => {

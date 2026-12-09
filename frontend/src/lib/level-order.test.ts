@@ -16,20 +16,20 @@ describe("a zone's moisture levels against each other", () => {
   it("says nothing about levels that sit in order", () => {
     for (const param of PARAMS) expect(levelWarning(param, GR2)).toBeNull();
   });
-  it("says where the ramp stops when the peak target is above field capacity", () => {
+  it("says where the ramp stops when the peak target is above Full saturation", () => {
     expect(levelWarning("p1_target_vwc", { ...GR2, peak: 95 })).toBe(
-      "the ramp stops at field capacity, 90%, below this target",
+      "the ramp stops at Full saturation, 90%, below this target",
     );
   });
   it("says which trigger the controller uses when the typed one is out of order", () => {
     expect(levelWarning("p2_vwc_threshold", { ...GR2, trigger: 90 })).toBe(
-      "the controller uses 86%: it keeps the trigger 1 point under the peak VWC target",
+      "the controller uses 86%, because it keeps the trigger 1 point under the peak VWC target",
     );
     expect(levelWarning("p2_vwc_threshold", { ...GR2, trigger: 90, fieldCapacity: 80 })).toBe(
-      "the controller uses 79%: it keeps the trigger 1 point under the field capacity",
+      "the controller uses 79%, because it keeps the trigger 1 point under Full saturation",
     );
     expect(levelWarning("p2_vwc_threshold", { ...GR2, trigger: 51 })).toBe(
-      "the controller uses 53%: it keeps the trigger at least 3 points above the rescue level",
+      "the controller uses 53%, because it keeps the trigger at least 3 points above the rescue level",
     );
   });
   it("says when the day dries further than the night", () => {
@@ -42,13 +42,13 @@ describe("a zone's moisture levels against each other", () => {
     // A 30% dryback from 87 ends at 60.9%: a rescue level of 65 fires first.
     const early = { ...GR2, rescue: 65, trigger: 70 };
     expect(levelWarning("p3_emergency_vwc_threshold", early)).toBe(
-      "rescue shots would stop tonight's dryback at 65%: a 30% dryback from the 87% peak target ends at 60.9%",
+      "rescue shots would stop tonight's dryback at 65%, because a 30% dryback from the 87% peak target ends at 60.9%",
     );
     expect(levelWarning("generative_dryback_target", early)).toBe(
       "from the 87% peak target this dryback ends at 60.9%, below the 65% rescue level, so rescue shots would stop it there",
     );
   });
-  it("names field capacity as the peak when the ramp stops there, and says an 8% dryback", () => {
+  it("names Full saturation as the peak when the ramp stops there, and says an 8% dryback", () => {
     expect(
       levelWarning("p3_emergency_vwc_threshold", {
         ...GR2,
@@ -57,7 +57,7 @@ describe("a zone's moisture levels against each other", () => {
         rescue: 75,
       }),
     ).toBe(
-      "rescue shots would stop tonight's dryback at 75%: an 8% dryback from the 80% field capacity ends at 73.6%",
+      "rescue shots would stop tonight's dryback at 75%, because an 8% dryback from the 80% Full saturation ends at 73.6%",
     );
   });
   it("says nothing it cannot work out", () => {

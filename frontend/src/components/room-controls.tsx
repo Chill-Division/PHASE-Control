@@ -64,8 +64,8 @@ export function RoomPower({
         ]}
         note={
           on
-            ? `Nothing growing in ${name}? Irrigation and alerts stop until you switch it back on.`
-            : "Back on within a day, it carries on where it was. After longer, it starts a fresh run: daily counters and learned phase state reset."
+            ? `Nothing growing in ${name}? Watering, refills and alerts stop until you switch it back on. Only a hardware hold (CS-301) still shows.`
+            : "Back on within a day, it carries on where it was. After longer, it starts a fresh run, and its daily counters and learned phase state reset."
         }
       />
     </>
@@ -119,7 +119,7 @@ export function WateringPower({ controller }: { controller: Controller }) {
         ]}
         note={
           on
-            ? "Off, the controller opens no valve in this room and stops a running shot within a few seconds; it keeps reading the probes and following the phases. It is not an emergency stop: use the installation's physical shut-off for that."
+            ? "Off, the controller opens no valve in this room and stops a running shot within a few seconds. A refill under way stops too, and none starts. It keeps reading the probes and following the phases. It is not an emergency stop. Use the installation's physical shut-off for that."
             : "On, the controller waters this room by its targets again."
         }
       />
@@ -188,10 +188,11 @@ export function RoomOffBanner({
     <div className="room-off-banner" role="status">
       <Power size={18} aria-hidden="true" />
       <div>
-        <strong>Room off – no irrigation, no alerts</strong>
+        <strong>Room off. No irrigation, no alerts.</strong>
         <p>
           Nothing is growing in {controller.room.room.name}. Readings are still shown, but the
-          engine will not water this room or raise alerts for it.
+          controller won't water this room or refill its reservoir. Only a hardware hold (CS-301)
+          still shows.
         </p>
       </div>
       {switchable && <RoomPower controller={controller} showStatus={false} />}
@@ -243,8 +244,8 @@ export function AutoSetpointsControl({ controller }: { controller: Controller })
         ]}
         note={
           enabled
-            ? "The engine still fires every shot. Managed setpoints will no longer be rewritten automatically; they keep their current values until you change them."
-            : "The engine still fires every shot. Managed setpoints will be rewritten automatically from what the probes do, so manual edits to those fields will be overwritten."
+            ? "The engine still fires every shot. The targets Auto setpoints manages keep their current values until you change them."
+            : "The engine still fires every shot. Each zone's peak target, Full saturation and maintenance trigger (marked Auto) follow what its probe shows, so edits to them are written over. It can also raise a zone's P1 EC target, up to its P2 EC target, so a ramp that has stopped taking water can hand over to P2. It pauses while a schedule runs."
         }
       />
     </>
@@ -297,7 +298,7 @@ export function EcStackingControl({ controller }: { controller: Controller }) {
         note={
           enabled
             ? "No new moves. A move already made today stays until lights-on, when each zone's maintenance trigger is back where it is set."
-            : "In P2 the controller moves each zone's maintenance trigger by up to a point, at most every 30 minutes, to steer its settled substrate EC toward its P2 EC target: down while EC is under 90% of it, so less water lets EC build, and up while it is over 110%, so more water dilutes it. Never by more than a fifth of the trigger, and each grow-day starts from the trigger as set."
+            : "In P2 the controller sets each zone's maintenance trigger 1 point lower while its settled substrate EC is under 90% of its P2 EC target, so less water lets EC build, and 1 point higher while it is over 110%, so more water dilutes it. From 90% to 110% the trigger is as set. It moves 1 point at a time, at most every 30 minutes, and each grow-day starts from the trigger as set."
         }
       />
     </>
@@ -352,7 +353,7 @@ export function EcShotSizingControl({ controller }: { controller: Controller }) 
         note={
           enabled
             ? "Ramp and maintenance shots go in at the size they are set to, whatever the root-zone EC reads. For probes whose EC reads far from the substrate's, such as bulk EC against pore-water targets. The EC flushes, dilution shots and the ramp's EC check carry on."
-            : "The controller sizes ramp and maintenance shots by the root-zone EC against the phase's EC target: under half of it, halved; under 0.8 times it, 70%; over it, 1.2 times; over 1.2 times it, 1.5 times; over 1.5 times it, doubled, to dilute. Each shot size on Today says what it goes in at."
+            : "The controller sizes ramp and maintenance shots by the root-zone EC against the phase's EC target: halved under half of it, 70% under 0.8 times it, 1.2 times over it, 1.5 times over 1.2 times it, and doubled over 1.5 times it, to dilute. Each shot size on Today says what it goes in at."
         }
       />
     </>

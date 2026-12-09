@@ -157,7 +157,7 @@ try {
   assert.equal(await summary.locator("[data-tank-level]").getAttribute("data-tank-level"), "29");
   assert.match(
     await summary.locator("[data-tank-level]").getAttribute("aria-label"),
-    /Reservoir 29% full; its minimum 5%/,
+    /Reservoir 29% full, its minimum 5%/,
   );
   assert.equal(await summary.locator("[data-pump-state]").getAttribute("data-pump-state"), "on");
   assert.match(await summary.innerText(), /29%\s*full/);

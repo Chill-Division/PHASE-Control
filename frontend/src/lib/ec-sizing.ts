@@ -73,8 +73,8 @@ export const EC_SIZED_SETTINGS: Record<string, "P1" | "P2"> = {
 };
 
 /** Beside a shot size set to `value`: the size it goes in at while pore EC reads what it does, as
- * "Root-zone EC reads 0.62, under half its P1 target of 5, so ramp shots go in halved: the first at
- * 2.5%" (then `given`, what that is at the drippers). Null when it goes in as set. */
+ * "Root-zone EC reads 0.62, under half its P1 target of 5, so ramp shots go in halved (the first at
+ * 2.5%" (then `given`, what that is at the drippers, and the closing bracket). Null when it goes in as set. */
 export function ecSizedWords(
   param: string,
   value: number | null,
@@ -91,7 +91,7 @@ export function ecSizedWords(
   const shots = phase === "P1" ? "ramp shots" : "maintenance shots";
   return (
     `Root-zone EC reads ${format(sized.ec)}, ${sized.where} its ${phase} target of ${format(sized.target)}, ` +
-    `so ${shots} go in ${sized.goes}: ${param === "p1_initial_shot_size" ? "the first at " : ""}${size}` +
-    `${given ? `, ${given}` : ""}.`
+    `so ${shots} go in ${sized.goes} (${param === "p1_initial_shot_size" ? "the first at " : ""}${size}` +
+    `${given ? `, ${given}` : ""}).`
   );
 }

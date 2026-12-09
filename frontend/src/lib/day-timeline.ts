@@ -869,8 +869,8 @@ export function unprojected(
   reportedAt: number | null,
   now: number,
 ): string | null {
-  if (stopped !== NOT_REPORTING) return stopped && `not watering: ${stopped}`;
-  return `no projection: ${reportedAt === null ? "no report from the controller" : `last report ${ageText(now - reportedAt)} ago`}`;
+  if (stopped !== NOT_REPORTING) return stopped && `not watering (${stopped})`;
+  return `no projection (${reportedAt === null ? "no report from the controller" : `last report ${ageText(now - reportedAt)} ago`})`;
 }
 
 /** A least-squares line through the readings taken since `since`: when does VWC reach `threshold`?

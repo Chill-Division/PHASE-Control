@@ -80,6 +80,9 @@ export interface WaitingFormat {
   clock: (time: number) => string;
   /** The dashboard's own estimate of the next maintenance shot, from the dry-down rate. */
   shotEstimate?: number | null;
+  /** The level that estimate dries down to, the maintenance trigger as set. The controller's own can
+   * sit a point either side of it (EC stacking), and the estimate then says which level it is for. */
+  shotLevel?: number | null;
 }
 
 const SIGN: Record<string, string> = { "<": "<", "<=": "≤", ">": ">", ">=": "≥" };
@@ -169,10 +172,15 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
   const off = find("lights_off");
   if (topup || off) {
     // A held plan leaves the routine shots out: then only lights-off is left.
+    const level = format.shotLevel;
     const estimate =
       format.shotEstimate === null || format.shotEstimate === undefined
         ? ""
-        : `, ≈ ${clock(format.shotEstimate)} at this dry-down`;
+        : `, ≈ ${clock(format.shotEstimate)} at this dry-down${
+            level !== null && level !== undefined && topup && level !== topup.value
+              ? ` to ${n(level)}%, the trigger as set`
+              : ""
+          }`;
     const dilute = find("p2_dilute");
     // Under the trigger, a maintenance shot may still wait out the time between P2 shots.
     const wait = topup ? when(topup) : null;

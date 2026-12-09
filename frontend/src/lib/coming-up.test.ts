@@ -130,7 +130,7 @@ describe("Coming up", () => {
     expect(rows([blind])[0]).toEqual([
       "19:34",
       "GT1",
-      "Timer shot: no moisture reading, then one every 90 minutes",
+      "Timer shot (no moisture reading), then one every 90 minutes",
     ]);
   });
   it("lets a next shot timed from the readings stand for the projection's first", () => {
@@ -158,7 +158,7 @@ describe("Coming up", () => {
     ]);
     const due = lane("GT1", { projection, next: { at: NOW, basis: "due" } });
     expect(rows([due]).slice(0, 2)).toEqual([
-      ["17:52", "GT1", "A shot now: at or under its 78.2% trigger"],
+      ["17:52", "GT1", "A shot now (at or under its 78.2% trigger)"],
       ["19:06", "GT1", "Maintenance shot (predicted)"],
     ]);
   });
@@ -182,7 +182,7 @@ describe("Coming up", () => {
     expect(rows([gt4(68.1, { at: NOW, basis: "due" }, 1)])[0]).toEqual([
       "17:53",
       "GT4",
-      "A shot: VWC 68.1% is under its 69% trigger",
+      "A shot (VWC 68.1% is under its 69% trigger)",
     ]);
     // Above the controller's trigger, the dashboard's estimate is timed to it, not the setting.
     const fit = { rate: 2, from: { time: NOW, value: 72 }, at: NOW };
@@ -257,6 +257,19 @@ describe("Coming up", () => {
       ["17:54", "Zone 2", "Ramp-up shot 3"],
       ["18:09", "All zones", "Ramp-up shot 4 (predicted)"],
       ["18:24", "All zones", "Ramp-up shot 5 (predicted)"],
+    ]);
+  });
+  it("promises P0's first ramp-up shot only for a zone under its peak", () => {
+    // decide() fires no ramp shot in a P1 that starts at its peak (P0 timed out on a wet zone).
+    const p0 = lane("GT1", {
+      phase: "P0",
+      next: { at: at(11.5), basis: "p0-wait" },
+      projection: { points: [], shots: [] },
+    });
+    expect(rows([p0])[0]).toEqual([
+      "18:30",
+      "GT1",
+      "First ramp-up shot, at the latest, unless moisture is still at the peak target",
     ]);
   });
   it("names an overnight shot as the hold or a rescue", () => {

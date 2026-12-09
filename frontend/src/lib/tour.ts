@@ -20,7 +20,7 @@ export function tourSteps(reservoir: boolean): TourStep[] {
       id: "welcome",
       page: null,
       title: "Welcome to PHASE Control",
-      text: "It waters this room by itself, from your probes and your setpoints. Here is where everything is, in five stops. Skip it at any time: **Help** starts it again.",
+      text: "It waters this room by itself, from your probes and your setpoints. Here is where everything is, in six stops. Skip it at any time. **Help** starts it again.",
       target: [],
     },
     {
@@ -42,8 +42,8 @@ export function tourSteps(reservoir: boolean): TourStep[] {
       page: reservoir ? "reservoir" : "stock",
       title: "Feed",
       text: reservoir
-        ? "For a batch tank the controller looks after: its level and minimum, and the refills it mixes. **Recipes** holds the feed recipes and when each is used; **Stock tanks** keeps track of the concentrates that feed the dosers."
-        : "For a batch tank the controller looks after: map its level sensor, solenoids and dosers in **Settings**, and its **Reservoir** page appears here. **Stock tanks** keeps track of the concentrates that feed the dosers.",
+        ? "For a batch tank the controller looks after: its level and minimum, and the refills it mixes. **Recipes** holds the feed recipes and when each is used. **Stock tanks** keeps track of the concentrates that feed the dosers."
+        : "For a batch tank the controller looks after, map its level sensor, solenoids and dosers in **Settings**, and its **Reservoir** page appears here. **Stock tanks** keeps track of the concentrates that feed the dosers.",
       target: [".section-header .segmented", ".section-title"],
     },
     {
@@ -57,7 +57,7 @@ export function tourSteps(reservoir: boolean): TourStep[] {
       id: "switch",
       page: "overview",
       title: "Switch it on",
-      text: "When the probes read right and a test shot reaches the drippers, switch it on here: **Steering** lets the controller water the room. **Watching only** reads the probes and follows the phases without watering, and **Room off** is for a room with nothing growing. Each choice shows what changes before it applies.",
+      text: "When the probes read right, switch it on here. **Steering** lets the controller water the room, and a test shot runs only while the room is on Steering. **Watching only** reads the probes and follows the phases without watering, and **Room off** is for a room with nothing growing. Each choice shows what changes before it applies.",
       target: [".mode-pill"],
     },
   ];

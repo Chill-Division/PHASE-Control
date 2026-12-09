@@ -35,6 +35,16 @@ const KIND_ICONS: Record<CardKind, LucideIcon> = {
   water: Droplet,
 };
 const LOOK_ICONS: Record<CardLook, LucideIcon> = { plain: Monitor, dark: Moon, light: Sun };
+/** Who keeps what a card reads up to date (cardSensors lists the room's own sensors, not the zones'). */
+const READS: Record<CardKind, string> = {
+  next: "The controller app keeps these up to date.",
+  refill: "The controller app keeps these up to date.",
+  needs: "The controller app keeps these up to date.",
+  glance:
+    "The controller app keeps these up to date, all but engine_config, the room's setup, which the integration keeps. The card also reads each zone's own sensors.",
+  water:
+    "engine_config is the room's setup, which the integration keeps. The card also reads each zone's water and shot count, which the controller app keeps up to date.",
+};
 
 /** Copy `text`: the clipboard API where the page may use it, the older way on a plain http:// page
  * (Home Assistant on a local address), which has none. False when neither works. */
@@ -232,15 +242,13 @@ export function Cards({ controller, dark }: { controller: Controller; dark: bool
                       </li>
                     ))}
                   </ul>
-                  <p className="small muted">
-                    The controller app keeps these up to date, with the zones&apos; own sensors.
-                  </p>
+                  <p className="small muted">{READS[kind]}</p>
                 </details>
               </div>
             ) : (
               <p className="notice-inline" data-no-card>
                 {kind === "refill" && !controller.rooms.some(offered)
-                  ? "No room has its reservoir's level set up yet. Set it up in Feed → Reservoir, and this card can say when it needs refilling."
+                  ? "No room has its reservoir's level set up yet. Map the level sensor in Settings → Rooms & hardware, then set its distances when full and when empty on Feed → Reservoir. This card can then say when it needs refilling."
                   : "Pick a room for the card."}
               </p>
             )}

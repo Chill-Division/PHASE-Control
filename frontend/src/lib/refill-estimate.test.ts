@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inAbout, refillByWords, refillEstimate } from "./refill-estimate";
+import { refillByText, refillNow, type RefillBy } from "../components/refill-estimate";
 
 const HOUR = 3_600_000;
 const NOW = new Date(2026, 9, 26, 12, 0, 0).getTime(); // a Monday, midday
@@ -101,6 +102,35 @@ describe("estimated refill by", () => {
     expect(refillEstimate(steady, 4, 5, NOW).at).toBe(NOW);
     const slow = record((at) => 80 + ((NOW - at) / HOUR) * (1 / 24));
     expect(refillEstimate(slow, 80, 5, NOW).at).toBe(Infinity);
+  });
+
+  it("says Now for a room held at its minimum all day, not Not known yet", () => {
+    // Watering waits there, so the level hardly moved in the last day and the estimate can't tell.
+    const still = (pct: number) => record(() => pct);
+    const held: RefillBy = {
+      estimate: refillEstimate(still(7), 7, 5, NOW),
+      minimum: 5,
+      reminder: null,
+      remindPct: null,
+      selfRefilling: false,
+      current: 7,
+      due: true, // the room's next shots would take it under its minimum
+      now: NOW,
+    };
+    expect(held.estimate.at).toBeNull();
+    expect(refillNow(held)).toBe(true);
+    expect(refillByText(held)).toMatchObject({
+      when: "Now",
+      note: "Its next shots would take it under its 5% minimum.",
+    });
+    // Already under it, before anything has learned how far its shots take the level down.
+    const under = { ...held, estimate: refillEstimate(still(3), 3, 5, NOW), current: 3 };
+    expect(refillByText({ ...under, due: false })).toMatchObject({
+      when: "Now",
+      note: "It is at its 5% minimum.",
+    });
+    // Above it and not due, a day of hardly any use still can't tell.
+    expect(refillByText({ ...held, due: false })).toMatchObject({ when: "Not known yet" });
   });
 
   it("says it in days and hours", () => {

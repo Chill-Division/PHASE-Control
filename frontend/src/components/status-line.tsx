@@ -43,7 +43,9 @@ export function StatusLines({
             </strong>
             <span className="status-line-text">
               <b data-age={status.tone === "stale" ? ageTone(age) : undefined}>{status.text}</b>
-              {" — "}
+              {/* A watering or holding line's detail is the controller's own fragment. The rest
+                  are sentences. */}
+              {status.tone === "watering" || status.tone === "holding" ? " · " : ". "}
               {status.detail}
               {status.action && (
                 <>

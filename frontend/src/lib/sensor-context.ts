@@ -244,8 +244,10 @@ export interface FieldSuggestion {
   /** Names the value and where it came from. */
   text: string;
 }
-/** Field capacity is the zone's ceiling: the peak the controller has learned, else the typical
- * daily peak from recorded history. Null when neither exists; nothing is estimated here. */
+/** Full saturation (the field_capacity setting) is the zone's ceiling. Offered here is the peak the
+ * controller has learned, else the typical daily peak from recorded history. Null when neither
+ * exists, as nothing is estimated here. Auto setpoints itself puts Full saturation 2 points over the
+ * peak target it sets (auto_setpoints.py `wanted`), so the learned peak's words say that too. */
 export function fieldCapacitySuggestion(
   learnedPeak: number | null | undefined,
   stats: SensorStats | null,
@@ -255,7 +257,7 @@ export function fieldCapacitySuggestion(
     return {
       value: learnedPeak,
       source: "learned",
-      text: `Learned peak ${formatReading(learnedPeak, "vwc")}, the ceiling the controller’s Auto Setpoints has learned for this zone`,
+      text: `Learned peak ${formatReading(learnedPeak, "vwc")}, the ceiling Auto setpoints has learned for this zone. Auto setpoints itself sets Full saturation 2 points above the peak VWC target`,
     };
   const typical = stats?.typicalDailyPeak;
   if (typical === null || typical === undefined) return null;
@@ -307,7 +309,7 @@ export function fieldHint(
     if (stats.typicalDailyPeak === null) return null;
     const floor = typed === null ? null : stats.typicalDailyPeak * (1 - typed / 100);
     return {
-      text: `Typical peak ${show(stats.typicalDailyPeak)} → dries back to ${floor === null ? "—" : show(floor)} · ${span} trough ${show(stats.trough.value)}`,
+      text: `Typical peak ${show(stats.typicalDailyPeak)} → dries back to ${floor === null ? "a level not known yet" : show(floor)} · ${span} trough ${show(stats.trough.value)}`,
       warning:
         floor !== null && floor < stats.trough.value - MARGIN.vwc
           ? `drying back to ${show(floor)} is below anything this probe has read in ${span} (trough ${show(stats.trough.value)})`
@@ -315,7 +317,7 @@ export function fieldHint(
       suggestion,
     };
   }
-  const range = `${formatReading(stats.trough.value, metric, false)}–${show(stats.peak.value)}`;
+  const range = `${formatReading(stats.trough.value, metric, false)}-${show(stats.peak.value)}`;
   const text = [
     stats.current
       ? `Now ${show(stats.current.value)}`
@@ -333,7 +335,7 @@ export function fieldHint(
     warning = tooHigh
       ? above
       : typed !== null && typed > stats.trough.value
-        ? `this probe read below this level in ${span} (trough ${show(stats.trough.value)}), so rescue shots would have fired`
+        ? `this probe read below this level in ${span} (trough ${show(stats.trough.value)}), and a reading that low in P3 fires a rescue shot`
         : null;
   else if (param === "maximum_ec")
     warning =

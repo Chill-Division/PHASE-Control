@@ -41,9 +41,9 @@ describe("how a zone's probes are read", () => {
   it("labels each choice with its reading now, and which probe the lowest and highest are", () => {
     const choice = readProbes(states, sensor(GR2), select)!;
     const label = (option: string) => choiceLabel(choice, option, "%", String);
-    expect(label("Lowest")).toBe("Lowest — 83.5% (THC-S Door End)");
-    expect(label("Highest")).toBe("Highest — 87.7% (THC-S AC End)");
-    expect(label("Average")).toBe("Average — 85.6%");
+    expect(label("Lowest")).toBe("Lowest · 83.5% (THC-S Door End)");
+    expect(label("Highest")).toBe("Highest · 87.7% (THC-S AC End)");
+    expect(label("Average")).toBe("Average · 85.6%");
   });
 
   it("is nothing on an integration whose sensor does not list its probes", () => {

@@ -193,6 +193,14 @@ describe("manual setpoint preview", () => {
     expect(p.draft.parameters.substrate_volume).toBe(6.5);
     expect(p.fieldOverrides).toEqual({});
     expect(p.bounds).toEqual({});
+    // The card lists only what the schedule sets. The hardware and what this plan leaves to Today
+    // (its time between P1 shots) stay in the parameters for the curve.
+    expect(p.scheduled).toContain("p1_target_vwc");
+    expect(p.scheduled).toContain("ec_target_p2");
+    expect(p.scheduled).not.toContain("substrate_volume");
+    expect(p.scheduled).not.toContain("p1_time_between_shots");
+    expect(p.notes).toHaveLength(1);
+    expect(p.notes[0]).toMatch(/^Drawn with Today’s values, as the schedule doesn’t set them: /);
   });
   it("never displays manual fallback targets as active when the plan snapshot is invalid", () => {
     const f = fixture();
@@ -204,6 +212,11 @@ describe("manual setpoint preview", () => {
     expect(p.readOnly).toBe(true);
     expect(p.source).toBe("unavailable-plan");
     expect(p.draft.parameters.p1_target_vwc).toBeUndefined();
+    expect(p.scheduled).toEqual([]);
+    // Held, the zone gets only rescue and watchdog shots, and Today's targets steer nothing.
+    expect(p.issues).toContain(
+      "The schedule has no valid targets for this zone now. Without them, the controller gives the zone only rescue and watchdog shots.",
+    );
   });
   it("validates actual HA bounds and min-anchored steps", () => {
     const f = fixture();

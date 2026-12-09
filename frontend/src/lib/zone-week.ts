@@ -112,15 +112,16 @@ export function weekFindings(days: WeekDay[], drybackTarget: number | null): Fin
         text: `Overnight dryback averaged ${round(average)}% ${span}.`,
       });
     else {
+      // Every day is held to the target in force now. One changed during the week is not known here.
       const off = average - drybackTarget;
       findings.push({
         tone: Math.abs(off) <= 3 ? "good" : "warn",
         text:
           Math.abs(off) <= 1
-            ? `Overnight dryback averaged ${round(average)}% ${span}, on its ${round(drybackTarget)}% target.`
+            ? `Overnight dryback averaged ${round(average)}% ${span}, on today's ${round(drybackTarget)}% target.`
             : Math.abs(off) <= 3
-              ? `Overnight dryback averaged ${round(average)}% ${span}, just ${off < 0 ? "under" : "over"} its ${round(drybackTarget)}% target.`
-              : `Overnight dryback averaged ${round(average)}% ${span}, ${round(Math.abs(off))} points ${off < 0 ? "short of" : "past"} its ${round(drybackTarget)}% target.`,
+              ? `Overnight dryback averaged ${round(average)}% ${span}, just ${off < 0 ? "under" : "over"} today's ${round(drybackTarget)}% target.`
+              : `Overnight dryback averaged ${round(average)}% ${span}, ${round(Math.abs(off))} points ${off < 0 ? "short of" : "past"} today's ${round(drybackTarget)}% target.`,
       });
     }
   }
@@ -133,11 +134,11 @@ export function weekFindings(days: WeekDay[], drybackTarget: number | null): Fin
       Math.abs(minutes) < 30
         ? {
             tone: "good",
-            text: `The peak came at much the same time each day: ${clockAt(first.day, first.peak!.hour)} on ${dayName(first.day)}, ${clockAt(last.day, last.peak!.hour)} on ${dayName(last.day)}.`,
+            text: `The peak came at much the same time each day, ${clockAt(first.day, first.peak!.hour)} on ${dayName(first.day)} and ${clockAt(last.day, last.peak!.hour)} on ${dayName(last.day)}.`,
           }
         : {
             tone: minutes > 0 ? "warn" : "info",
-            text: `The peak came ${Math.abs(minutes)} minutes ${minutes > 0 ? "later" : "sooner"} by the end of the week: ${clockAt(first.day, first.peak!.hour)} on ${dayName(first.day)}, ${clockAt(last.day, last.peak!.hour)} on ${dayName(last.day)}${minutes > 0 ? ". The ramp-up is taking longer to bring the substrate up" : ""}.`,
+            text: `The peak came ${Math.abs(minutes)} minutes ${minutes > 0 ? "later" : "sooner"} by the end of the week, from ${clockAt(first.day, first.peak!.hour)} on ${dayName(first.day)} to ${clockAt(last.day, last.peak!.hour)} on ${dayName(last.day)}${minutes > 0 ? ". The ramp-up is taking longer to bring the substrate up" : ""}.`,
           },
     );
   }

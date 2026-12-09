@@ -16,13 +16,17 @@ import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
 import "./relearn-peak.css";
 
+// The controller acts on a press in the zone's Auto setpoints pass (_relearn_if_asked), which runs
+// only while the room is on and the zone's probe reads. A press it first sees more than
+// RELEARN_REQUEST_S (30 minutes) after it was made is noted, not acted on. The ramp's early stop is
+// Auto setpoints lowering the peak target, which it writes only when on and with no schedule running.
 /** What Relearn peak does, for its "?" beside the button. */
 export const RELEARN_HELP: SettingDetail = {
-  what: "Forgets the peak Auto setpoints learned for this zone: how wet its substrate gets before more water just runs off. It waters nothing.",
-  when: "After the plants or the probe change: a defoliation, a transplant, a probe moved or reseated. Also when the zone's morning ramp keeps running out of shots well under its learned peak, and Auto setpoints has paused because of it.",
+  what: "Forgets the peak Auto setpoints learned for this zone (how wet its substrate gets before more water just runs off). It waters nothing. Use it after a defoliation, a transplant or a probe moved, or when Auto setpoints has paused because the zone’s ramp keeps ending well under that peak.",
+  when: "At the controller app’s next pass, within a minute, while the room is on and the zone’s probe reads. A press it first sees more than 30 minutes later is ignored.",
   affects:
-    "The zone's next ramp stops where the substrate stops taking water, and that is its peak from then on. Pressed during a ramp, the ramp ends at its next shots that don't lift the moisture. What else Auto setpoints learned stays: how much a shot lifts the zone and how fast it dries.",
-  auto: "The zone’s Peak target, Full saturation and Maintenance trigger follow the peak it learns next, from that morning’s ramp. With Auto setpoints off for the room it still forgets the peak, and the next one is ready for when you turn Auto setpoints on.",
+    "The zone’s next ramp sets its new peak. With Auto setpoints on and no schedule running, that ramp also ends where the substrate stops taking water (pressed during a ramp, at its next shots that don’t lift the moisture). How much a shot lifts the zone and how fast it dries stay learned.",
+  auto: "The zone’s Peak target, Full saturation and Maintenance trigger follow the new peak. With Auto setpoints off, or a schedule running, it still forgets the peak, and the new one is used once Auto setpoints acts again.",
 };
 
 const clock = (iso: string | null | undefined) => {
@@ -65,7 +69,7 @@ export function RelearnPeak({
         zone: zoneId,
       });
       setNotice(
-        `Asked for${clock(result.requested)}. The controller app forgets the peak at its next pass, within a minute.`,
+        `Asked for${clock(result.requested)}. The controller app forgets the peak at its next pass, within a minute, while the room is on and the zone’s probe reads. If it can’t act on it within 30 minutes, the press is ignored.`,
       );
       setAsk(false);
     } catch (err) {
@@ -76,7 +80,8 @@ export function RelearnPeak({
   }
 
   // A fragment: in the zone's Auto setpoints line the button sits beside the learned peak, with
-  // when it was last pressed after it, and the answer takes a line of its own under it.
+  // when it was last pressed after it, and the answer takes a line of its own under it. The press is
+  // what the button keeps, acted on or not, so the line says pressed, not reset.
   return (
     <>
       <span className="relearn-peak">
@@ -95,7 +100,7 @@ export function RelearnPeak({
         <SettingHelp label="Relearn peak" param="relearn_peak" detail={RELEARN_HELP} />
       </span>
       <span data-relearn-last>
-        Last reset{" "}
+        Last pressed{" "}
         <b>
           {lastResetText(
             relearnedAt(controller.states, controller.room.room.prefix, zoneId),
@@ -115,8 +120,8 @@ export function RelearnPeak({
               <DialogTitle>Relearn {zoneName}’s peak?</DialogTitle>
               <DialogDescription>
                 {peak === null
-                  ? `Auto setpoints hasn’t learned a peak for ${zoneName} yet, so there is nothing to forget: its next ramp finds one as it would anyway.`
-                  : `Auto setpoints forgets the ${peak.toFixed(1)}% it learned for ${zoneName}. The zone’s next ramp stops where its substrate stops taking water, and that becomes its peak.`}
+                  ? `Auto setpoints hasn’t learned a peak for ${zoneName} yet, so there is nothing to forget. Its next ramp finds one as it would anyway.`
+                  : `Auto setpoints forgets the ${peak.toFixed(1)}% it learned for ${zoneName}, and the zone’s next ramp sets a new one. With Auto setpoints on and no schedule running, that ramp ends where its substrate stops taking water.`}
               </DialogDescription>
             </DialogHeader>
             <p>

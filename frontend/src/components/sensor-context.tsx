@@ -63,9 +63,9 @@ export interface SensorContextData {
 const REFRESH_MS = 60_000;
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-/** Recorded VWC and pore EC for one zone. Fetches only while `enabled` (connected and
- * editable): the whole window on zone or window change, then each minute only the readings
- * recorded since. Drops stale responses. */
+/** Recorded VWC and pore EC for one zone. Fetches only while `enabled` (Home Assistant connected,
+ * and on a page with tabs, the card's tab open). It loads the whole window on a zone or window
+ * change, then each minute only the readings recorded since, and drops stale responses. */
 export function useSensorContext(
   controller: Controller,
   zone: Zone | undefined,
@@ -401,12 +401,12 @@ function SensorChart({
         />
         <Stat
           label="Typical daily peak"
-          value={stats.typicalDailyPeak === null ? "—" : show(stats.typicalDailyPeak)}
+          value={stats.typicalDailyPeak === null ? "-" : show(stats.typicalDailyPeak)}
           detail={`median of ${stats.days} ${stats.days === 1 ? "day" : "days"}`}
         />
         <Stat
           label="Typical daily trough"
-          value={stats.typicalDailyTrough === null ? "—" : show(stats.typicalDailyTrough)}
+          value={stats.typicalDailyTrough === null ? "-" : show(stats.typicalDailyTrough)}
           detail={`median of ${stats.days} ${stats.days === 1 ? "day" : "days"}`}
         />
       </dl>
@@ -580,7 +580,7 @@ export function SensorContextCard({
   const value = (stats: SensorStats | null, metric: SensorMetric, pick: keyof SensorStats) => {
     const item = stats?.[pick];
     return item === null || item === undefined
-      ? "—"
+      ? "-"
       : typeof item === "number"
         ? pick === "days"
           ? String(item)
@@ -612,8 +612,7 @@ export function SensorContextCard({
       </div>
       {!context.enabled ? (
         <p className="sensor-context-note">
-          {disabledNote ??
-            "Recorded history loads while Home Assistant is connected and these targets are editable."}
+          {disabledNote ?? "Recorded history loads while Home Assistant is connected."}
         </p>
       ) : !vwc.entityId && !ec.entityId ? (
         <Empty
@@ -671,7 +670,7 @@ export function SensorContextCard({
           ))}
           {context.error && (
             <p className="sensor-context-note" role="status">
-              Last refresh failed: {context.error} Showing the readings loaded at{" "}
+              Last refresh failed. {context.error} Showing the readings loaded at{" "}
               {clock(context.loadedAt!, 24)}.
             </p>
           )}
@@ -739,7 +738,7 @@ export function SensorContextCard({
                         </td>
                         <td>
                           {line.kind === "learned"
-                            ? "—"
+                            ? "-"
                             : line.saved === null
                               ? "Same"
                               : formatReading(line.saved, line.metric)}
@@ -756,7 +755,7 @@ export function SensorContextCard({
             {clock(context.loadedAt!, 24)}
             {context.loading ? " · refreshing…" : " · refreshes every minute"}. Typical values are
             the median of each local day’s highest and lowest reading. Lines follow your draft as
-            you type; nothing is written until you review and apply.
+            you type. Nothing is written until you review and apply.
           </p>
         </div>
       )}

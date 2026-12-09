@@ -527,7 +527,7 @@ export function Comparison({
               <p>
                 {reference === "phase"
                   ? `VWC ${format(targets.vwc)}% · EC ${format(targets.ec)} mS/cm`
-                  : `P0–P3 VWC / EC illustration · lights ${format(lights.on)} → ${format(lights.off)} h`}
+                  : `P0 to P3 VWC / EC illustration · lights ${format(lights.on)} → ${format(lights.off)} h`}
               </p>
               <p className="small">
                 {reference === "saved" && currentRun
@@ -582,7 +582,7 @@ export function Comparison({
           <div>
             <h2>Run records</h2>
             <p className="small">
-              Store up to 100 runs per room, with 1–366 inclusive calendar days per completed run.
+              Store up to 100 runs per room, with 1 to 366 inclusive calendar days per completed run.
               Metadata export contains no Recorder readings.
             </p>
           </div>

@@ -51,7 +51,7 @@ import { PlumbingDiagram, SHARED_VALVE } from "@/components/plumbing-diagram";
 const EC_HINT = "Pore-water EC (pwEC), not bulk EC or a raw conductivity.";
 const EC_CHOOSING =
   "Pore-water EC (pwEC) is what the EC targets are written in, and an estimated pwEC is fine. " +
-  "Bulk EC and a raw conductivity read lower, and lower still as the substrate dries: if that is " +
+  "Bulk EC and a raw conductivity read lower, and lower still as the substrate dries. If that is " +
   "all a probe gives, leave EC unmapped.";
 
 function MappingPicker({
@@ -446,7 +446,7 @@ export function Setup({
           <p className="mapping-id">
             {[draft?.hardware.pump_switch, draft?.hardware.main_line_switch]
               .filter(Boolean)
-              .join(" → ") || "No pump or main-line valve: each zone is its one switch."}
+              .join(" → ") || "No pump or main-line valve. Each zone is its one switch."}
           </p>
         </div>
       )}
@@ -508,7 +508,7 @@ export function Setup({
       setNotice(
         review === "remove"
           ? "Room archived. Its identifiers and stored configuration are retained."
-          : "Configuration saved in Home Assistant. Controller discovery and acknowledgement may follow on its next refresh; keep watering off until verified.",
+          : "Configuration saved in Home Assistant. Controller discovery and acknowledgement may follow on its next refresh. Keep watering off until verified.",
       );
     } catch (e) {
       setError(errorText(e));
@@ -789,7 +789,7 @@ export function Setup({
                     <h2>Reservoir & dosers</h2>
                     <p className="muted">
                       For nutrient batches, run from Feed → Reservoir. The level sensor reads the
-                      distance down to the water; each doser is the switch that powers it. Leave
+                      distance down to the water, and each doser is the switch that powers it. Leave
                       them empty if the controller app does not mix this room's feed.
                     </p>
                   </div>
@@ -820,7 +820,7 @@ export function Setup({
                     <h2>Zones & sensor mapping</h2>
                     <p className="muted">
                       {shared
-                        ? "One valve waters every zone at once; each zone has its own probes and delivery sizing."
+                        ? "One valve waters every zone at once. Each zone has its own probes and delivery sizing."
                         : "Each zone has its own valve, probes and delivery sizing."}{" "}
                       Archived IDs are never renumbered.
                     </p>
@@ -945,8 +945,11 @@ export function Setup({
                       </div>
                       {(!zone.vwc_sensors.length || !zone.ec_sensors.length) && (
                         <p className="small muted">
-                          Missing probes: automatic feedback steering needs valid readings. No
-                          sensor is selected automatically.
+                          {!zone.vwc_sensors.length &&
+                            "With no moisture probe, this zone is still watered while the room is Steering. It gets the shots of a zone whose probe works, or else one maintenance-sized shot every 90 minutes, day and night. "}
+                          {!zone.ec_sensors.length &&
+                            "With no EC probe, this zone is steered by moisture alone, and an EC notification (CS-104) comes every 30 minutes. "}
+                          No sensor is picked for you.
                         </p>
                       )}
                     </section>
@@ -1008,9 +1011,9 @@ export function Setup({
                     !connected
                       ? "Connect to Home Assistant to run a test."
                       : draft.prefix !== controller.room.room.prefix
-                        ? `A test runs in the room on show: choose ${draft.room_name} in the rooms list (or its chip) to test it.`
+                        ? `A test runs in the room on show. Choose ${draft.room_name} in the rooms list (or its chip) to test it.`
                         : dirty
-                          ? "Save or discard your changes first: a test runs on the saved configuration."
+                          ? "Save or discard your changes first. A test runs on the saved configuration."
                           : null
                   }
                 />

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Controller, Series } from "@/lib/types";
 import { levelReadings, type LevelSource } from "@/lib/tank-telemetry";
 import { inAbout, refillByWords, refillEstimate, type RefillEstimate } from "@/lib/refill-estimate";
+import { readBatchStatus } from "@/lib/feed-status";
 import { whileVisible } from "@/lib/live";
 
 /** How often the estimate reads the level's history again while it shows. */
@@ -18,6 +19,11 @@ export interface RefillBy {
   remindPct: number | null;
   /** The controller refills it by itself (LevelSource.selfRefilling). */
   selfRefilling: boolean;
+  /** The level now, %, or null without a reading. */
+  current: number | null;
+  /** The controller says the room's next shots would take it under its minimum (the batch status's
+   * `due`), so its refill is needed now. */
+  due: boolean;
   now: number;
 }
 
@@ -63,8 +69,19 @@ export function useRefillBy(
         : null,
     remindPct,
     selfRefilling: source.selfRefilling,
+    current,
+    due: readBatchStatus(controller.states, controller.room.room.prefix)?.due === true,
     now,
   };
+}
+
+/** Its refill is needed now. The estimate says so, or the level reads at or under its minimum, or the
+ * room's next shots would take it under. A room held there all day has hardly used any, and then the
+ * estimate alone can't tell. */
+export function refillNow({ estimate, minimum, current, due, now }: RefillBy): boolean {
+  return (
+    due || (current !== null && current <= minimum) || (estimate.at !== null && estimate.at <= now)
+  );
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -73,19 +90,21 @@ const pctWords = (pct: number) => `${pct < 1 ? pct.toFixed(1) : Math.round(pct)}
 /** The estimate in words: what it is called, when ("Thu, around 9:00 am") and how it was worked out.
  * Owner, 2026-10-26: a reservoir refilled by hand needs its refill by then ("Estimated refill needed
  * by"); one the controller refills itself is refilled by then ("Estimated refill by"). */
-export function refillByText({
-  estimate,
-  minimum,
-  reminder,
-  remindPct,
-  selfRefilling,
-  now,
-}: RefillBy): { label: string; when: string; note: string } {
+export function refillByText(by: RefillBy): { label: string; when: string; note: string } {
+  const { estimate, minimum, reminder, remindPct, selfRefilling, current, now } = by;
   const label = selfRefilling ? "Estimated refill by" : "Estimated refill needed by";
   const to = minimum > 0 ? `its ${pctWords(minimum)} minimum` : "empty";
+  if (refillNow(by))
+    return {
+      label,
+      when: "Now",
+      note:
+        current !== null && current > minimum
+          ? `Its next shots would take it under ${to}.`
+          : `It is at ${to}.`,
+    };
   if (estimate.at === null) return { label, when: "Not known yet", note: estimate.reason ?? "" };
   const rate = `It used ${pctWords(estimate.perDay ?? 0)} of the tank in the last day.`;
-  if (estimate.at <= now) return { label, when: "Now", note: `It is at ${to}.` };
   const remind =
     reminder?.at && reminder.at !== Infinity && remindPct !== null
       ? ` The reminder to refill comes at ${pctWords(remindPct)}, ${refillByWords(reminder.at, now)}.`

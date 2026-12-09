@@ -233,7 +233,7 @@ export function zoneBreakdown(
           : key === "water" || key === "shots"
             ? `Avg ${number(average)}${unit} per zone`
             : known.length > 1
-              ? `Range ${number(lo)}–${number(hi)}${unit}`
+              ? `Range ${number(lo)} to ${number(hi)}${unit}`
               : null,
     bars,
     // Totals start from zero; averages leave headroom so the smallest zone still shows.
@@ -246,7 +246,7 @@ export function zoneBreakdown(
           : hi * 1.1,
     label:
       (limited ? "Share of each zone's daily water limit. " : `${metric.label} by zone. `) +
-      bars.map((bar) => bar.title).join("; "),
+      bars.map((bar) => bar.title).join(". "),
   };
 }
 
@@ -542,8 +542,8 @@ export function HistoryChart({ controller, zones }: { controller: Controller; zo
             </p>
           )}
           <p className="history-caption">
-            {controller.demo ? "Demo history · " : "Home Assistant history · "}Solid lines: VWC.
-            Dashed lines: EC. Each axis has its own scale.
+            {controller.demo ? "Demo history · " : "Home Assistant history · "}Solid lines are VWC,
+            dashed lines EC. Each axis has its own scale.
           </p>
         </>
       )}
@@ -619,7 +619,7 @@ export function ZoneOperatingState({
           <Pill
             dot
             tone="warn"
-            title="The controller is not reporting: phase and status are its last report, not live."
+            title="The controller is not reporting. Phase and status are its last report, not live."
           >
             Stale
           </Pill>
@@ -702,7 +702,7 @@ export function DrybackRate({
   if (!trend)
     return (
       <span className="muted" title="Loading the recorded moisture readings">
-        —
+        -
       </span>
     );
   const { rate } = trend;
@@ -720,7 +720,7 @@ export function DrybackRate({
     >
       <span className="dryback-rate">
         {rate === null ? (
-          "—"
+          "-"
         ) : steady ? (
           "Steady"
         ) : (
@@ -1192,7 +1192,7 @@ function ProbeReview({
           ? "One valve waters every zone, so every zone reads its probes this way, and the room's reading is made one the same way. "
           : "") +
         (metric === "vwc"
-          ? "The zone's moisture changes at once, and the controller steers on it from its next check: a lower reading can bring the next shot sooner, a higher one later."
+          ? "The zone's moisture changes at once, and the controller steers on it from its next check. A lower reading can bring the next shot sooner, a higher one later."
           : "The zone's EC changes at once, and the controller steers on it from its next check.")
       }
     />
@@ -1247,7 +1247,7 @@ function OverridePill({ zone }: { zone: Zone }) {
     <Pill
       dot
       tone="warn"
-      title="Its manual override is on in Home Assistant: the controller fires no shot in this zone."
+      title="Its manual override is on in Home Assistant, so the controller fires no shot in this zone."
     >
       Paused by hand{zone.overrideUntil ? ` until ${time(zone.overrideUntil)}` : ""}
     </Pill>
@@ -1325,7 +1325,14 @@ function ZonePhaseReview({
       }
       note={
         (shared ? "One valve waters every zone, so they share one phase and move together. " : "") +
-        "The controller moves the zone at its next check, within a minute. Today's water and shot counts stay; a zone moved to P1 ramps from its first shot again."
+        `The controller moves ${shared ? "them" : "the zone"} at its next check, within a minute. ` +
+        // The controller's move (_apply_phase_request) resets the day's shot count and the ramp for
+        // P1, and the dryback's starting point and wait for P0. Today's water always stays.
+        (phase === "P1"
+          ? "Today's water stays. Shots today starts again from 0, and the ramp from its first shot."
+          : phase === "P0"
+            ? "Today's water and shots stay. P0 starts again, measuring its additional dryback from its highest reading since the move and its latest first shot from the move. Shots today starts again from 0 when the ramp begins."
+            : "Today's water and shots stay.")
       }
     />
   );
@@ -1599,7 +1606,7 @@ export function ZoneDetails({
               </div>
               <p className="small muted">
                 Paused, the zone gets no water at all, not even a rescue shot, and a shot already
-                running in it stops within a few seconds. It is not an emergency stop: use the
+                running in it stops within a few seconds. It is not an emergency stop. Use the
                 installation's physical shut-off for that.
               </p>
               {zone.setPhaseEntity && (
@@ -1607,7 +1614,7 @@ export function ZoneDetails({
                   <h3>Phase</h3>
                   <p className="muted">
                     Move {zone.name} to another phase. The controller moves it within a minute and
-                    carries on from there: lights-off still moves it to P3, and lights-on to P0.
+                    carries on from there. Lights-off still moves it to P3, and lights-on to P0.
                   </p>
                   <div className="phase-picker" role="group" aria-label={`Move ${zone.name} to`}>
                     {Object.entries(PHASE_NAMES).map(([phase, name]) => (

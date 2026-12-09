@@ -89,10 +89,13 @@ export function RoomTests({
   const status = readBatchStatus(controller.states, room.prefix);
   const running = !!status?.step && status.step !== "idle";
   const refillWhy = running
-    ? "A refill is running: Feed → Reservoir shows its steps."
+    ? "A refill is running. Feed → Reservoir shows its steps."
     : status?.blocked
-      ? `A refill cannot start now: ${status.blocked}.`
+      ? `A refill cannot start now, because ${status.blocked.replace(/^No /, "no ")}.`
       : null;
+  // A refill holds this room's watering until it ends, and every other room's while its fresh water
+  // or a doser runs (controller.py _batch_hold).
+  const waits = `This room's watering waits until it finishes.${controller.rooms.length > 1 ? " Other rooms wait while its fresh water or a doser runs." : ""}`;
   // What the controller checks before a refill asked for by hand (controller.py _fill_overflow).
   const sensor = attributes.reservoir_distance_sensor;
   // The controller's reading once it reports, as on the Reservoir page.
@@ -147,13 +150,13 @@ export function RoomTests({
           zone: zone.id,
         });
         setNotice(
-          `Test shot for ${named} asked for${clock(result.requested)}. The controller app runs it at its next pass, within a minute; Insights → Activity says how it went.`,
+          `Test shot for ${named} asked for${clock(result.requested)}. The controller app runs it at its next pass, within a minute. Insights → Activity says how it went.`,
         );
       } else if (ask === "refill") {
         const force = forceable && anyway;
         const result = await controller.operator<FeedDocument>("feed_mix", force ? { force } : {});
         setNotice(
-          `Test refill asked for${clock(result.requested)}${force ? ", to run anyway" : ""}. The controller app starts it at its next pass, within a minute, or says why it cannot; Feed → Reservoir shows its steps.`,
+          `Test refill asked for${clock(result.requested)}${force ? ", to run anyway" : ""}. The controller app starts it at its next pass, within a minute, or says why it cannot. Feed → Reservoir shows its steps.`,
         );
       }
       setAsk(null);
@@ -225,8 +228,7 @@ export function RoomTests({
             <h3>Test refill</h3>
             <p className="muted small">
               Refills and mixes the reservoir now, as an automatic refill does: fresh water, then
-              the pump and recirculation, then each doser in turn. Every room's watering waits while
-              it runs.
+              the pump and recirculation, then each doser in turn. {waits}
             </p>
             <div className="room-test-controls">
               <Button disabled={!!why || busy || !!refillWhy} onClick={() => void openRefill()}>
@@ -245,9 +247,11 @@ export function RoomTests({
                 Water {named} for {TEST_SHOT_S} seconds now?
               </DialogTitle>
               <DialogDescription>
-                The controller app runs it at its next pass, within a minute. It is held, and
-                Insights → Activity says why, while watering is switched off, the zone is off, a
-                refill is running or the zone's daily water limit is spent.
+                The controller app runs it at its next pass, within a minute. It doesn't run, and
+                Insights → Activity says why, while the room is Watching only or Room off, the zone
+                is off, a refill is running, a hardware fault is latched, the recirculation solenoid
+                is on, the reservoir is down to its minimum or the zone's daily water limit is
+                spent. It isn't kept for later, so ask again once that is sorted.
               </DialogDescription>
             </DialogHeader>
             <p>
@@ -282,7 +286,7 @@ export function RoomTests({
               </DialogTitle>
               <DialogDescription>
                 {plan
-                  ? `The fresh water runs for ${duration(plan.fill_s)}, with the pump and recirculation from half-way; then the dosers run one after another, and it recirculates for ${duration(plan.mix_s)}. Watering in every room waits until it finishes.`
+                  ? `The fresh water runs for ${duration(plan.fill_s)}, with the pump and recirculation from half-way${levelSetUp ? ", once the level reads at least 5 points higher (if it doesn't, the refill stops there)" : ""}. The dosers run one after another, and it recirculates for ${duration(plan.mix_s)}. ${waits}`
                   : "Reading the room's feed recipe…"}
               </DialogDescription>
             </DialogHeader>
@@ -336,7 +340,7 @@ export function RoomTests({
                     {sensor
                       ? "The reservoir's distances when full and when empty are not set"
                       : "No level sensor is mapped"}
-                    , so nothing checks the level first: make sure the fill fits, or it may overflow
+                    , so nothing checks the level first. Make sure the fill fits, or it may overflow
                     the reservoir.
                   </p>
                 )}
