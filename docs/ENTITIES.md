@@ -35,6 +35,7 @@ scale with your zone count, `N` = 1…zones.
 | `p1_shot_size_increment` | 0.05-10 | 0.5 | % | How much each successive shot grows. |
 | `p1_minimum_shots` | 1-20 | 3 | - | **Minimum P1 shots** on Today's P1 card: reaching the peak target moves a zone to P2 only once this many ramp shots have gone in. |
 | `p1_maximum_shots` | 1-30 | 6 | - | After this many shots P1 exits to P2 even if the target wasn't hit. |
+| `p1_additional_runoff` | 0-25 | 0 | % | **Additional runoff (%)** on Today's P1 card, % of each plant's substrate: once moisture reaches the peak target, P1 keeps firing ramp-sized shots until this much more water has gone through and run off, then hands over to P2. 0 turns it off. Maximum P1 shots and the daily water limit still bound it. |
 | `p1_target_vwc` | 20-100 | 65 | % | VWC that ends the ramp and moves the zone to P2. |
 | `p1_time_between_shots` | 1-60 | 15 | min | Spacing between ramp shots. |
 
@@ -94,11 +95,12 @@ rule uses a P3 target: only the `ec_ratio` sensor reads them.
 ## 2. Numbers: per-zone overrides (`number.crop_steering_zone_N_*`)
 
 Every zone gets its own copy of the setpoints below. The engine uses the zone's value
-for that zone. (3 zones × 24 = 72 entities on a 3-zone system.)
+for that zone. (3 zones × 26 = 78 entities on a 3-zone system.)
 
 **Per-zone copies of the global setpoints:** `p0_dryback_drop_percent`,
 `p0_maximum_wait_time`, `p1_initial_shot_size`, `p1_shot_size_increment`,
-`p1_minimum_shots`, `p1_maximum_shots`, `p1_target_vwc`, `p1_time_between_shots`,
+`p1_minimum_shots`, `p1_maximum_shots`, `p1_additional_runoff`, `p1_target_vwc`,
+`p1_time_between_shots`,
 `p2_vwc_threshold`, `p2_shot_size`, `p2_time_between_shots`, `p3_emergency_vwc_threshold`,
 `p3_emergency_shot_size`, `p3_time_between_shots`, `vegetative_dryback_target`,
 `generative_dryback_target`,

@@ -22,7 +22,7 @@ A more vegetative irrigation approach generally keeps water more available; gene
 
 Today's targets run the room until an armed schedule takes over, at the first lights-on after it is armed. While it runs, it wins: for every zone it manages, the controller uses the schedule's targets for the day and its steering balance instead of Today's targets and steering mode, Today shows them read-only, and Auto setpoints pauses. The schedule never changes Today's targets: they are kept as they are, and run again from the first lights-on after it is disarmed. Changes made on Today never reach the schedule either; a new schedule copies Today's targets once, when it is first made.
 
-A schedule sets the zones' moisture levels, shot sizes, dryback, rescue level, EC targets and daily limits. Lights hours, P0's additional dryback and the time between P2 shots stay as set on Today. The Schedule page shows these four states (Not armed, Armed, Running, Disarmed) with the current one marked.
+A schedule sets the zones' moisture levels, shot sizes, dryback, rescue level, EC targets and daily limits. Lights hours, P0's additional dryback, P1's additional runoff and the time between P2 shots stay as set on Today. The Schedule page shows these four states (Not armed, Armed, Running, Disarmed) with the current one marked.
 
 Each new day is applied at lights-on. If it cannot be applied then (Home Assistant restarting, the controller's heartbeat or a probe a few minutes late), the strategy keeps the previous day's targets and applies the day at the first minute it can; Settings → Repairs shows *has not moved on to today* with the reason meanwhile.
 

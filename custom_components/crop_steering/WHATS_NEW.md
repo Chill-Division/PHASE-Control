@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- Additional runoff (%) on the P1 card keeps the morning ramp going past its peak until that much more water, as a share of the pot, has run through.
+
 ## 1.11.1 - 2026-12-06
 
 - The vitals notification can now be turned off for each room in Settings. Alerts still come when something needs you.
