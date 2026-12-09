@@ -25,7 +25,7 @@ import { type Page } from "@/components/dashboard";
 import {
   PhoneTabs,
   Rail,
-  RoomChips,
+  PhoneTop,
   RoomsColumn,
   SectionHeader,
   Utilities,
@@ -232,7 +232,7 @@ export default function App() {
       <Rail section={section.id} open={openSection} drafts={draftCount} haMenu={haMenu} />
       {controller.rooms.length > 1 && <RoomsColumn controller={controller} choose={chooseRoom} />}
       <div className="app-page">
-        <RoomChips controller={controller} choose={chooseRoom} />
+        <PhoneTop controller={controller} choose={chooseRoom} haMenu={haMenu} />
         <main id="main-content" tabIndex={-1}>
           <div className="main-inner">
             {page !== "overview" && (
@@ -292,12 +292,7 @@ export default function App() {
               />
             )}
             {page === "more" && (
-              <More
-                controller={controller}
-                navigate={navigate}
-                startTour={() => setTour(0)}
-                haMenu={haMenu}
-              />
+              <More controller={controller} navigate={navigate} startTour={() => setTour(0)} />
             )}
             {page === "strategy" && (
               <Strategy

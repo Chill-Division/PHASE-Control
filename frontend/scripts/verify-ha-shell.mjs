@@ -72,12 +72,22 @@ try {
     true,
   );
   assert.ok(await page.evaluate(() => events.some((e) => e[0] === "menu")));
-  // A phone has no rail: the menu is a row on More, the last of the tabs at the foot.
+  // A phone has no rail: the menu is at the top left, as Home Assistant has its own on a phone, in
+  // the row with the rooms, and nowhere else (not on More).
   await page.setViewportSize({ width: 390, height: 844 });
   await haButton.waitFor({ state: "hidden" });
-  await frame.locator("nav.phone-tabs").getByRole("button", { name: "More", exact: true }).click();
-  await frame.getByRole("button", { name: /^Home Assistant’s menu/ }).click();
+  const phoneButton = frame.getByRole("button", { name: "Home Assistant’s menu", exact: true });
+  assert.equal(await frame.getByRole("button", { name: /Home Assistant/ }).count(), 1);
+  const corner = await phoneButton.boundingBox();
+  const chip = await frame.getByRole("button", { name: /^Flower 2/ }).first().boundingBox();
+  assert.ok(corner.x < 24 && corner.y < 24, `the button is at ${corner.x},${corner.y}`);
+  assert.ok(chip.x >= corner.x + corner.width && Math.abs(chip.y - corner.y) < 2, JSON.stringify(chip));
+  await phoneButton.click();
   assert.equal(await page.evaluate(() => events.filter((e) => e[0] === "menu").length), 2);
+  await frame.locator("nav.phone-tabs").getByRole("button", { name: "More", exact: true }).click();
+  await frame.getByRole("button", { name: /^Take the tour/ }).waitFor();
+  // More's rows no longer include one for it: the top left's button is the only one.
+  assert.equal(await frame.getByRole("button", { name: /^Home Assistant’s menu/ }).count(), 1);
   const panel = await page.locator("crop-steering-panel iframe").elementHandle();
   await fitsWidth(await panel.contentFrame(), "More has horizontal overflow at 390 px");
   await frame
@@ -126,7 +136,7 @@ try {
         checks: [
           "the custom panel's element holds the dashboard, filling the panel",
           "temporary kiosk enabled",
-          "desktop/mobile recovery button: the rail's foot, and More on a phone",
+          "desktop/mobile recovery button: the rail's foot, and the top left on a phone",
           "leaving restores previous state",
           "preexisting kiosk preserved",
           "standalone unchanged",

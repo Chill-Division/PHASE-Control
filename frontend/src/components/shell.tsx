@@ -302,6 +302,48 @@ export function RoomChips({
   );
 }
 
+/** The top of a phone's page: Home Assistant's menu at the top left, where Home Assistant keeps its
+ * own on a phone, then the rooms, or with one room the brand. A tablet and a computer have the rail's
+ * button instead, so there the row is just the rooms. Nothing at all with one room outside Home
+ * Assistant. */
+export function PhoneTop({
+  controller,
+  choose,
+  haMenu,
+}: {
+  controller: Controller;
+  choose: (id: string) => void;
+  haMenu: (() => void) | null;
+}) {
+  const rooms = controller.rooms.length > 1;
+  if (!rooms && !haMenu) return null;
+  return (
+    <div className="phone-top">
+      {haMenu && (
+        <button
+          type="button"
+          className="phone-ha"
+          onClick={haMenu}
+          aria-label="Home Assistant’s menu"
+          title="Home Assistant’s menu"
+        >
+          <Menu size={22} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      )}
+      {rooms ? (
+        <RoomChips controller={controller} choose={choose} />
+      ) : (
+        <span className="phone-brand">
+          <span className="brand-mark" aria-hidden="true">
+            <BrandGlyph />
+          </span>
+          PHASE Control
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Live, demo, connecting or offline, and when the newest data came. */
 export function LiveStatus({ controller }: { controller: Controller }) {
   useTick(30_000);
