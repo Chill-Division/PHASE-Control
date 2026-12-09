@@ -694,7 +694,7 @@ export function buildRoom(states: States, room: Room): RoomView {
     const label = zoneLabelWords(
       (live &&
         !(status && "reason" in status.attributes) &&
-        controllerZoneLabel(id, phase, decision)) ||
+        controllerZoneLabel(id, phase, decision, names)) ||
         (readable(status) ? status!.state : "Unavailable"),
     );
     return {

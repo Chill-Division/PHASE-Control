@@ -152,6 +152,22 @@ export function zoneLabelWords(label: string): string {
   if (/^waiting for a reservoir refill: /.test(words)) return `Waiting: ${REFILL_WAIT}`;
   return label;
 }
+/** A zone with no moisture reading, as the controller labels it (`_status_label` in controller.py):
+ * how it is watered meanwhile, read from its reason, which an older controller words the same.
+ * `names`: the room's zone names, for the zone whose shots it takes. Null for a zone with a reading. */
+export function noReadingLabel(reason: string, names?: Record<string, unknown>): string | null {
+  const copy = reason.match(/COPY Z(\d+) \(VWC probe dead\)/);
+  if (copy) {
+    const name = names?.[copy[1]];
+    return `No moisture reading, watered with ${typeof name === "string" && name ? name : `Zone ${copy[1]}`}'s shots`;
+  }
+  if (/blind irrigation budget/.test(reason))
+    return "No moisture reading, daily water limit reached";
+  if (/no live probe/.test(reason)) return "No moisture reading, watered on a timer";
+  const wait = reason.match(/probe unreadable \S+ min: waiting (\d+) min/);
+  if (wait) return `No moisture reading, waiting ${wait[1]} minutes`;
+  return /probe dead/i.test(reason) ? "No moisture reading" : null;
+}
 /** The controller's own zone label (`zone_status_label` in crop_steering_engine/core.py), rebuilt
  * from what it publishes beside the zone status sensor: the zone phase with its reason, and this
  * cycle's decision. The status sensor itself has a second writer, the integration's
@@ -160,6 +176,7 @@ export function controllerZoneLabel(
   zoneId: number,
   phase: EntityState | undefined,
   decision: EntityState | undefined,
+  names?: Record<string, unknown>,
 ): string | null {
   if (!phase || !/^P[0-3]$/.test(phase.state)) return null;
   const reason = typeof phase.attributes.reason === "string" ? phase.attributes.reason : "";
@@ -173,12 +190,18 @@ export function controllerZoneLabel(
       : undefined;
     return hit === undefined ? null : holdWords(hit.replace(/^Z\d+ \S+ /, ""));
   };
-  // A zone without a live probe copies a sibling or runs the blind schedule.
-  if (/probe dead|no live probe|blind irrigation budget/i.test(reason))
-    return "Probe dead — copying";
+  // A zone without a live probe takes another zone's shots, runs on a timer, or still waits.
+  const blind = noReadingLabel(reason, names);
+  if (blind) return blind;
   const held = entry("blocked");
   if (held !== null && held !== reason) return `Blocked: ${held}`.slice(0, 80);
-  if (reason.includes("BLOCK")) return "Blocked — EC/cap";
+  // decide()'s own blocks say which.
+  if (reason.includes("BLOCK"))
+    return /daily-cap/.test(reason)
+      ? "Blocked by the daily water limit"
+      : /high EC/.test(reason)
+        ? "Blocked by high EC"
+        : "Blocked";
   const fired = entry("fired");
   if (fired === null) return RESTING[phase.state];
   // A shot that holds the overnight dryback at its target is not an emergency, and nor is a test.
