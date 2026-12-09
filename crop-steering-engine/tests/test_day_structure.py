@@ -121,7 +121,7 @@ def test_p1_at_the_ceiling_held_open_only_by_ec_completes_once_the_budget_is_spe
     under = decide(S(**base, daily_vol=100), P(max_ec=12))
     assert under[0] == "P1" and under[2] and kind_of(under) == "p1_flush"
     over = decide(S(**base, daily_vol=300), P(max_ec=12))
-    assert over[0] == "P2" and "P1 complete at ceiling; EC flush over daily budget" in over[4]
+    assert over[0] == "P2" and "P1 complete at ceiling, EC flush over daily budget" in over[4]
 
 
 # ---------------------------------------------------------------------------

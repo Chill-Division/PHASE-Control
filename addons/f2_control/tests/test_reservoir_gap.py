@@ -186,5 +186,5 @@ def test_in_a_pass_the_part_shot_runs_for_its_share_of_the_time_and_the_log_says
     assert shot[0].endswith(", cut from 13.5% because the reservoir, at 13%, was too low for the whole shot "
                             "and too full for its refill")
     fired = fake.sets["sensor.crop_steering_current_decision"][1]["fired"]
-    assert fired == ["Z1 P2 P2 top-up VWC 44<45 | EC unknown: base VWC watering; salt protection unverified | "
+    assert fired == ["Z1 P2 P2 top-up VWC 44<45 | EC unknown: base VWC watering, salt protection unverified | "
                      "reservoir 13%, too low for this shot and too full for its refill: 13.5% cut to 8.11%"]

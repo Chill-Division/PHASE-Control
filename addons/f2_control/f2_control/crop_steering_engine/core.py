@@ -344,14 +344,14 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
         elif not ec_known and top and not left and s.shot_count > 0 and min_in:
             # Do not claim EC recovery or keep watering an already-full slab blindly.
             phase, treason = "P2", (
-                "P1 VWC recovered after watering; EC unknown (flush unverified)" if left is None
+                "P1 VWC recovered after watering, EC unknown (flush unverified)" if left is None
                 else f"{_runoff_words(s, p)}, EC unknown (flush unverified)")
         elif s.shot_count >= p.p1_max_shots:
             phase, treason = "P2", f"P1 max shots {s.shot_count}/{p.p1_max_shots}"
         elif top and min_in and s.daily_vol >= p.max_daily_volume:
             # The ramp is complete and only pore EC holds P1 open, but the flush it wants is not exempt
             # from the daily budget, which is spent: staying would hold the zone here with nothing to fire.
-            phase, treason = "P2", "P1 complete at ceiling; EC flush over daily budget"
+            phase, treason = "P2", "P1 complete at ceiling, EC flush over daily budget"
     elif phase == "P2":
         # predictive P3: only if starting dryback NOW would finish by lights-on.
         if s.uptime_min >= 10 and s.vwc >= p.p3_emergency_floor and s.hours_to_lights_off <= 3.0:
@@ -389,7 +389,7 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
     if ec_known and ec >= p.max_ec:
         if not flush_ok:
             why = "feed not dilutive" if s.feed_ec >= ec else "slab saturated"
-            reason = treason + (" | " if treason else "") + f"BLOCK high EC {ec:.1f} — {why} (self-clears)"
+            reason = treason + (" | " if treason else "") + f"BLOCK high EC {ec:.1f}, {why} (self-clears)"
             return phase, round(p2_thr, 1), False, 0.0, Reason(reason, "block_high_ec")
         if ec_gap_ok:
             if not s.steering_held:
@@ -398,7 +398,7 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
                 fire, ir, kind = True, f"FLUSH high EC {ec:.1f}>={p.max_ec:.1f} (anti-lockout)", "flush_high_ec"
         else:
             # over the ceiling but a flush just fired — hold this tick so it can drain (no machine-gun, no normal shot)
-            reason = treason + (" | " if treason else "") + f"HOLD high EC {ec:.1f} — flush draining ({s.minutes_since_shot:.0f}/{ec_gap:.0f}min)"
+            reason = treason + (" | " if treason else "") + f"HOLD high EC {ec:.1f}, flush draining ({s.minutes_since_shot:.0f}/{ec_gap:.0f}min)"
             return phase, round(p2_thr, 1), False, 0.0, Reason(reason, "hold_high_ec")
 
     # PRIORITY 2 — normal per-phase rules. While steering is held only the P3 emergency runs: a held plan
@@ -478,13 +478,13 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
             # The routine shot is over budget, but the zone has had no water for watchdog_hours in
             # daylight and sits under its re-water threshold: it gets the watchdog's cap-exempt shot,
             # not nothing (seen live: a zone left dry from 14:06 to lights-off behind a spent budget).
-            fire, size, ir, kind = True, p.p2_shot_size, watchdog_ir + " — over the daily budget", "watchdog"
+            fire, size, ir, kind = True, p.p2_shot_size, watchdog_ir + ", over the daily budget", "watchdog"
         else:
-            fire, ir, kind = False, f"BLOCK daily-cap {s.daily_vol:.0f}/{p.max_daily_volume:.0f}L (budget; emergencies exempt)", "block_daily_cap"
+            fire, ir, kind = False, f"BLOCK daily-cap {s.daily_vol:.0f}/{p.max_daily_volume:.0f}L (budget, emergencies exempt)", "block_daily_cap"
 
     reason = treason + (" | " if (treason and ir) else "") + ir
     if not ec_known:
-        reason += (" | " if reason else "") + "EC unknown: base VWC watering; salt protection unverified"
+        reason += (" | " if reason else "") + "EC unknown: base VWC watering, salt protection unverified"
     return phase, round(p2_thr, 1), fire, round(size, 1), Reason(reason, kind, fire and CAP_EXEMPT.get(kind, False))
 
 
@@ -623,7 +623,7 @@ def cross_zone_outliers(snaps):
         if med >= 5.0:
             for z, v in vols:
                 if v < 0.4 * med:
-                    out.append((z, f"Zone {z} {v:.0f}L vs ~{med:.0f}L on the other rows — under-drinking (probe/valve/delivery?)"))
+                    out.append((z, f"Zone {z} {v:.0f}L vs ~{med:.0f}L on the other rows, under-drinking (probe, valve or delivery?)"))
     return out
 
 
