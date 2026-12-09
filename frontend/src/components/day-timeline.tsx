@@ -28,7 +28,7 @@ import {
   dayDryback,
   morningDryback,
   nextShot,
-  NOT_REPORTING,
+  laneStop,
   openSeconds,
   peopleByUser,
   phaseAt,
@@ -43,6 +43,7 @@ import {
   stoppedTargets,
   timelineEntities,
   typicalDay,
+  stoppedText,
   unprojected,
   valveShots,
   zoneBlocks,
@@ -62,7 +63,7 @@ import {
   type TimelineRows,
   type TypicalPoint,
 } from "@/lib/day-timeline";
-import { descriptor, numeric, oneValveRoom } from "@/lib/model";
+import { descriptor, numeric, oneValveRoom, roomStatus } from "@/lib/model";
 import {
   buildPlanningCurve,
   dryRates,
@@ -585,6 +586,8 @@ export function useLanes(
   const length = hourOf(day.end),
     photoperiod = hourOf(day.lightsOff);
   const beat = readHeartbeat(states[`sensor.crop_steering_${room.room.prefix}ai_heartbeat`], now);
+  // The room's line: every hold the controller has on the room, which each zone's line follows.
+  const status = roomStatus(states, room.room, now);
   const revision = descriptor(states, room.room)?.attributes.setup_revision;
   const lanes = room.zones.map((zone): Lane => {
     const ids = entities.zones.find((item) => item.id === zone.id);
@@ -602,23 +605,8 @@ export function useLanes(
     const phaseTarget = (key: string) =>
       zone.phase === phase ? zone.target.value : read(zone, key);
     const target = phase === "P2" ? phaseTarget("p2_vwc_threshold") : null;
-    // One valve for every zone: another zone paused holds this one too.
-    const pausedMate = shared
-      ? room.zones.find((other) => other.id !== zone.id && other.enabled === false)
-      : undefined;
-    const stopped = !room.roomActive
-      ? "the room is off"
-      : zone.stale
-        ? NOT_REPORTING
-        : room.engine.enabled === false
-          ? "the room is Watching only"
-          : zone.enabled === false
-            ? "zone scheduling is paused"
-            : pausedMate
-              ? `${pausedMate.name} is paused, and one valve waters every zone`
-              : room.reservoirHold
-                ? "the reservoir is too low"
-                : null;
+    // What stops the zone's routine shots: the room's holds (its status line's), then its own.
+    const stopped = laneStop(room, zone, status, shared);
     const ramp = phase === "P1" ? phaseTarget("p1_target_vwc") : null;
     const ceiling = ramp === null ? null : Math.min(ramp, read(zone, "field_capacity") ?? Infinity);
     // P1's additional runoff, as the controller says it: a runoff shot still to come past the peak, and
@@ -1832,7 +1820,7 @@ const overnightText = (day: GrowDay) =>
   `only dryback hold and rescue shots overnight, until ${clock(day.end)}`;
 export function nextText(lane: Lane, day: GrowDay): string {
   const { next } = lane;
-  if (lane.stopped) return `not watering (${lane.stopped})`;
+  if (lane.stopped) return stoppedText(lane.stopped);
   const held = lane.blocks.at(-1);
   if (next.basis === "held" && held) return `${HELD[held.kind]} (${held.text})`;
   const waiting = waitingLine(lane.zone, lane.phase, null);

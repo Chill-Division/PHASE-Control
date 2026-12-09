@@ -18,6 +18,7 @@ import {
   dayDryback,
   morningDryback,
   nextShot,
+  laneStop,
   NOT_REPORTING,
   logbookEntries,
   openSeconds,
@@ -35,6 +36,7 @@ import {
   stoppedTargets,
   timelineEntities,
   typicalDay,
+  stoppedText,
   unprojected,
   valueAt,
   valveShots,
@@ -48,8 +50,8 @@ import {
   type TimelineRow,
 } from "./day-timeline";
 import { createDemo, demoDay, demoLogbook } from "./demo";
-import { buildRoom, discoverRooms } from "./model";
-import type { EntityState } from "./types";
+import { buildRoom, discoverRooms, LEAK_CAUSE, PLAN_CAUSE } from "./model";
+import type { EntityState, RoomView, Zone } from "./types";
 
 const at = (time: string, date = "2026-09-22") => Date.parse(`${date}T${time}Z`);
 const row = (state: string, time: number, attributes?: Record<string, unknown>): TimelineRow => ({
@@ -1278,6 +1280,53 @@ describe("how today is tracking", () => {
     );
     expect(unprojected("the room is off", null, now)).toBe("not watering (the room is off)");
     expect(unprojected(null, now, now)).toBeNull();
+  });
+  it("stops a zone's routine shots for every hold the controller has, the room's first", () => {
+    // The Overview promised "Next shot ≈ 15:40" under a room the controller held for a hardware
+    // fault, a setup change, its watering switch, a schedule or a leak, and a zone on manual override.
+    const zone = (extra = {}) =>
+      ({ id: 1, name: "GT1", enabled: true, override: false, stale: false, ...extra }) as Zone;
+    const room = (extra = {}) =>
+      ({
+        roomActive: true,
+        engine: { enabled: true },
+        reservoirHold: null,
+        zones: [zone(), zone({ id: 2, name: "GT2" })],
+        ...extra,
+      }) as unknown as RoomView;
+    const none = {};
+    expect(laneStop(room(), zone(), none, false)).toBeNull();
+    expect(laneStop(room({ roomActive: false }), zone(), none, false)).toBe("the room is off");
+    expect(laneStop(room(), zone({ stale: true }), none, false)).toBe(NOT_REPORTING);
+    expect(laneStop(room(), zone(), { cause: "a hardware fault is latched" }, false)).toBe(
+      "a hardware fault is latched",
+    );
+    expect(laneStop(room({ engine: { enabled: false } }), zone(), none, false)).toBe(
+      "the room is Watching only",
+    );
+    expect(laneStop(room(), zone({ enabled: false }), none, false)).toBe(
+      "zone scheduling is paused",
+    );
+    expect(laneStop(room(), zone({ override: true }), none, false)).toBe(
+      "it is on manual override",
+    );
+    const mates = room({ zones: [zone(), zone({ id: 2, name: "GT2", override: true })] });
+    expect(laneStop(mates, zone(), none, true)).toBe(
+      "GT2 is on manual override, and one valve waters every zone",
+    );
+    expect(laneStop(mates, zone(), none, false)).toBeNull(); // on its own valve, GT2's is its own
+    expect(
+      laneStop(room({ reservoirHold: { why: "low", cannot: "off" } }), zone(), none, false),
+    ).toBe("the reservoir is too low");
+  });
+  it("says a hold that keeps the rescue and watchdog shots as one", () => {
+    expect(stoppedText(PLAN_CAUSE)).toBe(
+      "only rescue and watchdog shots (the irrigation strategy is held)",
+    );
+    expect(stoppedText(LEAK_CAUSE)).toBe("only rescue and watchdog shots (a leak is suspected)");
+    expect(stoppedText("a hardware fault is latched")).toBe(
+      "not watering (a hardware fault is latched)",
+    );
   });
   it("joins a week of day-sized requests into one history per entity", () => {
     const joined = joinRows([{ a: [row("2", 20)], b: [row("x", 5)] }, { a: [row("1", 10)] }]);

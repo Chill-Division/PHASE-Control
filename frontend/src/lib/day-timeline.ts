@@ -1,7 +1,7 @@
 import { ageText, holdWords } from "./controller-health";
-import { descriptor } from "./model";
+import { descriptor, LEAK_CAUSE, PLAN_CAUSE } from "./model";
 import { smoothRecorded, type RecordedPoint } from "./planning-curve";
-import type { RoomView, States } from "./types";
+import type { RoomStatus, RoomView, States, Zone } from "./types";
 
 /** One recorded state of an entity: epoch ms, and attributes only where they were asked for. */
 export interface TimelineRow {
@@ -862,6 +862,39 @@ export function setpointSteps(
 }
 
 export const NOT_REPORTING = "the controller is not reporting";
+/** Holds that stop a zone's routine shots but not its rescue and watchdog shots. */
+const RESCUES_RUN = new Set([PLAN_CAUSE, LEAK_CAUSE]);
+/** A zone's line while it is stopped: not watering, or only its rescue and watchdog shots. */
+export function stoppedText(stopped: string): string {
+  return RESCUES_RUN.has(stopped)
+    ? `only rescue and watchdog shots (${stopped})`
+    : `not watering (${stopped})`;
+}
+/** Why the controller fires none of a zone's routine shots now, in a few words for its line, or
+ * null when nothing stops them. The room's own holds come from its status (`status.cause`, which
+ * every zone shares), then the zone's: paused, on manual override, or on one valve with a zone
+ * that is (the controller's _blocked holds them all). */
+export function laneStop(
+  room: Pick<RoomView, "roomActive" | "engine" | "reservoirHold" | "zones">,
+  zone: Zone,
+  status: Pick<RoomStatus, "cause">,
+  shared: boolean,
+): string | null {
+  if (!room.roomActive) return "the room is off";
+  if (zone.stale) return NOT_REPORTING;
+  if (status.cause) return status.cause;
+  if (room.engine.enabled === false) return "the room is Watching only";
+  if (zone.enabled === false) return "zone scheduling is paused";
+  if (zone.override === true) return "it is on manual override";
+  const mate = shared
+    ? room.zones.find(
+        (other) => other.id !== zone.id && (other.enabled === false || other.override === true),
+      )
+    : undefined;
+  if (mate)
+    return `${mate.name} is ${mate.enabled === false ? "paused" : "on manual override"}, and one valve waters every zone`;
+  return room.reservoirHold ? "the reservoir is too low" : null;
+}
 /** Why the rest of a zone's day is not projected, or null when it is. A zone the controller is not
  * watering has no future to claim; one it has stopped reporting on says only when it last did. */
 export function unprojected(
@@ -869,7 +902,7 @@ export function unprojected(
   reportedAt: number | null,
   now: number,
 ): string | null {
-  if (stopped !== NOT_REPORTING) return stopped && `not watering (${stopped})`;
+  if (stopped !== NOT_REPORTING) return stopped && stoppedText(stopped);
   return `no projection (${reportedAt === null ? "no report from the controller" : `last report ${ageText(now - reportedAt)} ago`})`;
 }
 

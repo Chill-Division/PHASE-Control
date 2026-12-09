@@ -156,6 +156,9 @@ export interface RoomStatus {
    * fix is how the room runs, set through the mode pill's review (Steering for a room Watching
    * only, Watching only for a setup change waiting for watering off). */
   action?: { label: string; route: string; mode?: "steering" | "watching" };
+  /** Why the controller holds every zone in the room, in a few words for a zone's line ("a hardware
+   * fault is latched"). Only while it does. */
+  cause?: string;
 }
 export interface Change {
   entityId: string;
