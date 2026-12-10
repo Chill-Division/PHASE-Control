@@ -84,6 +84,37 @@ def test_shots_that_never_lifted_vwc_are_a_delivery_problem_not_saturation():
     assert "not reaching" in au.frozen_reason(learn)
 
 
+def _gt3_ramp(learn, peak=None):
+    """GT3, 9 Dec 2026: five ramp shots, each settling the one before it, then the engine ends the ramp
+    at 87.3%, 14 minutes after the last shot, which lifted the zone from 65.5%. Returns its time."""
+    learn["peak"] = peak
+    au.new_day(learn, "2026-12-09", 61.5)
+    for k, vwc in enumerate([59.0, 59.0, 60.0, 62.0, 65.5]):  # the reading right before each shot
+        au.shot(learn, "P1", 3.0 + k * 0.25, vwc, T0 + k * 13 * MIN)
+    last = T0 + 4 * 13 * MIN
+    au.tick(learn, 87.3, "P2", last + 14 * MIN, True, 0.0, 14)
+    return last
+
+
+def test_with_no_peak_to_keep_a_ramp_is_judged_once_its_last_shot_has_settled():
+    # A Relearn Peak as GT3's ramp ended left no peak to keep, and judged at once, the ramp's highest
+    # settled reading was 65.5%, from before its last shot. The Peak target went down to 66.5%.
+    learn = au.fresh()
+    last = _gt3_ramp(learn)
+    assert au.ramp_outcome(learn, "P2", 87.3) == "pending" and learn["peak"] is None
+    assert au.p1_target(learn, vwc=87.3, phase="P2") is None  # nothing moves while it waits
+    au.tick(learn, 86.7, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # it settles
+    assert au.ramp_outcome(learn, "P2", 86.7) == "reached"
+    assert learn["peak"] == 86.7 and au.p1_target(learn, vwc=86.7, phase="P2") == 87.7
+
+
+def test_a_zone_with_a_peak_to_keep_is_judged_as_its_ramp_ends():
+    learn = au.fresh()
+    _gt3_ramp(learn, peak=81.8)
+    assert au.ramp_outcome(learn, "P2", 87.3) == "reached"  # at once, as before
+    assert learn["peak"] == 81.8  # the settled 65.5% never lowers a peak the zone has held
+
+
 def test_a_plateau_far_below_the_known_peak_is_not_believed():
     learn = au.fresh()
     learn["peak"] = 36.0
