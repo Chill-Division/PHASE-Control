@@ -229,6 +229,10 @@ def read_controller_version(module_dir=None):
 
 
 CONTROLLER_VERSION = read_controller_version()
+# The integration and this app are released as a pair, one version number for both (CS-406). Updating
+# one and then the other takes a few minutes, so the notification comes only once they have differed
+# this long, and it goes by itself once they match.
+VERSIONS_APART_MIN = 30
 
 # config.yaml's shipped lights option. It matches the facility this was first written for, so a
 # legacy room may rely on it; on a wizard-made room it is a value nobody chose.
@@ -4490,6 +4494,33 @@ class Controller:
         name = getattr(room, "zone_names", {}).get(zone)
         return f"{name} (Z{zone})" if name else f"Zone {zone}"
 
+    def _versions_alert(self, integration, now):
+        """CS-406: the integration (`integration`, as its room descriptor reports it) and this app report
+        different versions (cards.version_item). Said once for each pair of versions, once they have
+        differed for VERSIONS_APART_MIN, and not again every half hour: it stays until it is dismissed
+        or they match. Taken down once they match, also when it was raised before this app last
+        started. Nothing to compare while either version is unknown. Kept in memory only."""
+        if CONTROLLER_VERSION == "unknown" or not integration:
+            return
+        item = cards.version_item(integration, CONTROLLER_VERSION)
+        if item is None:
+            self._versions_apart = self._versions_said = None
+            if self._alerted.get("versions") is not None:
+                self._resolve_alert("versions")
+            elif not getattr(self, "_versions_settled", False):  # one raised before this app started
+                ha_call("persistent_notification", "dismiss", notification_id="f2_versions")
+            self._versions_settled = True
+            return
+        self._versions_settled = False
+        pair = (integration, CONTROLLER_VERSION)
+        if getattr(self, "_versions_said", None) == pair:
+            return
+        since = getattr(self, "_versions_apart", None) or now
+        self._versions_apart = since
+        if (now - since).total_seconds() / 60.0 >= VERSIONS_APART_MIN and self._alert(
+                "versions", "CS-406", item["title"], item["detail"]):
+            self._versions_said = pair
+
     def _resolve_alert(self, key):
         """Take down notification f2_{key} once what it said is over."""
         if self._alerted.pop(key, None) is not None:
@@ -6686,6 +6717,10 @@ class Controller:
             stock_low=[t for t in tanks if isinstance(t, dict) and t.get("low") is True],
             versions=(descriptor.get("integration_version"), CONTROLLER_VERSION),
         )
+        try:  # a version check never stops the room's card being published
+            self._versions_alert(descriptor.get("integration_version"), datetime.now())
+        except Exception as e:
+            log("version check error", room.slug, e)
         ha_set(
             f"sensor.crop_steering_{room.prefix}needs_you",
             len(items),
