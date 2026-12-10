@@ -105,6 +105,16 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
             off = _minutes(find("lights_off"))
             if when is not None and (off is None or when < at + timedelta(minutes=off)):
                 events.append((max(when, due(topup)), "Maintenance shot", True, "P2"))
+    # On one valve, the first zone to reach its own dryback line by day, unless it waits on its probe.
+    line = find("p2_hold")
+    if line and not line.get("unshown"):
+        if _under(line):
+            events.append((due(line), "Dryback hold shot", False, "P2"))
+        else:
+            when = _dries_to(line, at, rate)
+            off = _minutes(find("lights_off"))
+            if when is not None and (off is None or when < at + timedelta(minutes=off)):
+                events.append((max(when, due(line)), "Dryback hold shot", True, "P2"))
     rescue, hold = find("p3_emergency"), find("p3_hold")
     if rescue and hold and ((hold.get("value") or 0) <= (rescue.get("value") or 0) or _under(rescue)):
         # decide() checks the rescue first: under its level, or with it at or over where the dryback

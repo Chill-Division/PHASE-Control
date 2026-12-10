@@ -694,6 +694,19 @@ function predictedShot(
           : "Dryback hold shot";
   return `${what} (predicted)`;
 }
+/** P2's next shot as decide() fires them: the maintenance trigger first, then, on one valve, the first
+ * zone at its own dryback line, unless it waits for its probe to show the last hold shot. */
+function p2Rule(
+  topup: WaitingCondition | undefined,
+  hold: WaitingCondition | undefined,
+): WaitingCondition | undefined {
+  const under = (item: WaitingCondition | undefined) =>
+    !!item &&
+    typeof item.now === "number" &&
+    typeof item.value === "number" &&
+    item.now < item.value;
+  return !under(topup) && !hold?.unshown && under(hold) ? hold : topup;
+}
 /** P3's next shot as decide() fires them: the rescue first, under its level or whenever the rescue
  * level is at or over where the dryback ends, else the shot holding the dryback. A hold shot whose
  * last one hasn't shown on its probe yet waits for it, with no time to give: the rescue, which never
@@ -739,7 +752,7 @@ export function controllerShot(
     lane.phase === "P1"
       ? find("p1_ramp")
       : lane.phase === "P2"
-        ? find("p2_topup")
+        ? p2Rule(find("p2_topup"), find("p2_hold"))
         : lane.phase === "P3"
           ? p3Rule(find("p3_hold"), find("p3_emergency"))
           : undefined;
@@ -752,7 +765,7 @@ export function controllerShot(
     ? ""
     : lane.phase === "P1"
       ? `Ramp-up shot ${lane.p1Shots + 1}`
-      : lane.phase === "P2"
+      : rule.rule === "p2_topup"
         ? `A shot${time !== null && time <= now ? " now" : ""} (VWC ${number(reading)}% is under its ${level}% trigger)`
         : rule.rule === "p3_emergency"
           ? `Rescue shot (VWC ${number(reading)}% is under its ${level}% rescue level)`

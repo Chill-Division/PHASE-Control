@@ -828,6 +828,23 @@ describe("room status line", () => {
         detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${shot.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} one.`,
       });
     });
+    it("by day on one valve, says the zone under its own dryback line", () => {
+      const day = [
+        vwc("p2_topup", 55.2, 66, { in_min: 0 }),
+        vwc("p2_hold", 67.97, 67.5, {
+          in_min: 12,
+          dryback: 30,
+          peak: 97.1,
+          zone: 1,
+          zone_name: "GT1-AT",
+        }),
+        { rule: "lights_off", shot: false, to: "P3", in_min: 300 },
+      ];
+      expect(status(gt1(day))).toMatchObject({
+        text: "Between shots",
+        detail: `GT1-AT reads 67.5%, under 68%, the 30% dryback from its own 97.1% peak. The next shot is at ${at(12)}.`,
+      });
+    });
     it("says Watering while the valve is open, before the controller reports the shot", () => {
       const open = { ...entity(VALVE, "on", {}, ago(70_000)), last_changed: ago(70_000) };
       expect(status(gt1(undefined, [open]))).toMatchObject({

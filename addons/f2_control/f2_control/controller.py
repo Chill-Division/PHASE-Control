@@ -406,6 +406,28 @@ def _local_clock(stamp):
         return None
 
 
+def _hold_words(hold, shot, when, test, reading, whose):
+    """A dryback hold's next shot in next_text's words (`shot`: what to call it), or None without one:
+    its level, which dryback from which peak, and what it waits for, the time between shots or the
+    probe showing the last one (`unshown`), however long that takes."""
+    if not hold:
+        return None
+    # Which dryback, from which peak: never a dryback from the reading beside it.
+    mine = hold.get("zone_name")
+    dryback = (f"the {_num(hold.get('dryback'))}% dryback"
+               + (f" from {'its own' if mine else 'the'} {_num(hold['peak'])}% peak" if hold.get("peak") else ""))
+    under = hold.get("now") is not None and hold["now"] < (hold.get("value") or 0)
+    level = f"({whose(hold)} {_num(hold.get('now'))}% under {_num(hold.get('value'))}%, {dryback})"
+    if hold.get("unshown"):
+        probe = f"{mine}'s probe" if mine else "its probe"
+        shown = f"once {probe} shows the {_local_clock(hold.get('unshown_at')) or 'last'} one"
+        return (f"{shot} {shown} {level}" if under
+                else f"{shot} when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {shown}, {dryback}")
+    wait = when(hold)  # under its level, it may still wait out the time between shots
+    return (f"{shot} at {wait} {level}" if under and wait
+            else f"{shot} when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {dryback}")
+
+
 def next_text(conditions, at):
     """What would move a zone next, in one line: the engine's own conditions (waiting_for, as
     published on sensor.crop_steering_<prefix>zone_N_waiting_for_app) in the words the dashboard's
@@ -497,6 +519,7 @@ def next_text(conditions, at):
         parts = [
             (f"shot at {wait} (VWC {_num(topup['now'])}% under {_num(topup.get('value'))}%)" if below
              else f"shot when {test(topup, '%', 'VWC')}{reading(topup, '%')}") if topup else None,
+            _hold_words(find("p2_hold"), "dryback hold shot", when, test, reading, whose),
             f"dilution if {test(dilute, '', 'pwEC')}{reading(dilute, '')}" if dilute else None,
             # By, not at: in its last three hours P2 moves early when the night is too short to dry.
             f"P3 by {when(off) or 'lights-off'}" if off else None,
@@ -507,30 +530,11 @@ def next_text(conditions, at):
         hold = None  # a rescue level at or over the dryback's end fires first, every time
     if rescue or hold:
         on = find("lights_on")
-        # Under the dryback's end, a hold shot may still wait out the time between P3 shots.
-        wait = when(hold) if hold else None
-        below = wait and hold.get("now") is not None and hold["now"] < (hold.get("value") or 0)
-        # So may a rescue, under the rescue level.
+        # Under its level, a rescue may still wait out the time between P3 shots, as a hold may.
         due = when(rescue) if rescue else None
         rescuing = due and rescue.get("now") is not None and rescue["now"] < (rescue.get("value") or 0)
-        # Which dryback, from which peak: never a dryback from the reading beside it.
-        mine = hold and hold.get("zone_name")
-        dryback = (f"the {_num(hold.get('dryback'))}% dryback"
-                   + (f" from {'its own' if mine else 'the'} {_num(hold['peak'])}% peak" if hold.get("peak") else "")
-                   ) if hold else ""
-        held = None
-        if hold and hold.get("unshown"):
-            # A hold shot its probe hasn't shown yet holds the next one back, however long that takes.
-            probe = f"{hold['zone_name']}'s probe" if mine else "its probe"
-            shown = f"once {probe} shows the {_local_clock(hold.get('unshown_at')) or 'last'} one"
-            under = hold.get("now") is not None and hold["now"] < (hold.get("value") or 0)
-            held = (f"shot {shown} ({whose(hold)} {_num(hold['now'])}% under {_num(hold.get('value'))}%, {dryback})"
-                    if under else f"shot when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {shown}, {dryback}")
-        elif hold:
-            held = (f"shot at {wait} ({whose(hold)} {_num(hold['now'])}% under {_num(hold.get('value'))}%, {dryback})"
-                    if below else f"shot when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {dryback}")
         parts = [
-            held,
+            _hold_words(hold, "shot", when, test, reading, whose),
             # The reading is said once: with the hold, beside it.
             (f"rescue shot at {due} (VWC {_num(rescue['now'])}% under {_num(rescue.get('value'))}%)" if rescuing
              else f"rescue shot if {test(rescue, '%', 'VWC')}{'' if hold else reading(rescue, '%')}") if rescue else None,
@@ -6369,7 +6373,7 @@ class Controller:
             )
             if acted is not None:  # held back at the daily budget after all: publish what happened
                 fire, size, reason = decisions[zone] = acted
-            if (fire and not block and getattr(reason, "kind", None) == "p3_hold" and zone in snaps
+            if (fire and not block and getattr(reason, "kind", None) in ("p2_hold", "p3_hold") and zone in snaps
                     and room.state[zone].get("last_shot") != shot_before):  # delivered, so counted
                 self._hold_shot(room, zone, snaps[zone], now)
             if fire and not block:

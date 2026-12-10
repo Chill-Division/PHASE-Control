@@ -234,6 +234,36 @@ describe("saying what a zone waits for", () => {
     });
     expect(waitingText(above, format)).toBe("shot when VWC < 70% (now 72%)");
   });
+  it("P2 on one valve: the first zone's own dryback line beside the maintenance trigger", () => {
+    // GT1, 9 Dec 2026: GT1-AT dried past its own line in the afternoon, and the night watered it back.
+    const topup = { rule: "p2_topup", shot: true, metric: "vwc", op: "<", value: 55.2, now: 66 };
+    const off = { rule: "lights_off", to: "P3", in_min: 300 };
+    const line: Partial<WaitingCondition> = {
+      rule: "p2_hold",
+      shot: true,
+      metric: "vwc",
+      op: "<",
+      value: 67.97,
+      now: 70.2,
+      dryback: 30,
+      peak: 97.1,
+      zone: 1,
+      zone_name: "GT1-AT",
+    };
+    const say = (item: Partial<WaitingCondition>) =>
+      waitingText(waiting(topup as Partial<WaitingCondition>, item, off), format);
+    expect(say(line)).toBe(
+      "shot when VWC < 55.2% (now 66%) · dryback hold shot when GT1-AT's VWC < 67.97% (now 70.2%), the 30% dryback from its own 97.1% peak · P3 by 12:36",
+    );
+    expect(say({ ...line, now: 67.5, in_min: 12 })).toBe(
+      "shot when VWC < 55.2% (now 66%) · dryback hold shot at 07:48 (GT1-AT's VWC 67.5% under 67.97%, the 30% dryback from its own 97.1% peak) · P3 by 12:36",
+    );
+    expect(
+      say({ ...line, now: 66.1, unshown: true, unshown_at: "2026-09-27T07:00:00+00:00" }),
+    ).toBe(
+      "shot when VWC < 55.2% (now 66%) · dryback hold shot once GT1-AT's probe shows the 07:00 one (GT1-AT's VWC 66.1% under 67.97%, the 30% dryback from its own 97.1% peak) · P3 by 12:36",
+    );
+  });
   it("no moisture reading: the next timer shot, in any phase", () => {
     // The controller's next_text says the same (test_no_reading_line.py).
     const timer = { rule: "blind_timer", shot: true, every_min: 90 };

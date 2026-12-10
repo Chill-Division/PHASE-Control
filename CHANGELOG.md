@@ -40,6 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a point over where it was, however long that takes. Rescue shots never wait. With the lights off,
   a zone whose own moisture keeps falling for an hour after a hold shot, or through 4 shots, gets a
   notification, once a night, so a probe or dripper out of place shows up the first night.
+- **On one valve, each zone's own dryback line holds by day too.** In a room whose zones share one
+  valve, each zone already dried back from its own peak overnight, but the afternoon went by the
+  room's one reading and its peak. A zone that dries back faster than the others passed its own line
+  in the afternoon and started the night under it, and the night watered it back up. In one room a
+  zone came into the night 11 points under its line. Now the first zone to reach its own line waters
+  them all by day as well, with a shot the size of a rescue shot, once its probe has shown the last
+  one. The other zones on the valve get less of a dryback when one dries back faster, as they do
+  overnight.
 - **Home Assistant’s menu at the top left on a phone.** A ☰ button at the top left of every page
   opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
   the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
@@ -200,6 +208,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shot, as after `UNSHOWN_SHOTS` shots, and says the hold waits and rescues don't.
   `test_hold_waits_for_its_probe.py` replays GT1's readings of 9 December, which give 3 hold shots,
   not 11.
+- Engine: `decide()` fires `p2_hold` (not over the daily budget, `CAP_EXEMPT`) in P2 on one valve
+  (`dryback_zone`), when the zone furthest into its own dryback reads under its own line
+  (`p3_hold_level`), once the hold gap has passed and its probe has shown the last hold shot
+  (`hold_unshown`). The maintenance trigger comes first, and a held plan stops it. `waiting_for()`
+  adds `p2_hold` in P2 on one valve, and `zone_status_label` says Holding dryback for it.
+- Controller: a delivered `p2_hold` starts the same wait as a `p3_hold`, which runs on into P3.
+  `log_words`, `next_text`, the Home Assistant card's next event, the dashboard's Next, the room's
+  status line and Coming up say the day's line. `test_one_valve_day_line.py` and
+  `tests_ha/test_one_valve_room.py`.
 
 ## [1.11.1] - 2026-12-06
 

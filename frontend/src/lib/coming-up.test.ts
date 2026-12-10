@@ -347,6 +347,49 @@ describe("Coming up", () => {
       "Rescue shot (predicted)",
     ]);
   });
+  it("names a dryback hold shot by day on one valve, after the trigger", () => {
+    const vwc = (
+      rule: string,
+      value: number,
+      now: number,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      rule,
+      shot: true,
+      to: null,
+      metric: "vwc",
+      op: "<",
+      value,
+      now,
+      in_min: 5,
+      ...extra,
+    });
+    const day = (topupNow: number, extra: Record<string, unknown> = {}) =>
+      lane("GT1", {
+        zone: {
+          name: "GT1",
+          phase: "P2",
+          waiting: {
+            at: NOW,
+            conditions: [
+              vwc("p2_topup", 55.2, topupNow),
+              vwc("p2_hold", 68, 67.5, { zone: 1, zone_name: "GT1-AT", ...extra }),
+            ],
+            ecSizing: null,
+            peak: null,
+          },
+        },
+      });
+    expect(rows([day(66)])[0]).toEqual([
+      "17:57",
+      "GT1",
+      "Dryback hold shot (VWC 67.5% is under the dryback's 68%)",
+    ]);
+    // Under the trigger, the maintenance shot comes first, as decide() takes it.
+    expect(rows([day(55)])[0][2]).toBe("A shot (VWC 55% is under its 55.2% trigger)");
+    // Waiting for its probe, the hold has no time to give.
+    expect(rows([day(66, { unshown: true })])[0][2]).not.toContain("Dryback hold shot (VWC");
+  });
   it("promises no hold shot while the controller says the last one hasn't shown", () => {
     // GT1, 9 Dec 2026: the next hold shot waits for GT1-AT's probe to show the last, however long that
     // takes, so neither the controller's hold nor the projection's can be given a time. A rescue can.

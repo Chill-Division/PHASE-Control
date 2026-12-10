@@ -92,6 +92,13 @@ In its last 3 hours, P2 can hand over to P3 early: if, at the rate the zone is d
 dryback target would take every hour left until lights-on, the night's dryback starts now instead of
 at lights-off.
 
+In a room whose zones share one valve, the trigger goes by the room's one reading, and each zone is
+also held at its own **P3 dryback target** line by day, as it is overnight. Once the first zone dries
+to its own line, a **Rescue shot size** shot waters them all, at least **Time between P3 shots** after
+the last shot and once the probe has shown the last hold shot. So a zone that dries back faster than
+the others doesn't pass its line in the afternoon and start the night under it, to be watered back up
+overnight.
+
 ### P3: overnight
 
 P3 stops routine watering and lets the zone dry back toward its **P3 dryback target**. If it gets
