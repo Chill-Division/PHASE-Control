@@ -7,6 +7,8 @@ every zone; the descriptor publishes it; and the real controller fires one shot 
 counted on each of them.
 """
 
+from datetime import datetime, timezone
+
 import pytest
 from conftest import switch_calls
 from homeassistant import config_entries
@@ -104,3 +106,50 @@ async def test_rooms_and_hardware_keeps_one_valve_for_every_zone(hass, hass_admi
             },
         )
     assert {zone["zone_switch"] for zone in entry.data["zones"].values()} == {VALVE}
+
+
+async def test_by_day_the_first_zone_at_its_own_dryback_line_waters_them_all(hass, controller_for):
+    """GT1, 9 Dec 2026: the afternoon went by the room's one reading and its peak, and GT1-AT came into
+    the night 11 points under its own line, which P3 then watered back up. In P2 the first zone to
+    reach its own line waters every zone now, as in P3, and Home Assistant gets the line it holds."""
+    await _install(hass)
+    now = datetime.now()
+    for key, hour in (("lights_on_hour", (now.hour - 4) % 24), ("lights_off_hour", (now.hour + 8) % 24)):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": f"number.crop_steering_{key}", "value": hour}, blocking=True
+        )
+    for zone in ZONES:
+        for mode in ("vegetative", "generative"):
+            await hass.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": f"number.crop_steering_zone_{zone}_{mode}_dryback_target", "value": 30},
+                blocking=True,
+            )
+    c, fake, _clock = controller_for({"enable_flag": KILL})
+    room = c.rooms[0]
+    for switch in (KILL, *(f"switch.crop_steering_zone_{z}_enabled" for z in ZONES)):
+        fake.set_state(switch, "on")
+    c.loop_once(datetime.now())
+
+    def reads(zone, vwc):
+        stamp = datetime.now(timezone.utc).isoformat()
+        fused = c._fused_id(room.prefix, "vwc", zone, room.zones[zone].get("vwc"))
+        fake.set_state(fused, str(vwc), {"unit_of_measurement": "%"}, last_updated=stamp)
+
+    for zone, peak in zip(ZONES, (97.1, 70.0)):
+        room.state[zone].update(phase="P2", last_shot=None, own_peak=peak, shots=0)
+    reads(1, 67.5)  # under its own 67.97% line
+    reads(2, 60.0)  # 14% into its own dryback, over its 49% line, and the room reads over its trigger
+    fake.calls.clear()
+    c.loop_once(datetime.now())
+    assert switch_calls(fake) == [
+        ("turn_on", PUMP), ("turn_on", VALVE), ("turn_off", VALVE), ("turn_off", PUMP)]  # fmt: skip
+    assert [room.state[z]["shots"] for z in ZONES] == [1, 1]
+    c.loop_once(datetime.now())  # the next pass: the line, and the shot it waits on to show
+    for entity_id, (state, attributes) in fake.sets.items():
+        hass.states.async_set(entity_id, state, attributes)
+    await hass.async_block_till_done()
+    conditions = hass.states.get("sensor.crop_steering_zone_1_waiting_for_app").attributes["conditions"]
+    line = next(item for item in conditions if item["rule"] == "p2_hold")
+    assert (line["value"], line["zone"], line["unshown"]) == (67.97, 1, True)

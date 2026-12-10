@@ -233,6 +233,12 @@ _SHOTS = {
         r"P3 hold dryback VWC (\S+)<(\S+) \((\S+)% of peak (\S+)\)",
         lambda m: f"VWC {m[1]}% under {m[2]}%, the {m[3]}% P3 dryback from today's {m[4]}% peak",
     ),
+    # By day on one valve, the same line (decide()'s p2_hold): always one zone's own.
+    "p2_hold": (
+        "dryback hold shot",
+        r"P2 hold dryback VWC (\S+)<(\S+) \((\S+)% of peak (\S+)\)",
+        lambda m: f"VWC {m[1]}% under {m[2]}%, the {m[3]}% P3 dryback from today's {m[4]}% peak",
+    ),
     "watchdog": (
         "watchdog shot",
         r"WATCHDOG (\S+)h no water \(VWC (\S+)<(\S+)\)((?: —|,) over the daily budget)?",
@@ -289,7 +295,7 @@ def shot(reason, names=None):
     what, pattern, why = _SHOTS.get(kind, ("shot", None, None))
     found = re.search(pattern, text) if pattern else None
     said = why(found) if found else ", ".join(_rule(part) for part in _segments(text)) or text
-    zone = re.match(r" Z(\d+)", text[found.end():]) if found and kind == "p3_hold" else None
+    zone = re.match(r" Z(\d+)", text[found.end():]) if found and kind in ("p2_hold", "p3_hold") else None
     if zone:
         said = (f"{_zone_name(names, zone[1])} at {found[1]}%, under {found[2]}%, the {found[3]}% P3 "
                 f"dryback from its own {found[4]}% peak")
