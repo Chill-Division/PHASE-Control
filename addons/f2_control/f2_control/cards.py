@@ -256,8 +256,11 @@ def zone_problem(label, vwc_missing=False, ec_missing=False, reservoir_held=Fals
     hold = label[len("Blocked: "):] if label.startswith("Blocked: ") else None
     if hold is None:
         if label.startswith("Blocked"):  # the engine's own daily water or EC limit (zone_status_label)
-            return ("critical", "needs attention", "need attention",
-                    "Its shots are held by its daily water limit or its EC limit.")
+            # "Blocked by the daily water limit", "Blocked by high EC", or an older controller's EC/cap
+            # label, which said neither.
+            why = ("its daily water limit" if "daily water" in label else "high EC" if "high EC" in label
+                   else "its daily water limit or its EC limit")
+            return ("critical", "needs attention", "need attention", f"Its shots are held by {why}.")
         return None
     if hold in WATCHING_HOLDS or hold == "watering switch unavailable" or hold.startswith("Setup change"):
         return None

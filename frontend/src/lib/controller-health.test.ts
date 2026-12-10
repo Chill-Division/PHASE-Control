@@ -13,6 +13,7 @@ import {
   ageText,
   ageTone,
   holdNeedsSomeone,
+  noReadingLabel,
   parseControllerTime,
   readHeartbeat,
 } from "./controller-health";
@@ -398,9 +399,28 @@ describe("zone status text", () => {
     states["sensor.crop_steering_zone_1_phase"].attributes.reason = "COPY Z2 (VWC probe dead)";
     states[DECISION].attributes = { fired: [], blocked: [] };
     expect(view(states).zones.map((zone) => zone.status)).toEqual([
-      "Probe dead — copying",
+      "No moisture reading, watered with Zone 2's shots",
       "Optimal",
     ]);
+  });
+  it("says how a zone with no moisture reading is watered, as the controller does", () => {
+    // It used to say the probe was dead and the zone copying, whatever the controller did.
+    expect(noReadingLabel("COPY Z2 (VWC probe dead)", { 2: "GT4" })).toBe(
+      "No moisture reading, watered with GT4's shots",
+    );
+    expect(noReadingLabel("COPY Z2 (VWC probe dead)")).toBe(
+      "No moisture reading, watered with Zone 2's shots",
+    );
+    expect(noReadingLabel("FALLBACK schedule (no live probe)")).toBe(
+      "No moisture reading, watered on a timer",
+    );
+    expect(
+      noReadingLabel("probe unreadable 4 min: waiting 15 min before watering without it"),
+    ).toBe("No moisture reading, waiting 15 minutes");
+    expect(noReadingLabel("BLOCK daily-cap 12/12L (blind irrigation budget)")).toBe(
+      "No moisture reading, daily water limit reached",
+    );
+    expect(noReadingLabel("P2 hold")).toBeNull();
   });
   it("tells a P3 shot that holds the dryback from a rescue", () => {
     const states = fixture([integration(1, "Dry - Needs Water")]);
@@ -654,9 +674,7 @@ describe("room status line", () => {
     // GR1, 10 Nov 2026: left on, the recirculation took every shot back into the reservoir (CS-707).
     const recirc = "recirculation on (a shot would only go back into the reservoir)";
     const blocked = [`Z1 P2 ${recirc}`, "Z2 P2 manual override", `Z3 P2 ${recirc}`];
-    expect(
-      status(fixture([entity(DECISION, blocked[0], { fired: [], blocked })])),
-    ).toMatchObject({
+    expect(status(fixture([entity(DECISION, blocked[0], { fired: [], blocked })]))).toMatchObject({
       tone: "stopped",
       text: "Not watering",
       detail:

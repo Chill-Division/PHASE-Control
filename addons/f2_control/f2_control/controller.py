@@ -4148,12 +4148,31 @@ class Controller:
             if not fire:
                 self._publish_zone_status(
                     room, zone,
-                    zone_status_label(room.state[zone]["phase"], False,
-                                      held or strategy_block(snapshot, zone),
-                                      not held and reads not in snaps, reason),
+                    self._status_label(room, room.state[zone]["phase"], False,
+                                       held or strategy_block(snapshot, zone),
+                                       not held and reads not in snaps, reason),
                     reason,
                 )
         self._heartbeat(room, now, self._hardware_fault_block(room))
+
+    @staticmethod
+    def _status_label(room, phase, fire, blocked, blind, reason):
+        """The zone's label (zone_status_label), with a zone that has no moisture reading said the
+        way it is watered meanwhile: another zone's shots, a timer, or nothing yet in its first
+        BLIND_GRACE_MIN minutes. The dashboard reads the same from the reason (controller-health.ts)."""
+        if not blind:
+            return zone_status_label(phase, fire, blocked, False, reason)
+        kind, copies = getattr(reason, "kind", None), getattr(reason, "copies", None)
+        if kind in ("blind_copy", "blind_copy_rescue") and copies:
+            name = (getattr(room, "zone_names", None) or {}).get(copies) or f"Zone {copies}"
+            return f"No moisture reading, watered with {name}'s shots"
+        if "blind irrigation budget" in str(reason or ""):
+            return "No moisture reading, daily water limit reached"
+        if kind == "blind_fallback":
+            return "No moisture reading, watered on a timer"
+        if kind == "blind_wait":
+            return f"No moisture reading, waiting {BLIND_GRACE_MIN} minutes"
+        return zone_status_label(phase, fire, blocked, True, reason)
 
     @staticmethod
     def _publish_zone_status(room, zone, label, reason, timeout=None):
@@ -6230,7 +6249,7 @@ class Controller:
                     room, zone,
                     "Test shot" if tested
                     else zone_status_label(d["phase"], False, held, False, d["reason"]) if held
-                    else zone_status_label(d["phase"], d["fire"], d["block"], d["blind"], d["reason"]),
+                    else self._status_label(room, d["phase"], d["fire"], d["block"], d["blind"], d["reason"]),
                     d["reason"],
                 )
                 # Advisory Vmax (detected P1 wet-up ceiling); operator eyeballs it,
