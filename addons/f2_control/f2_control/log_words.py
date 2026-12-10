@@ -110,6 +110,11 @@ _TRANSITIONS = [
         lambda m: "a new grow-day began before this zone finished the last one",
     ),
     (
+        r"P0 bypass VWC (\S+)<rescue (\S+)",
+        lambda m: f"VWC {m[1]}% is under the {m[2]}% rescue level, so the ramp starts at once",
+    ),
+    # An older controller skipped P0 at the maintenance trigger, and its log lines still read.
+    (
         r"P0 bypass VWC (\S+)<=rewater (\S+)",
         lambda m: f"VWC {m[1]}% is at or under the maintenance trigger ({m[2]}%), "
         "no morning dryback needed",

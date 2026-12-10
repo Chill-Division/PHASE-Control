@@ -36,7 +36,7 @@ Where the [Athena Handbook](https://athenaag.com) gives guidance, its page numbe
 
 | Phase                  | What happens                                                                 | What ends it                                                                                                                    |
 | ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **P0** morning dryback | No routine watering. The plants start drinking before the first shot.        | The first of: moisture down by the **Additional dryback**; the **Latest first shot** time; moisture at the maintenance trigger. |
+| **P0** morning dryback | No routine watering. The plants start drinking before the first shot.        | The first of: moisture down by the **Additional dryback**, the **Latest first shot** time, or moisture under the rescue level. |
 | **P1** ramp            | A shot every **Time between P1 shots**, up to the **Peak VWC target**.       | The peak target reached (with substrate EC back near its target, and any **Additional runoff** through), or **Maximum P1 shots** fired. Lights-off. |
 | **P2** maintenance     | A shot each time moisture falls below the maintenance trigger.               | Lights-off, or a little earlier when the overnight dryback needs the time.                                                      |
 | **P3** overnight       | No routine watering. The zone dries back, and is held at its dryback target. | Lights-on: the next day's P0.                                                                                                   |
@@ -50,10 +50,13 @@ is watered. P0 ends, and P1 starts, at the first of:
   lights-on. Athena's additional dryback is 1 to 5% (p. 39);
 - the **Latest first shot** time after lights-on passes. Athena puts the first shot 30 minutes to
   2 hours after lights-on (p. 39), and 1 to 2 hours on its P1 page (p. 36);
-- moisture is already at or below the maintenance trigger.
+- moisture is under the rescue level, so the zone is watered at once.
 
 So how long P0 lasts depends on how fast the plants drink in the morning: often the additional
-dryback comes first, and the latest first shot is only the limit.
+dryback comes first, and the latest first shot is only the limit. A zone that dried under its
+maintenance trigger overnight still has its morning dryback. That is the usual case, since the
+night's dryback ends well under the daytime trigger. Only the rescue level, the emergency floor,
+skips it.
 
 ### P1: the ramp
 
@@ -330,9 +333,9 @@ little at a time. For a deeper dryback sooner, a generative steering mode lets m
 the middle of the day. A target that would end under the rescue level can't be reached at all.
 
 **Why did P0 last as long as it did?**
-It ends at the first of the additional dryback, the latest first shot and the maintenance trigger. A
-slow morning reaches the additional dryback later; the **Latest first shot** caps how long that can
-take.
+It ends at the first of the additional dryback, the latest first shot and moisture under the rescue
+level. A slow morning reaches the additional dryback later, and the **Latest first shot** caps how
+long that can take.
 
 **Why did P1 stop short of the peak target, or keep going?**
 It stops at **Maximum P1 shots** even below the target. It keeps going at the target while substrate

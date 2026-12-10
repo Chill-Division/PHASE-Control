@@ -76,8 +76,8 @@ def S(**kw):
         (S(phase="P2", lights_on=False), "lights off"),
         (S(phase="P3", lights_just_on=True), "lights on"),
         (
-            S(phase="P0", vwc=44),
-            "VWC 44% is at or under the maintenance trigger (45%), no morning dryback needed",
+            S(phase="P0", vwc=39),
+            "VWC 39% is under the 40% rescue level, so the ramp starts at once",
         ),
         (S(phase="P0", vwc=50, dryback_pct=25), "the morning dryback reached 25.0%"),
         (S(phase="P0", vwc=55, phase_minutes=50), "the latest first shot came, 50 min into P0"),

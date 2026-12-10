@@ -380,9 +380,10 @@ def test_against_the_real_engine_a_plateau_hands_p1_over_to_p2_and_the_peak_carr
 
     b1, a1, a2 = _days(base)[0], _days(auto)[0], _days(auto)[1]
     assert len(ramp(b1)) >= 7  # today: the engine chases a 40% target this probe cannot read, to max shots
-    # handed over when it stopped rising, at least one 20-minute ramp interval sooner (the margin was 0.5 h
-    # while the engine also fired a WATCHDOG shot in P0 at lights-on, which delayed the base run's ramp)
-    assert len(ramp(a1)) < len(ramp(b1)) and p2_start(a1) <= p2_start(b1) - 20 / 60
+    # handed over when it stopped rising, with fewer ramp shots and no later. Both runs wait out P0 now
+    # (only the rescue level skips it), and the base run's last ramp shot ends its P1 only because its
+    # free-water spike reads past 40% for a minute, so the two hand over close together.
+    assert len(ramp(a1)) < len(ramp(b1)) and p2_start(a1) <= p2_start(b1)
     assert 35.0 <= learn["peak"] <= 37.5  # it found the real ceiling by itself
     assert any(s == "p1_target_vwc" and new < 38.0 for _h, s, _old, new, _w in changes)
     assert abs(a2[300]["p1_target"] - learn["peak"]) < 0.06  # and that peak IS the P1 target the next day
@@ -458,6 +459,8 @@ def test_the_overnight_threshold_sits_under_where_the_dryback_target_ends_so_p0_
                          uptime_min=600.0)
         return decide(s, p)[0]
 
-    assert p0_tick(62.2) == "P1"  # skipped, as it was
-    assert p0_tick(night["p2_vwc_threshold"]) == "P0"  # P0 runs: its 3% additional dryback first
+    # P0 runs whatever the trigger: only the rescue level skips it. Under the old trigger test the 62.2
+    # threshold skipped it, which is what moved the threshold under where 30% ends.
+    assert p0_tick(62.2) == "P0"
+    assert p0_tick(night["p2_vwc_threshold"]) == "P0"  # its 3% additional dryback first
 

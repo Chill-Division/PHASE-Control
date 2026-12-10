@@ -5897,8 +5897,8 @@ class Controller:
             self._water_usage(room, zone, now)
             if self._starts_day(room, st, now, lights_on, lights_just_on):
                 # This tick starts the zone's day: yesterday's EC steer must not shape it. The P0 reset
-                # below clears it as well, but only after decide() has read the P2 threshold (its P0
-                # bypass test) with yesterday's offset baked in.
+                # below clears it as well, but only after decide() has read the P2 threshold with
+                # yesterday's offset baked in.
                 st["ec_offset"], st["last_ec_steer"] = 0.0, None
             snap, p = self._snapshot(room, zone, now, lights_on, lights_just_on, readings, dryback)
             params[zone] = p

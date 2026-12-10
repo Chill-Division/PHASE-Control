@@ -21,16 +21,18 @@ def holds(item):
     return {"<": now < value, "<=": now <= value, ">": now > value, ">=": now >= value}[item["op"]]
 
 
-def test_p0_waits_for_the_first_of_its_time_the_trigger_and_its_dryback():
+def test_p0_waits_for_the_first_of_its_time_the_rescue_level_and_its_dryback():
     s, p = S(phase="P0", vwc=58, peak_vwc=62, phase_minutes=30), P(p0_max_wait_min=45, dryback_target=20)
     items = waiting_for(s, p)
     assert rules(items) == ["p0_timeout", "p0_bypass", "p0_dryback"]
     assert by_rule(items, "p0_timeout") == {"rule": "p0_timeout", "shot": False, "to": "P1", "in_min": 15.0}
-    assert by_rule(items, "p0_bypass")["value"] == p.p2_threshold
+    bypass = by_rule(items, "p0_bypass")
+    assert (bypass["op"], bypass["value"]) == ("<", p.p3_emergency_floor)  # the rescue level, not the trigger
     assert by_rule(items, "p0_dryback")["value"] == round(62 * 0.8, 2)
     # decide() agrees: none holds, so P0 stays; each one alone moves it to P1.
     assert decide(s, p)[0] == "P0"
-    assert decide(S(phase="P0", vwc=45, peak_vwc=62, phase_minutes=30), p)[0] == "P1"
+    assert decide(S(phase="P0", vwc=39, peak_vwc=62, phase_minutes=30), p)[0] == "P1"
+    assert decide(S(phase="P0", vwc=40, peak_vwc=62, phase_minutes=30), p)[0] == "P0"  # at the level: not under
     assert decide(S(phase="P0", vwc=58, peak_vwc=62, phase_minutes=45), p)[0] == "P1"
 
 

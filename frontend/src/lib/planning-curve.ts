@@ -656,8 +656,8 @@ export function projectDay(
 }
 /** The rest of today on the same rules, from now instead of lights-on: `hour` hours after lights-on,
  * in the zone's current phase and at its current VWC. P0 ends at its maximum wait from `since`,
- * sooner once VWC dries to the dryback target below `peak`, at once when VWC is already at the P2
- * threshold (the engine's bypass). P1 fires the shots it has left `p1_time_between_shots` apart,
+ * sooner once VWC dries to the dryback target below `peak`, at once when VWC is already under the
+ * rescue level (the engine's early start). P1 fires the shots it has left `p1_time_between_shots` apart,
  * from the last one. The day ends `end` hours after lights-on, the next lights-on: 23 or 25 hours
  * across a clock change. Null without the targets or a reading to start from. */
 export function projectFrom(
@@ -713,8 +713,10 @@ export function projectFrom(
       ? parameters.p0_dryback_drop_percent
       : 3;
     const level = now.peak !== null ? now.peak * (1 - dryback / 100) : null;
+    // Only moisture under the rescue level skips P0, as in the engine's decide().
+    const rescue = parameters.p3_emergency_vwc_threshold;
     p1Start = at(
-      now.value <= threshold
+      usable(rescue) && now.value < rescue
         ? now.hour
         : Math.min(
             since + (hours("p0_maximum_wait_time") ?? 1),

@@ -25,6 +25,7 @@ version being released.
 
 - Additional runoff (%) on the P1 card keeps the morning ramp going past its peak until that much more water, as a share of the pot, has run through.
 - On a phone, Home Assistant’s menu is the ☰ button at the top left of every page, not under More.
+- The morning dryback now runs every day, not only with Auto setpoints on. Only a zone under its rescue level is watered at lights-on.
 
 ## 1.11.1 - 2026-12-06
 

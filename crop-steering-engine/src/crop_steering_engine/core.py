@@ -316,8 +316,11 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
         # counters, instead of carrying yesterday's spent budget through the whole day.
         phase, treason = "P0", "new grow-day -> P0 (reset)"
     elif phase == "P0":
-        if s.vwc <= p.p2_threshold:
-            phase, treason = "P1", f"P0 bypass VWC {s.vwc:.0f}<=rewater {p.p2_threshold:.0f}"
+        # Only a zone under its rescue level skips the morning dryback. The night's dryback ends well
+        # under the daytime maintenance trigger on any Athena-style plan (a 35% dryback from a 65% peak
+        # ends near 42%, under a 60% trigger), so a test against the trigger skipped P0 every morning.
+        if s.vwc < p.p3_emergency_floor:
+            phase, treason = "P1", f"P0 bypass VWC {s.vwc:.0f}<rescue {p.p3_emergency_floor:.0f}"
         elif s.dryback_pct >= p0_dryback(p):
             phase, treason = "P1", f"P0 dryback done {s.dryback_pct:.1f}%{_zone_tag(s)}"
         elif s.phase_minutes >= p.p0_max_wait_min:
@@ -539,7 +542,7 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
 
     if s.phase == "P0":
         add("p0_timeout", to="P1", in_min=p.p0_max_wait_min - s.phase_minutes)
-        add("p0_bypass", to="P1", metric="vwc", op="<=", value=p.p2_threshold, now=s.vwc)
+        add("p0_bypass", to="P1", metric="vwc", op="<", value=p.p3_emergency_floor, now=s.vwc)
         if s.peak_vwc > 0:
             add("p0_dryback", to="P1", metric="vwc", op="<=",
                 value=s.peak_vwc * (1.0 - p0_dryback(p) / 100.0), now=dryback_reading(s),
