@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HaClient } from "./client";
 import { createDemo } from "./demo";
@@ -5,6 +6,7 @@ import { ControllerStore } from "./use-controller";
 import {
   documentOf,
   draftErrors,
+  MAX_DOSE_S,
   draftOf,
   duration,
   levelPct,
@@ -215,6 +217,18 @@ describe("feed schedule", () => {
 });
 
 describe("feed checks", () => {
+  it("refuses a dose longer than a doser may run, as feed.py and the controller do", () => {
+    // Bloom: 5 parts of 1.667 mL per litre in a 145 L fill is 1208 mL, 121 minutes at 10 mL a minute.
+    expect(draftErrors(flower({ dosers: { "3": { flow_ml_min: 10 } } }))).toContain(
+      "Flower: 1208 mL of Bloom on doser 3 would take 121 minutes at 10 mL a minute, and a doser runs at most 30 minutes. Lower the fill litres, the recipe's strength or its parts, or check the doser's flow.",
+    );
+    expect(draftErrors(flower({ dosers: { "3": { flow_ml_min: 60 } } }))).toEqual([]);
+    const python = readFileSync(
+      new URL("../../../custom_components/crop_steering/feed.py", import.meta.url),
+      "utf8",
+    );
+    expect(Number(python.match(/^MAX_DOSE_S = ([\d.]+)/m)?.[1])).toBe(MAX_DOSE_S);
+  });
   it("says what the integration would refuse before it is sent", () => {
     expect(draftErrors(flower())).toEqual([]);
     expect(draftErrors(flower({ fill_s: 12.5 })).join()).toMatch(

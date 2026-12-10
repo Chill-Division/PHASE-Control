@@ -109,6 +109,9 @@ FEED_EC = (0.1, 10.0)  # mS/cm, what a recipe mixes to; none = not given
 # A whole recipe's mL per litre. Nutrient lines run at 5-20; a strength typed ten times too big is
 # refused rather than dosed.
 MAX_ML_PER_L = 60.0
+# A doser's longest run, s: the controller app refuses to run a plan with a dose longer than this
+# (its own MAX_DOSE_S, which tests/test_feed.py holds this equal to).
+MAX_DOSE_S = 1800.0
 
 
 def empty() -> dict:
@@ -383,6 +386,35 @@ def flow(doc: dict, number: int) -> float:
     )
 
 
+def _too_long(
+    name: str, number: int, label: str, ml: int, flow_ml_min: float
+) -> str | None:
+    """Why a dose can't run, when it would run longer than a doser may (MAX_DOSE_S), else None."""
+    if ml / flow_ml_min * 60.0 <= MAX_DOSE_S:
+        return None
+    what = f"{ml} mL of {label}" if label else f"{ml} mL"
+    return (
+        f"{name}: {what} on doser {number} would take {math.ceil(ml / flow_ml_min)} minutes at "
+        f"{flow_ml_min:g} mL a minute, and a doser runs at most {MAX_DOSE_S / 60:.0f} minutes. "
+        "Lower the fill litres, the recipe's strength or its parts, or check the doser's flow"
+    )
+
+
+def long_dose(doc: dict) -> str | None:
+    """The first dose of any recipe that would run longer than a doser may at the fill litres and
+    the doser's flow, said as a reason to refuse saving it, or None. Not part of clean(): a document
+    stored before this check still loads, and its plan says what is wrong."""
+    for item in doc.get("recipes", []):
+        for key, dose in item["doses"].items():
+            ml = whole_ml(dose["parts"] * item["strength"] * doc["batch_l"])
+            why = _too_long(
+                item["name"], int(key), dose["label"], ml, flow(doc, int(key))
+            )
+            if dose["parts"] > 0 and why:
+                return why
+    return None
+
+
 def recipe(doc: dict, recipe_id=None) -> dict | None:
     wanted = doc.get("stage") if recipe_id is None else recipe_id
     return next((item for item in doc.get("recipes", []) if item["id"] == wanted), None)
@@ -427,6 +459,18 @@ def plan(doc: dict, mapped: dict[int, str], today: date | None = None) -> dict:
             )
         if not problem and not any(dose["ml"] > 0 for dose in doses):
             problem = f"{stage['name']}'s strength is 0, so nothing would be dosed."
+        for dose in doses if not problem else ():
+            # A document stored before long doses were refused: the controller won't run one.
+            why = _too_long(
+                stage["name"],
+                dose["doser"],
+                dose["label"],
+                dose["ml"],
+                flow(doc, dose["doser"]),
+            )
+            if why:
+                problem = f"{why}."
+                break
     schedule = doc.get("schedule") or {}
     return {
         "stage": stage["name"] if stage else None,

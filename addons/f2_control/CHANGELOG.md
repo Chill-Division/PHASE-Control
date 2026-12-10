@@ -6,6 +6,7 @@
 - The controller’s notifications say what it does. A refill that stops part-way says a switch is off only once it reads back off, the hardware hold (CS-301) says every room sharing the hardware needs watering off, and a zone without a moisture probe is said to get its timer shots day and night until the daily water limit.
 - The Home Assistant card's next event names a rescue shot as one when moisture is under both the dryback line and the rescue level.
 - A zone with no moisture reading says how it is watered meanwhile: waiting its first 15 minutes, with another zone's shots, or on a timer. A zone held by its daily water limit or by high EC says which.
+- A feed plan with a dose longer than 30 minutes is no longer read as no plan at all. The batch is refused with the reason, and the reservoir's level and minimum still hold watering.
 
 # 1.11.1
 

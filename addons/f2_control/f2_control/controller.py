@@ -776,7 +776,9 @@ def batch_timed(batch):
 
 def feed_plan(attrs):
     """The feed plan sensor's attributes as a batch runs them, or None when they cannot be. Every
-    dose is checked again here: a doser never runs on a number this cannot read."""
+    dose is checked again here: a doser never runs on a number this cannot read. A dose longer than
+    MAX_DOSE_S is the plan's problem, so no batch starts, rather than the whole plan unread: the
+    plan also carries the reservoir's level and minimum, which watering is held at."""
     if not isinstance(attrs, dict):
         return None
     try:
@@ -786,18 +788,21 @@ def feed_plan(attrs):
         # not used.
         for key in ("full_mm", "empty_mm", "min_pct", "remind_pct", "settle_s"):
             plan[key] = float(attrs.get(key) or 0.0)
-        doses = []
+        doses, too_long = [], None
         for dose in attrs.get("doses") or []:
             number, ml, seconds = int(dose["doser"]), float(dose["ml"]), float(dose["seconds"])
-            if not 1 <= number <= 6 or not 0 <= ml < 1e6 or not 0 <= seconds <= MAX_DOSE_S:
+            if not 1 <= number <= 6 or not 0 <= ml < 1e6 or not 0 <= seconds:
                 return None
-            doses.append({"doser": number, "label": str(dose.get("label") or f"Doser {number}"),
-                          "ml": ml, "seconds": seconds})
+            label = str(dose.get("label") or f"Doser {number}")
+            if seconds > MAX_DOSE_S and too_long is None:
+                too_long = (f"{ml:g} mL of {label} on doser {number} would take {math.ceil(seconds / 60)} "
+                            f"minutes, and a doser runs at most {MAX_DOSE_S / 60:.0f} minutes")
+            doses.append({"doser": number, "label": label, "ml": ml, "seconds": seconds})
     except (KeyError, TypeError, ValueError):
         return None
     if not all(math.isfinite(value) and value >= 0 for value in plan.values()):
         return None
-    plan.update(stage=attrs.get("stage"), problem=attrs.get("problem"), doses=doses,
+    plan.update(stage=attrs.get("stage"), problem=attrs.get("problem") or too_long, doses=doses,
                 feed_ec=_recipe_feed_ec(attrs.get("feed_ec")), **_leak_settings(attrs))
     return plan
 

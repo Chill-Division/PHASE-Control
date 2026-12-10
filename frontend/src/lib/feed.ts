@@ -138,6 +138,9 @@ export function reminderPct(
 }
 export const DEFAULT_FLOW = 600;
 export const MAX_ML_PER_L = 60;
+/** A doser's longest run, s: the controller app runs no plan with a dose longer (feed.py and
+ * controller.py MAX_DOSE_S). */
+export const MAX_DOSE_S = 1800;
 export const NAME_LEN = 40;
 /** field -> [label, unit, lowest, highest, whole number], as feed.py SETTINGS checks them. */
 export const SETTINGS: Record<keyof FeedSettings, [string, string, number, number, boolean]> = {
@@ -400,6 +403,21 @@ export function draftErrors(draft: FeedDraft, maxRecipes = 12): string[] {
       errors.push(
         `${label} comes to ${total.toFixed(1)} mL per litre. More than ${MAX_ML_PER_L} is refused as a likely typo in its strength or parts.`,
       );
+    // As feed.py long_dose(): the first dose that would run longer than a doser may.
+    const long = Object.entries(recipe.doses)
+      .filter(([, dose]) => dose.parts > 0)
+      .map(([n, dose]) => ({
+        n: Number(n),
+        label: dose.label.trim(),
+        ...doseOf(draft, recipe, Number(n)),
+      }))
+      .find((dose) => dose.seconds > MAX_DOSE_S);
+    if (long) {
+      const flow = flowOf(draft, long.n);
+      errors.push(
+        `${label}: ${long.ml} mL${long.label ? ` of ${long.label}` : ""} on doser ${long.n} would take ${Math.ceil(long.ml / flow)} minutes at ${flow} mL a minute, and a doser runs at most ${MAX_DOSE_S / 60} minutes. Lower the fill litres, the recipe's strength or its parts, or check the doser's flow.`,
+      );
+    }
   }
   const ids = new Set(draft.recipes.map((recipe) => recipe.id));
   const weeks = draft.schedule?.weeks ?? [];

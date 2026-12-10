@@ -879,6 +879,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 **Likely causes**
 
 - No feed stage is chosen, the stage's recipe doses nothing, or it uses a doser with no switch mapped.
+- A dose in the stage's recipe would run longer than a doser may (30 minutes) at the fill litres and the doser's flow, in settings saved before such a dose was refused.
 - The room's watering switch is off, the room is switched off, a hardware hold is latched or a setup change is waiting.
 - The pump, the main line, a zone valve, the fresh-water or recirculation solenoid or a doser reads on (something else is using it) or offline.
 - The reservoir, its pump or its recirculation solenoid is not mapped in Settings → Rooms & hardware.
@@ -888,6 +889,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - Deal with the reason the notification names, then run the test refill again (Settings → Rooms & hardware → Tests).
 - For a reservoir that is too full for a fill, wait for it to run down, or drain it first.
+- For a dose that would run too long, lower the fill litres or the recipe's strength or parts, or check the doser's flow, on Feed → Reservoir and Feed → Recipes.
 - If you have checked that the reservoir has room for the fill, tick Run anyway in the test refill.
 
 <a id="cs-704"></a>
