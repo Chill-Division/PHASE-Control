@@ -290,6 +290,48 @@ describe("saying what a zone waits for", () => {
       "rescue shot if VWC < 40% (now 74.2%) · P0 at 17:36",
     );
   });
+  it("P3: a hold shot its probe hasn't shown yet holds the next one back", () => {
+    // GT1, 9 Dec 2026: GT1-AT's probe showed none of the night's hold shots for over 4 hours.
+    const rescue = {
+      rule: "p3_emergency",
+      shot: true,
+      metric: "vwc",
+      op: "<",
+      value: 48,
+      now: 52.9,
+    };
+    const on = { rule: "lights_on", to: "P0", in_min: 600 };
+    const hold: Partial<WaitingCondition> = {
+      rule: "p3_hold",
+      shot: true,
+      metric: "vwc",
+      op: "<",
+      value: 67.97,
+      now: 52.9,
+      in_min: 0,
+      dryback: 30,
+      peak: 97.1,
+      zone: 1,
+      zone_name: "GT1-AT",
+      unshown: true,
+      unshown_at: "2026-09-27T05:00:00+00:00",
+      unshown_from: 56.7,
+    };
+    const say = (item: Partial<WaitingCondition>) =>
+      waitingText(waiting(rescue as Partial<WaitingCondition>, item, on), format);
+    expect(say(hold)).toBe(
+      "shot once GT1-AT's probe shows the 05:00 one (GT1-AT's VWC 52.9% under 67.97%, the 30% dryback from its own 97.1% peak) · rescue shot if VWC < 48% · P0 at 17:36",
+    );
+    // Back over its line before it shows: both, in the order the hold needs them.
+    expect(say({ ...hold, now: 70.2 })).toBe(
+      "shot when GT1-AT's VWC < 67.97% (now 70.2%), once GT1-AT's probe shows the 05:00 one, the 30% dryback from its own 97.1% peak · rescue shot if VWC < 48% · P0 at 17:36",
+    );
+    // On a zone's own valve, its own probe; and without the time, the last one.
+    const { zone: _zone, zone_name: _name, unshown_at: _at, ...own } = hold;
+    expect(say({ ...own, peak: 86.5 })).toBe(
+      "shot once its probe shows the last one (VWC 52.9% under 67.97%, the 30% dryback from the 86.5% peak) · rescue shot if VWC < 48% · P0 at 17:36",
+    );
+  });
   it("P3: under the rescue level, when the next rescue may fire", () => {
     const rescue: Partial<WaitingCondition> = {
       rule: "p3_emergency",

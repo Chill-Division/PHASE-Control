@@ -347,4 +347,54 @@ describe("Coming up", () => {
       "Rescue shot (predicted)",
     ]);
   });
+  it("promises no hold shot while the controller says the last one hasn't shown", () => {
+    // GT1, 9 Dec 2026: the next hold shot waits for GT1-AT's probe to show the last, however long that
+    // takes, so neither the controller's hold nor the projection's can be given a time. A rescue can.
+    const vwc = (rule: string, value: number, extra: Record<string, unknown> = {}) => ({
+      rule,
+      shot: true,
+      to: null,
+      metric: "vwc",
+      op: "<",
+      value,
+      now: 50,
+      in_min: 0,
+      ...extra,
+    });
+    const night = (rescue: number) =>
+      lane("GT1", {
+        phase: "P3",
+        zone: {
+          name: "GT1",
+          phase: "P3",
+          waiting: {
+            at: NOW,
+            conditions: [
+              vwc("p3_emergency", rescue),
+              vwc("p3_hold", 55, { unshown: true, unshown_at: "2026-10-19T15:00:00" }),
+            ],
+            ecSizing: null,
+            peak: null,
+          },
+        },
+        next: { at: null, basis: "night" },
+        projection: {
+          points: [{ time: NOW, value: 50, phase: "P3" }],
+          shots: [
+            { time: at(20), phase: "P3", size: 3, emergency: false },
+            { time: at(22), phase: "P3", size: 3, emergency: true },
+          ],
+        },
+      });
+    expect(rows([night(40)]).map((row) => row[2])).toEqual([
+      "Lights off",
+      "Rescue shot (predicted)",
+    ]);
+    // Under the rescue level, the rescue never waits for it.
+    expect(rows([night(52)])[0]).toEqual([
+      "17:52",
+      "GT1",
+      "Rescue shot (VWC 50% is under its 52% rescue level)",
+    ]);
+  });
 });
