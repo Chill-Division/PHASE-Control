@@ -176,6 +176,11 @@ before it climbs again. A zone with no peak yet, a new one or one relearning its
 the ramp's last shot has settled, 20 minutes after it. Its new peak is the ramp's highest settled
 reading, so that shot counts.
 
+**Relearn peak** forgets the learned peak, for when the plants or the probe change. The zone's next
+ramp finds the new one, today's if it hasn't ended, and a ramp already over is not judged again. For
+that ramp the Peak target and Full saturation go up to 100%, so no target from before stops it, and it
+ends where the substrate stops taking water, or at Maximum P1 shots.
+
 ### How it plans the day
 
 - **Maintenance trigger, through the day:** the peak less what one maintenance shot lifts, so each

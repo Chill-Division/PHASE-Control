@@ -64,6 +64,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the peak it learned was the reading from before that shot, which can be 20 points lower. A zone
   with no peak to keep, one relearning its peak or a new zone, now waits for that shot to settle.
 
+- **Relearn peak learns from the next whole ramp.** It said the zone's next ramp would stop where
+  the substrate stops taking water, but that ramp still stopped at the old Peak target, so it could
+  not find a higher peak. Pressed after a ramp, it also judged that ramp again, though its readings
+  may be from before the change. Now the next ramp gives the new peak, today's if it hasn't ended,
+  and Auto setpoints raises its Peak target and Full saturation to 100% for it. It ends where two
+  shots in a row don't lift the moisture, or at Maximum P1 shots, and until then the zone's learned
+  peak reads "relearning, from the next ramp".
+
 ### 🔧 Technical notes
 
 - Engine: `ZoneParams.p1_additional_runoff` (% of the substrate, 0 = off) and
@@ -171,6 +179,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before, since `max(top, peak)` keeps that peak. On 9 Dec 2026, Relearn Peak pressed as GT3's ramp
   ended at 87.3% left `top` at 65.5%, the reading before its last shot, and the Peak target went from
   82.8% to 66.5% in two minutes. `test_auto_setpoints.py` and `test_relearn_peak.py` replay it.
+- Controller and dashboard: `auto_setpoints.relearn(learn, phase)` drops today's ramp record
+  (`ramp`, `pending`) when pressed in P2 or P3, so a ramp already over is not judged again.
+  `seeking()`, no peak and a press in `relearned`, has `p1_target` give `SEEK_PCT` (100) in P0 and P1
+  until a plateau or the ramp's end gives the peak, and `wanted` then sets only the Peak target and
+  Full saturation, both 100, which `setpoint_supervisor.writes` steps up 6 and 20 points a pass. In P2
+  and P3 a relearning zone keeps the targets it has. The zone's auto setpoints sensor publishes
+  `relearning`, the Auto line reads it (`learnedPeakText`), and the log says which ramp gives the
+  peak and whether Auto setpoints lifts it, without the semicolon it had. No state is added, since
+  `seeking()` reads `peak` and `relearned`, which an older state file has or loads as None.
+  `test_relearn_peak.py` (the app's, and in `tests_ha` with Home Assistant's own numbers taking 100)
+  and `auto-setpoints.test.ts`.
 
 ## [1.11.1] - 2026-12-06
 
