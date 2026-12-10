@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.12.0 - 2026-12-10
 
 - We found and fixed a bug in the relearn calculations that could set a zone's Peak target far too low. Relearn peak now learns from the next whole ramp.
 - Additional runoff (%) on the P1 card keeps the morning ramp going past its peak until that much more water, as a share of the pot, has run through.

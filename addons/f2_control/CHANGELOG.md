@@ -1,4 +1,6 @@
-# Unreleased
+# 1.12.0
+
+Pair with integration 1.12.0.
 
 - Found and fixed a bug in the relearn calculations. Relearn peak, pressed as a ramp ended, could learn a peak far under the real one, because the shot that ended the ramp hadn't settled and didn't count. A zone with no peak to keep now waits for that shot to settle, 20 minutes after it. Relearn peak also learns from the next whole ramp now. With Auto setpoints on, that ramp's Peak target and Full saturation go up to 100%, so it ends where the substrate stops taking water, or at Maximum P1 shots, and a ramp already over when it is pressed is not judged again.
 - Once a zone reaches its peak VWC target, P1 can put additional runoff through. It fires ramp-sized shots until the zone's Additional runoff (%) has gone through, counting what each shot delivered. The setting is 0 to 25% of the substrate, and 0 unless set. Maximum P1 shots and the daily water limit still bound it.

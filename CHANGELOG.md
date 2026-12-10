@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.12.0] - 2026-12-10
+
+Integration and controller **1.12.0**.
 
 - **We found a bug in the relearn calculations.** Relearn peak, pressed as a ramp ended, could learn
   a peak far under the real one and lower the Peak target with it. Auto setpoints counts a shot only
