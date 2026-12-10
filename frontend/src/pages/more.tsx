@@ -1,4 +1,4 @@
-import { ChevronRight, CircleHelp, Compass, House, LayoutGrid, Menu, Settings2 } from "lucide-react";
+import { ChevronRight, CircleHelp, Compass, House, LayoutGrid, Settings2 } from "lucide-react";
 import { EventList, type Page } from "@/components/dashboard";
 import { LiveStatus, RunningVersions } from "@/components/shell";
 import type { Controller } from "@/lib/types";
@@ -9,12 +9,10 @@ export function More({
   controller,
   navigate,
   startTour,
-  haMenu,
 }: {
   controller: Controller;
   navigate: (page: Page) => void;
   startTour: () => void;
-  haMenu: (() => void) | null;
 }) {
   const row = (label: string, note: string, Icon: typeof House, act: () => void) => (
     <button type="button" className="more-row" onClick={act} key={label}>
@@ -44,7 +42,6 @@ export function More({
           navigate("help"),
         )}
         {row("Take the tour", "Six stops, two minutes", Compass, startTour)}
-        {haMenu && row("Home Assistant’s menu", "Back to the rest of Home Assistant", Menu, haMenu)}
       </nav>
       <section className="more-group more-activity" aria-labelledby="more-activity">
         <div className="more-activity-head">

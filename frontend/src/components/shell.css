@@ -266,7 +266,16 @@
   display: flex;
   flex-direction: column;
 }
-.app-page > .room-chips {
+/* The phone's top row (PhoneTop): on a tablet and a computer only its rooms show, where they always
+   were, and the rail has Home Assistant's menu. */
+.phone-top {
+  display: contents;
+}
+.phone-ha,
+.phone-brand {
+  display: none;
+}
+.app-page > .phone-top > .room-chips {
   padding: 12px 24px 0;
 }
 #main-content {
@@ -408,7 +417,7 @@
   }
 }
 @media (min-width: 1280px) {
-  .app-page > .room-chips {
+  .app-page > .phone-top > .room-chips {
     display: none;
   }
 }
@@ -417,8 +426,41 @@
   .app-rail {
     display: none;
   }
-  .app-page > .room-chips {
+  /* Home Assistant's menu at the top left, as Home Assistant has it on a phone, then the rooms. */
+  .phone-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 10px 16px 0;
+  }
+  .app-page > .phone-top > .room-chips {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+  .phone-ha {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+  }
+  .phone-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .phone-brand .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
   }
   #main-content {
     padding: 14px 16px 100px;

@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at 2 to 7%. Each shot counts what it really delivered, worked out from the zone's pot size, plants
   and drippers. Maximum P1 shots and the daily water limit still bound it. It is 0 on every room until
   it is set, and the ramp then ends at its peak as it always has.
+- **Home Assistant’s menu at the top left on a phone.** A ☰ button at the top left of every page
+  opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
+  the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
+  It used to be under More.
 
 ### 🔧 Technical notes
 
@@ -49,6 +53,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what still bounds it) and what it works out to a plant. The zone's Next line, Coming up, the
   next-shot estimate and the projected day carry on through runoff shots past the peak instead of
   calling the ramp done.
+- Dashboard: `PhoneTop` (`components/shell.tsx`) holds the ☰ button (`phone-ha`) and the room chips,
+  or with one room the brand. On a tablet and a computer it is `display: contents`, so the chips sit
+  where they did and the rail keeps its Home Assistant button. Outside Home Assistant there is no
+  button, and with one room no row. More no longer has a row for the menu. `verify-ha-shell.mjs`
+  checks the button sits at the top left in line with the rooms, is the only one on a phone and
+  opens the menu, and `lib/phone-top.test.ts` covers one room and several.
 
 ## [1.11.1] - 2026-12-06
 
