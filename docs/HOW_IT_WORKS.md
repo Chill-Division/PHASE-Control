@@ -101,9 +101,15 @@ begins.
 
 Every P3 shot, hold or rescue, waits at least **Time between P3 shots** after the last shot (10
 minutes unless changed), so its water can reach the probe before moisture is read again. The
-controller checks every minute: read sooner, moisture has not moved yet, and a zone still reading
+controller checks every minute. Read sooner, moisture has not moved yet, and a zone still reading
 low would get another shot each minute until the water arrived. Set it longer than a shot takes to
 show on your probes.
+
+A hold shot also waits until the probe has shown the last one, by rising 2 points from its lowest
+reading since, or a point over where it was, however long that takes. In a room whose zones share one
+valve, that is the probe of the zone the last hold shot was for. So no hold shot goes in on top of one
+the probe can't see yet. One probe took over 4 hours to show a night's first hold shot, and 11 had
+gone in before it rose. A rescue shot never waits for that.
 
 Lights-off ends P1 and P2 straight away: no zone carries a half-finished ramp into the night.
 
@@ -356,10 +362,11 @@ In P3 a zone is held at its dryback target (a rescue-sized shot each time it dri
 under the rescue level. Neither is routine watering.
 
 **Why did a zone get several shots close together overnight?**
-Each P3 shot waits **Time between P3 shots** after the last one, then moisture is read again; a zone
-still under the level gets another. If your probes take longer than that to show a shot, the next one
-fires before the first has registered and the zone overshoots. Set the time longer than a shot takes
-to show, or make the **Rescue shot size** smaller.
+They were rescue shots, under the rescue level. Each waits **Time between P3 shots** after the last
+one, then moisture is read again, and a zone still under the level gets another. If your probes take
+longer than that to show a shot, the next one fires before the first has registered and the zone
+overshoots. Set the time longer than a shot takes to show, or make the **Rescue shot size** smaller.
+Hold shots don't stack like that, because each waits for the probe to show the last.
 
 **Why did the maintenance trigger jump during the day?**
 With Auto setpoints on it rises as P2 begins (in steps of up to 10 points a minute) and drops again at

@@ -33,12 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before irrigation", was skipped every morning unless Auto setpoints was on. Now P0 waits for its
   additional dryback or the latest first shot. It ends sooner only when moisture is under the rescue
   level, at lights-on or at any time during P0, and the ramp then starts at once.
-- **A probe that doesn't show the night's shots is said.** With the lights off, a zone whose own
-  moisture keeps falling through 4 shots over an hour or more gets a notification, once a night.
-  The water isn't reaching its probe, or is taking hours to, and until it shows, each shot is
-  followed by another. In one room the dryback hold gave 7 to 11 shots a night before its probe
-  showed them, and its one valve watered the room's other zone with every one. Watering is
-  unchanged.
+- **Shots a slow probe hasn't shown no longer stack up.** In one room a probe took 3.5 to 5.5 hours
+  to show a night's first dryback hold shot, and up to 11 went in, one every 32 minutes, before it
+  rose. Its one valve watered the room's other zone with every one. Now the next dryback hold shot
+  waits until the probe has shown the last one, by rising 2 points from its lowest reading since or
+  a point over where it was, however long that takes. Rescue shots never wait. With the lights off,
+  a zone whose own moisture keeps falling for an hour after a hold shot, or through 4 shots, gets a
+  notification, once a night, so a probe or dripper out of place shows up the first night.
 - **Home Assistant’s menu at the top left on a phone.** A ☰ button at the top left of every page
   opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
   the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
@@ -187,6 +188,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   long and how many shots. It runs after the shot is counted and saved, and an error in it is
   logged and goes no further. Nothing new in `/data/state.json`. `test_unshown_shots.py`.
 - CS-105 in `docs/error-codes.json`, `docs/ERROR_CODES.md` and the dashboard's Help.
+- Engine: `ZoneSnapshot.hold_unshown`. `decide()` fires no `p3_hold` while it is set, and
+  `waiting_for()`'s `p3_hold` carries `unshown`. The rescue (`p3_emergency`) never waits for it.
+- Controller: a delivered `p3_hold` starts a wait (`_hold_shot`, in memory only, so nothing new in
+  `/data/state.json`) on the probe it went by, the `dryback_zone`'s own on one valve.
+  `_hold_watch` ends it once that reading shows it (`_shows`, the rise CS-105's run already went by,
+  `UNSHOWN_RISE_PTS` off its lowest since or a point over where it was), and the log says so. P0
+  forgets it. The published `p3_hold` carries `unshown_at` and `unshown_from`. `next_text`, the
+  dashboard's Next, the room's status line and Coming up say what the hold waits for, with no time,
+  and the Home Assistant card's next event skips it. CS-105 is said an hour after one such hold
+  shot, as after `UNSHOWN_SHOTS` shots, and says the hold waits and rescues don't.
+  `test_hold_waits_for_its_probe.py` replays GT1's readings of 9 December, which give 3 hold shots,
+  not 11.
 
 ## [1.11.1] - 2026-12-06
 
