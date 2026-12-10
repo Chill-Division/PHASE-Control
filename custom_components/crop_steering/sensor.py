@@ -674,10 +674,12 @@ class CropSteeringSensor(SensorEntity):
             return {"zones": {str(zone): value for zone, value in seconds.items()}}
         metric = self._probe_metric()
         if metric is not None:
-            readings = self._probe_values(
-                self._zone_probe_ids(self._zone_number, metric), metric
-            )
+            mapped = self._zone_probe_ids(self._zone_number, metric)
+            readings = self._probe_values(mapped, metric)
             return {
+                # The probes mapped to the zone, reading or not: none tells the controller a zone
+                # has no EC probe, which is not a fault (no CS-104), from one whose probe is down.
+                "mapped": mapped,
                 "method": self._probe_method(self._zone_number, metric),
                 "probes": {
                     entity: round(value, 2) for entity, value in readings.items()

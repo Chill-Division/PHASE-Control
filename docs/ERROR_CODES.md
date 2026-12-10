@@ -157,18 +157,17 @@ reported.
 
 *Warning · Notification*
 
-**What it means.** There is no usable root-zone EC reading for the zone. It is missing, unavailable, out of range, or hasn't changed for 6 hours. A root-zone EC holds still for hours, and some probes report it in coarse steps, so it may stay the same that long and still count. A moisture reading that hasn't changed counts for up to 2 hours (CS-101).
+**What it means.** The zone's EC probe gives no usable root-zone EC reading. It is unavailable, out of range, or hasn't changed for 6 hours. A root-zone EC holds still for hours, and some probes report it in coarse steps, so it may stay the same that long and still count. A moisture reading that hasn't changed counts for up to 2 hours (CS-101).
 
-**Watering meanwhile.** Carries on by moisture alone. EC-based shot sizing and EC learning are paused, and salt build-up can't be checked or flushed. The notification comes back every 30 minutes until the EC reads again, then goes by itself. In a zone with no EC probe mapped, it keeps coming back until one is.
+**Watering meanwhile.** Carries on by moisture alone. EC-based shot sizing and EC learning are paused, and salt build-up can't be checked or flushed. The notification comes back every 30 minutes until the EC reads again, then goes by itself. A zone with no EC probe mapped raises none. EC probes are optional, and it is steered by moisture alone.
 
 **Likely causes**
 
-- No EC probe is mapped to the zone.
 - The EC probe is offline, or reads the same number for more than 6 hours (a cube with no plant in it, as for CS-101).
 
 **Suggested fixes**
 
-- Map the zone's EC probe, its pore-water EC (pwEC), in PHASE Control → Settings → Rooms & hardware, if the zone has one.
+- Check the zone's EC probe is the one mapped, its pore-water EC (pwEC), in PHASE Control → Settings → Rooms & hardware.
 - Check the probe is online and its reading moves.
 
 ## Watering held (CS-2xx)

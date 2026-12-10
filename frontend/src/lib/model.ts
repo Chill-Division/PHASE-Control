@@ -816,12 +816,14 @@ export function buildRoom(states: States, room: Room): RoomView {
     const waiting = /^Waiting: (.*)$/.exec(zone.status)?.[1];
     const held = /^Blocked: (.*)$/.exec(zone.status)?.[1];
     const set = held === undefined ? null : setHoldWords(held);
+    // A zone with no EC probe mapped steers by moisture alone, so it has no EC reading to miss.
+    const readings = noEcProbe(states, zone) ? [zone.vwc] : [zone.vwc, zone.ec];
     const problem =
-      zone.vwc.value === null || zone.ec.value === null
+      readings.some((reading) => reading.value === null)
         ? {
             kind: "sensors" as const,
             detail:
-              [zone.vwc, zone.ec]
+              readings
                 .flatMap((reading) => {
                   const issue = telemetryIssue(
                     reading.entityId ? states[reading.entityId] : undefined,
@@ -1094,6 +1096,14 @@ export function reservoirHold(states: States, room: Room): { why: string; cannot
 /** A reservoir hold in words: the level, why it can't refill, and what to do. */
 export function reservoirHoldWords(hold: { why: string; cannot: string }): string {
   return `${hold.why.charAt(0).toUpperCase()}${hold.why.slice(1)}. It can't refill by itself (${hold.cannot}). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.`;
+}
+
+/** The zone has no EC probe mapped: its EC sensor lists the probes mapped to it (`mapped`) and none
+ * is. EC probes are optional, so that is not a fault. An integration that doesn't list them says
+ * nothing of it (false). */
+function noEcProbe(states: States, zone: Zone): boolean {
+  const mapped = zone.ec.entityId ? states[zone.ec.entityId]?.attributes.mapped : undefined;
+  return Array.isArray(mapped) && mapped.length === 0;
 }
 
 /** A held, stale or missing irrigation strategy holds the routine steering, never the rescues. The P3

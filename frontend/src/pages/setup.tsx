@@ -948,7 +948,7 @@ export function Setup({
                           {!zone.vwc_sensors.length &&
                             "With no moisture probe, this zone is still watered while the room is Steering. It gets the shots of a zone whose probe works, or else one maintenance-sized shot every 90 minutes, day and night. "}
                           {!zone.ec_sensors.length &&
-                            "With no EC probe, this zone is steered by moisture alone, and an EC notification (CS-104) comes every 30 minutes. "}
+                            "With no EC probe, this zone is steered by moisture alone. "}
                           No sensor is picked for you.
                         </p>
                       )}

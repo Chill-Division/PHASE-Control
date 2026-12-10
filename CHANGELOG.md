@@ -53,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notification whenever a refill was asked for or its level sensor read nothing, again and again
   while it stayed off. It now raises none until it is switched back on. A hardware fault still says
   so.
+- **No EC probe, no EC notification.** EC probes are optional, but a zone set up without one got an
+  EC notification every 30 minutes for as long as it had none, and the Overview listed it as missing
+  a reading. A zone with no EC probe is now steered by moisture alone without a word. One whose EC
+  probe stops reading is still reported.
 
 ### 🔧 Technical notes
 
@@ -149,6 +153,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Controller: `_alert` raises no CS-7xx for a room whose Room Active switch is off. It used to raise
   CS-703 and CS-705 from `_batch_tick`, which runs for every room, after `_room_switched_off` had
   taken them down. CS-301 still comes (`test_room_off_reservoir.py`).
+- Integration, controller and dashboard: a zone's moisture and EC sensors list the probes mapped to
+  them (`mapped`, reading or not). The controller raises no CS-104 for a zone whose EC sensor lists
+  none, takes down one raised before, and leaves its EC out of the card's needs-you list, and the
+  Overview's notices leave its EC out too. An integration without `mapped` gets CS-104 as before
+  (`test_no_ec_probe.py` in the app's tests and in `tests_ha`, `controller-health.test.ts`).
 
 ## [1.11.1] - 2026-12-06
 
