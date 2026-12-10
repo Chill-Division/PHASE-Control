@@ -63,6 +63,10 @@ def test_default_kill_switch_missing_is_flagged():
     entry = ha_stubs.FakeEntry(data={"room_slug": "default", "zones": {}})
     _run(hass, entry)
     assert "kill_switch_missing" in hass._issues
+    # the card names the switch it can't find, so its advice can be read for that switch
+    assert hass._issues["kill_switch_missing"]["translation_placeholders"] == {
+        "switch": "input_boolean.f2_control_enabled"
+    }
 
 
 def test_named_room_kill_switch_is_monitored():
@@ -75,6 +79,9 @@ def test_named_room_kill_switch_is_monitored():
     _run(hass, entry)
     # per-room issue id so it doesn't clobber the default room's card
     assert "kill_switch_missing_veg" in hass._issues
+    assert hass._issues["kill_switch_missing_veg"]["translation_placeholders"] == {
+        "switch": "switch.crop_steering_veg_engine_enabled"
+    }
 
 
 def test_named_room_kill_switch_present_not_flagged():

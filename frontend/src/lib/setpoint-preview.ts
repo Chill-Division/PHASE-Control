@@ -213,9 +213,12 @@ export function buildSetpointPreview(
     issues.push(
       "Steering mode is unavailable. Mode-dependent EC and dryback targets are not plotted.",
     );
+  // The controller holds a zone the schedule gives no valid targets (strategy_block). It gets only
+  // the rescue and watchdog shots (PLAN_HOLD_EXEMPT), by Today's numbers, and Today's targets steer
+  // nothing.
   if (readOnly && !active)
     issues.push(
-      "The active strategy has no valid targets for this zone. Manual fallback values are not shown as active targets.",
+      "The schedule has no valid targets for this zone now. Without them, the controller gives the zone only rescue and watchdog shots.",
     );
   return {
     saved,
@@ -225,9 +228,12 @@ export function buildSetpointPreview(
     fieldOverrides,
     issues: [...new Set(issues)],
     notes: inherited.length
-      ? [`Optional values inherited from the controller: ${inherited.join(", ")}.`]
+      ? [`Drawn with Today’s values, as the schedule doesn’t set them: ${inherited.join(", ")}.`]
       : [],
     readOnly,
+    /** What the running schedule sets for this zone today, which its read-only card lists. The rest
+     * of `parameters` are Today's values, which the curve still needs. */
+    scheduled: active && planZone?.parameters ? Object.keys(planZone.parameters) : [],
     source: readOnly
       ? active
         ? ("active-plan" as const)

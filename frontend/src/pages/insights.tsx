@@ -26,6 +26,11 @@ function Probe({ metric, controller }: { metric: Metric; controller: Controller 
   );
 }
 
+/** An earlier grow-day by the date its lights came on, "Mon 1". The first one recorded need not be a
+ * week back. */
+const dayName = (start: number) =>
+  new Date(start).toLocaleDateString([], { weekday: "short", day: "numeric" });
+
 /** Its readings now against what it aims at, said as findings beside the week's. */
 function nowFindings(zone: Zone): Finding[] {
   const found: Finding[] = [];
@@ -140,9 +145,9 @@ export function Insights({
                     value={
                       known.length
                         ? `${number(known.reduce((a, b) => a + b, 0) / known.length, 0)}%`
-                        : "–"
+                        : "-"
                     }
-                    note={`average${lane?.drybackTarget != null ? ` · target ${number(lane.drybackTarget, 0)}%` : ""}`}
+                    note={`average${lane?.drybackTarget != null ? ` · today’s target ${number(lane.drybackTarget, 0)}%` : ""}`}
                     series={drybacks}
                   />
                   <TrendTile
@@ -156,13 +161,13 @@ export function Insights({
                               minute: "2-digit",
                             },
                           )
-                        : "–"
+                        : "-"
                     }
                     note={
                       peaks.length > 1
                         ? later === 0
-                          ? "the same time as a week ago"
-                          : `${Math.abs(later)} min ${later > 0 ? "later" : "sooner"} than a week ago`
+                          ? `the same time as on ${dayName(first!.day.start)}`
+                          : `${Math.abs(later)} min ${later > 0 ? "later" : "sooner"} than on ${dayName(first!.day.start)}`
                         : "the last full grow-day"
                     }
                     series={complete.map((day) => (day.peak ? day.peak.hour : null))}

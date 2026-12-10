@@ -244,11 +244,11 @@ DEFAULT_ROOM_NAMES = ("default", "crop steering", "crop steering system", "phase
 _PROBE_ALERTS = {
     "CS-101": (
         "moisture reading hasn't changed",
-        "This is normal for a cube with no plant in it, and on a quiet night: little is drunk, so "
-        "the number doesn't move. With a plant in it, check the probe is still in its cube: one "
+        "This is normal for a cube with no plant in it, and on a quiet night. Little is drunk, so "
+        "the number doesn't move. With a plant in it, check the probe is still in its cube, as one "
         "pulled out reads steady too. Watering goes back to normal by itself once the reading "
-        "changes (this notification stays until you dismiss it); in an empty room, switching Room "
-        "Active off stops these notifications.",
+        "changes (this notification stays until you dismiss it). In an empty room, setting the room "
+        "to Room off stops these notifications.",
     ),
     "CS-102": (
         "moisture sensor not reporting",
@@ -268,9 +268,9 @@ _WORKING_ADVICE = {
     "substrate. Watering goes back to normal by itself once the reading changes (this notification "
     "stays until you dismiss it).",
     "steady": "This is normal for a cube with no plant in it or one too small to drink much, and on a "
-    "quiet night: little is drunk, so the number doesn't move. Watering goes back to normal by itself "
-    "once the reading changes (this notification stays until you dismiss it); in an empty room, "
-    "switching Room Active off stops these notifications.",
+    "quiet night. Little is drunk, so the number doesn't move. Watering goes back to normal by itself "
+    "once the reading changes (this notification stays until you dismiss it). In an empty room, "
+    "setting the room to Room off stops these notifications.",
 }
 
 
@@ -289,12 +289,13 @@ def _probe_why(code, sentence, advice=None):
 
 # What follows a shot cancelled before its water started (CS-302, CS-303, CS-304): _execute_shot's
 # error cleanup switches off everything the shot may have opened and latches a hardware hold unless
-# it all reads back OFF, which it can't while Home Assistant is unreachable.
+# it all reads back OFF. While Home Assistant isn't answering it latches nothing (_latch_unless_away).
 _CANCELLED_SHOT_CLEANUP = (
-    "The controller switches off the pump, main line and valve and checks they read OFF. If that "
-    "can't be confirmed (Home Assistant unreachable, or a switch offline), it latches a hardware "
-    "hold (CS-301) and nothing on this hardware is watered until the hold is cleared; otherwise "
-    "the next shot is tried as normal."
+    "The controller switches off the pump, main line and valve and checks they read OFF. If one "
+    "doesn't (it is offline, or still on), it latches a hardware hold (CS-301), and nothing on this "
+    "hardware is watered until the hold is cleared. While Home Assistant isn't answering it latches "
+    "nothing, and checks the switches again once Home Assistant is back. Otherwise the next shot is "
+    "tried as normal."
 )
 
 # Switch read-back after a close: see Controller._confirm_switches.
@@ -1727,7 +1728,7 @@ class Controller:
                             + (f"Once they do, it takes the setup on within {within}, this notice "
                                "clears, and the room carries on as before." if not for_watering
                                else "Switch watering off" + (" and turn the rest off" if running else "")
-                               + f": within {within} the controller takes the change on and this "
+                               + f". Within {within} the controller takes the change on and this "
                                "notice clears. Then switch watering back on."),
                             room=room,
                         )
@@ -2136,7 +2137,7 @@ class Controller:
                     "integration. The controller app's own option still says "
                     f"{int(room.opt_lon)}:00-{int(room.opt_loff)}:00, which is used only when the "
                     "integration's hours can't be read and haven't been since the controller app "
-                    "started: set it to the same hours so that can't move lights-on. If the "
+                    "started. Set it to the same hours so that can't move lights-on. If the "
                     "integration's hours are wrong, change its Lights on hour and Lights off hour."
                     "\n\nSettings: number.crop_steering_lights_on_hour, number.crop_steering_lights_off_hour",
                     room=room,
@@ -2235,7 +2236,7 @@ class Controller:
                 "setting outside the engine's range",
                 "A setting is outside what the engine accepts, so the engine uses the nearest "
                 "allowed value instead. The setting itself accepts a wider range than the engine "
-                "does. Set it inside the range shown to clear this; where the detail compares two "
+                "does. Set it inside the range shown to clear this. Where the detail compares two "
                 "settings (a minimum above its maximum), change either one."
                 f"\n\nDetail: {w}",
                 room=room,
@@ -2385,7 +2386,7 @@ class Controller:
             )
             plan = (
                 "One valve waters this room's zones together, and this reading stays in the room's until "
-                f"it has stayed the same for {STILL_KEEP_MIN // 60} hours; after that they are watered on "
+                f"it has stayed the same for {STILL_KEEP_MIN // 60} hours. After that they are watered on "
                 "the others' readings."
                 if zone in still
                 else "One valve waters this room's zones together, so until it reads again they are "
@@ -2586,10 +2587,15 @@ class Controller:
                                       "ramp shows less. A pot size or plant count set larger than the substrate, "
                                       "or a probe under a dripper, reads this steep")
             if outcome == "suspect":
-                self._alert(f"auto_{room.slug}_z{zone}", "CS-404", "automatic targets paused",
-                            "Automatic adjustment of this zone's targets is paused, because this "
-                            f"morning's ramp didn't look right: {auto_setpoints.frozen_reason(learn)}. "
-                            "Watering carries on with the current targets, and the next morning's "
+                # Every ramp is judged, with Auto setpoints on or off. With it off there is nothing to pause.
+                why = auto_setpoints.frozen_reason(learn)
+                said = (f"Automatic adjustment of this zone's targets is paused, because this morning's "
+                        f"ramp didn't look right ({why})." if enabled else
+                        f"This morning's ramp didn't look right ({why}). Auto setpoints is off, so no "
+                        "target changes either way.")
+                self._alert(f"auto_{room.slug}_z{zone}", "CS-404",
+                            "automatic targets paused" if enabled else "this morning's ramp didn't look right",
+                            f"{said} Watering carries on with the current targets, and the next morning's "
                             "ramp is judged again. If the plants or the probe changed, the zone's Relearn "
                             "peak (Irrigation strategy → Auto setpoints) forgets the old peak.",
                             room=room, zone=zone)
@@ -2809,9 +2815,9 @@ class Controller:
             f"res_low_{room.slug}",
             "CS-704",
             "watering held, reservoir too low",
-            f"{why[:1].upper()}{why[1:]}, so no zone is watered from it: a pump that runs it dry loses "
-            f"its prime. It can't refill by itself now: {cannot}. Refill it (a test refill, in Settings "
-            "→ Rooms & hardware → Tests, or by hand); watering goes on by itself once it reads enough.",
+            f"{why[:1].upper()}{why[1:]}, so no zone is watered from it. A pump that runs it dry loses "
+            f"its prime. It can't refill by itself now ({cannot}). Refill it with a test refill (Settings "
+            "→ Rooms & hardware → Tests) or by hand. Watering goes on by itself once it reads enough.",
             room=room,
         )
         return f"reservoir too low: {why} ({cannot})"
@@ -2948,9 +2954,9 @@ class Controller:
             "CS-708",
             "a shot took far more from the reservoir than usual",
             f"{self._leak_words(what, start=True)}. Water may be escaping, from a burst line, a loose fitting "
-            "or a lateral off its clip: check the lines and fittings. "
+            "or a lateral off its clip. Check the lines and fittings. "
             + ("If the next shot does the same, watering in this room is held." if plan["leak_hold"]
-               else "Watering carries on: this room's leak check is set not to hold it."),
+               else "Watering carries on, because this room's leak check is set not to hold it."),
             room=room,
         )
 
@@ -2980,7 +2986,7 @@ class Controller:
         hold = room.batch.get("leak_hold") or {}
         last = ""
         if all(isinstance(hold.get(k), (int, float)) for k in ("litres", "took", "usual")):
-            last = f" The last: {self._leak_words(hold)}."
+            last = f" Most recently, {self._leak_words(hold)}."
         self._alert(
             f"leak_hold_{room.slug}",
             "CS-709",
@@ -3128,10 +3134,10 @@ class Controller:
                 f"batch_{room.slug}",
                 "CS-701",
                 "nutrient batch stopped part-way",
-                f"The nutrient batch ({was.get('stage') or 'no stage'}) stopped part-way, while "
-                f"{was.get('step')}: the controller app was stopped. Everything it had switched on was "
-                "switched off. Check the reservoir: how full it is, and which nutrients went in (Reservoir "
-                "page, last batch). Dose what is missing by hand, or empty and refill it and mix a new "
+                f"The nutrient batch ({was.get('stage') or 'no stage'}) stopped part-way while "
+                f"{was.get('step')}, because the controller app was stopped. Everything it had switched on "
+                "was switched off. Check how full the reservoir is and which nutrients went in (Feed → "
+                "Reservoir, last batch). Dose what is missing by hand, or empty and refill it and mix a new "
                 "batch.",
                 room=room,
             )
@@ -3177,7 +3183,7 @@ class Controller:
                     "reservoir level not reading",
                     f"The reservoir's level sensor ({res['distance']}) has read nothing for "
                     f"{missing} minutes. Watering carries on, but the controller can't tell how much is "
-                    "left: no refill starts, and nothing keeps the reservoir above its minimum. Check "
+                    "left. No refill starts, and nothing keeps the reservoir above its minimum. Check "
                     "the sensor.",
                     room=room,
                 )
@@ -3232,8 +3238,8 @@ class Controller:
             f"res_remind_{room.slug}",
             "CS-706",
             f"reservoir down to {pct:.0f}%, refill it",
-            f"The reservoir is down to {pct:.0f}%{held}: refill it by hand. {stop} It comes again "
-            f"each day it stays at or under {remind:g}%, and goes once it reads "
+            f"The reservoir is down to {pct:.0f}%{held}. Refill it by hand. {stop} This reminder comes "
+            f"again each day the reservoir stays at or under {remind:g}%, and goes once it reads "
             f"{remind + REMIND_CLEAR_PCT:g}%.",
             room=room,
         ):  # Home Assistant has it: not again today
@@ -3371,7 +3377,7 @@ class Controller:
                 "a nutrient batch could not start",
                 "A nutrient batch was "
                 + ("asked for" if requested else "due, the reservoir running short,")
-                + f" but could not start: {why}. Nothing was switched on. Once that is sorted, run a test "
+                + f" but could not start ({why}). Nothing was switched on. Once that is sorted, run a test "
                 "refill (Settings → Rooms & hardware → Tests)"
                 + (", or wait for the next automatic one." if not requested else "."),
                 room=room,
@@ -3815,6 +3821,8 @@ class Controller:
             f"{d['label'] or 'doser ' + str(d['doser'])} {d['given']:g} mL"
             for d in self._batch_doses(batch) if d["given"] is not None
         ) or "nothing"
+        # Said before the hardware hold below is latched. A switch is said to be off only once it reads
+        # back OFF (confirmed), and otherwise the hold (CS-301) names the one that does not.
         if did_not_fill:
             start, level = why
             self._batch_finish(room, now, "stopped: the reservoir did not fill")
@@ -3824,8 +3832,11 @@ class Controller:
                 "the reservoir did not fill",
                 "The fresh water ran for half its fill time, but the reservoir reads "
                 + ("nothing" if level is None else f"{level:.0f}%")
-                + f" (it started at {start:.0f}%): it is not filling. The fresh water was switched off "
-                f"and the pump never started, so nothing was mixed or dosed (refill {stage}). Watering "
+                + f" (it started at {start:.0f}%). It is not filling. "
+                + ("The fresh water was switched off and the pump never started" if confirmed else
+                   "The controller switched the fresh water off, but could not confirm it reads off, so "
+                   "it may still be running (the hardware hold, CS-301, names it). The pump never started")
+                + f", so nothing was mixed or dosed (refill {stage}). Watering "
                 "stays held while the reservoir is under its minimum. Check the water supply, the "
                 "fresh-water solenoid and the level sensor, then run a test refill (Settings → Rooms & "
                 "hardware → Tests).",
@@ -3837,10 +3848,12 @@ class Controller:
                 f"batch_{room.slug}",
                 "CS-701",
                 "nutrient batch stopped part-way",
-                f"The nutrient batch ({stage}) stopped part-way, while {where}: {why}. Everything it had "
-                f"switched on was switched off. Given so far: {given}. Check the reservoir: how full it "
-                "is and which nutrients went in. Dose what is missing by hand, or empty and refill it "
-                "and mix a new batch.",
+                f"The nutrient batch ({stage}) stopped part-way while {where}, because {why}. "
+                + ("Everything it had switched on was switched off." if confirmed else
+                   "The controller switched off everything it had on, but could not confirm every switch "
+                   "reads off, so one may still be running (the hardware hold, CS-301, names it).")
+                + f" Given so far: {given}. Check how full the reservoir is and which nutrients went "
+                "in. Dose what is missing by hand, or empty and refill it and mix a new batch.",
                 room=room,
             )
         if not confirmed:
@@ -4249,8 +4262,8 @@ class Controller:
         hw = room.hw
         if not hw["valves"].get(zone):
             return (
-                "no hardware mapped — set this zone's valve (and the pump and mainline, if the room "
-                "has them) in the PHASE Control integration (or the add-on `hardware` option)"
+                "no hardware mapped. Set this zone's valve (and the pump and main line, if the room "
+                "has them) in Settings → Rooms & hardware, or the app's `hardware` option"
             )
         plumbing = plumbing_hold(hw, room.zones)
         if plumbing:
@@ -4303,7 +4316,7 @@ class Controller:
                 "CS-707",
                 "watering held, recirculation on",
                 f"The reservoir's recirculation solenoid ({recirc}) is on, so a shot would only pump the "
-                "water back into the reservoir: no zone in this room is watered while it is on. The "
+                "water back into the reservoir. No zone in this room is watered while it is on. The "
                 "controller leaves it on, in case it is on for a reason, such as circulating the tank "
                 "by hand. Switch it off when you're done, and watering goes on by itself.",
                 room=room,
@@ -4366,7 +4379,7 @@ class Controller:
     def _readings(room, zone, snap):
         """A zone's readings in the log, and its water today: "VWC 61.2% · EC 2.9 · 5.3 L today"."""
         vwc = "no probe reading" if snap is None else f"VWC {snap.vwc:.1f}%"
-        ec = "" if snap is None else " · EC —" if snap.ec is None else f" · EC {snap.ec:.1f}"
+        ec = "" if snap is None else " · no EC reading" if snap.ec is None else f" · EC {snap.ec:.1f}"
         water = float(room.state.get(zone, {}).get("daily_vol") or 0.0)
         return f"{vwc}{ec} · {water:.1f} L today"
 
@@ -4449,7 +4462,7 @@ class Controller:
         except (TypeError, ValueError):
             return _probe_why("CS-102", f"This zone's moisture sensor reads '{v}', which isn't a number, so the controller has no reading to steer by.")
         if not math.isfinite(f) or f < lo or f > hi:
-            return _probe_why("CS-103", f"This zone's moisture sensor reads {v}, which can't be a moisture reading ({lo:g}–{hi:g}%), so the controller ignores it.")
+            return _probe_why("CS-103", f"This zone's moisture sensor reads {v}, which can't be a moisture reading ({lo:g}-{hi:g}%), so the controller ignores it.")
         try:
             ts = datetime.fromisoformat(str(lu).replace("Z", "+00:00"))
             age_min = (datetime.now(timezone.utc) - ts).total_seconds() / 60.0
@@ -4460,7 +4473,7 @@ class Controller:
         if age_min is not None and age_min < -1.0:  # _read_sensor: age < -60 s
             return _probe_why("CS-102", (
                 f"This zone's moisture reading is stamped {-age_min:.0f} minutes in the future, so "
-                "the controller can't trust it: Home Assistant's clock and this app's clock disagree."
+                "the controller can't trust it. Home Assistant's clock and this app's clock disagree."
             ))
         if age_min is None:
             return _probe_why("CS-102", "This zone's moisture sensor has no valid time for its last reading, so the controller has no reading to steer by.")
@@ -4481,7 +4494,7 @@ class Controller:
         )
         if ec is not None and f >= top:
             return _probe_why("CS-101", (
-                f"{stayed}, but its EC has kept changing, so the probe is probably still working: "
+                f"{stayed}, but its EC has kept changing, so the probe is probably still working. "
                 f"{f:g}% is the top of its scale, which a probe reads sitting in water, or reading wetter "
                 "than it was calibrated for."
             ), _WORKING_ADVICE["top"])
@@ -4721,13 +4734,15 @@ class Controller:
             "CRITICAL hardware fault, watering stopped",
             f"{self._fault_words(room.hardware_fault)}.\n\nA pump or valve did not confirm it had "
             "switched OFF, so watering is stopped on this hardware and in every room that shares "
-            f"it. Switch watering off ({room.enable_flag}) in each of those rooms, then check that "
-            "switch at the device and in Home Assistant. The hold clears by itself within a minute "
-            "once every pump and valve reads OFF; then switch watering back on."
+            f"it. Switch watering off ({room.enable_flag}) in each of those rooms, then check the "
+            "switch named above at the device and in Home Assistant. The hold clears by itself within "
+            "a minute once watering is off in each of those rooms and every pump, valve and doser in "
+            "them reads OFF. A switch that reads unavailable or unknown keeps the hold. Then switch "
+            "watering back on."
             + (
                 ""
                 if saved
-                else " THE FAULT COULD NOT BE SAVED: do not restart the controller before it is repaired."
+                else " THE FAULT COULD NOT BE SAVED. Do not restart the controller before it is repaired."
             ),
             room=room,
         )
@@ -4840,9 +4855,10 @@ class Controller:
                     "CRITICAL, an interrupted shot's hardware is still ON",
                     f"A shot that started {rec['started']} never finished cleanly (the controller "
                     "stopped or lost Home Assistant part-way through, or a switch did not confirm OFF "
-                    "at the end of it). What it opened was switched off and still does not read OFF, "
-                    "so water may still be running. The controller tries again every "
-                    f"loop.\n\nStill ON: {', '.join(close)}",
+                    "at the end of it). What it opened was switched off, but at least one switch still "
+                    "does not read OFF, so water may still be running. The hardware hold (CS-301) names "
+                    "it. The controller tries again every "
+                    f"loop.\n\nSwitched off: {', '.join(close)}",
                     room=room,
                     zone=zone,
                 )
@@ -4856,7 +4872,7 @@ class Controller:
                 f"A shot that started {rec['started']} never finished, and what it opened can't be "
                 "read (or Home Assistant gives no time for its last change, or no history since the "
                 "shot began), so the controller can't tell whether a person has switched it since. It leaves it alone and checks "
-                "again every loop. Check it now and switch it off by hand if water is running: once "
+                "again every loop. Check it now and switch it off by hand if water is running. Once "
                 "it can be read, the controller switches off only what it can prove this shot "
                 "opened, and leaves anything else on for you to deal with."
                 f"\n\nCan't be read: {', '.join(unsure)}",
@@ -5067,7 +5083,7 @@ class Controller:
                 else f"its valve {by} was switched OFF by something other than this controller")
         outcome = " ".join(
             ([f"Switched off {', '.join(close)}."] if close else [])
-            + ([f"Left {', '.join(left)} on: a hold owns it now."] if left else [])
+            + ([f"Left {', '.join(left)} on, because a hold owns it now."] if left else [])
         ) or "Nothing it had opened was still on."
         self._say(room, zone, f"shot cut short after {open_s:.1f} of {duration_s:.0f} s: {what}. {outcome}")
         self._alert(
@@ -5512,8 +5528,9 @@ class Controller:
                     "CS-204",
                     "shot size can't be worked out, not watering",
                     "To size a shot the controller needs this zone's pot size (litres per plant), "
-                    "plant count, drippers per plant and dripper flow, and one of them is missing, "
-                    "zero or unreadable. Set them in Settings → Rooms & hardware.",
+                    "plant count, drippers per plant and dripper flow. Its pot size, drippers per plant "
+                    "or dripper flow is zero or less, or isn't a number. Set them in Settings → Rooms & "
+                    "hardware.",
                     room=room,
                     zone=zone,
                 )
@@ -5533,8 +5550,8 @@ class Controller:
                     "shot shortened to the safety limit",
                     f"The planned shot would run {int(raw_dur)} seconds, longer than the room's "
                     f"{int(max_dur)}-second limit, so it runs for {int(max_dur)} seconds and delivers "
-                    "less than planned. Check this zone's pot size and dripper flow; if they are "
-                    "right, raise the maximum shot length.",
+                    "less than planned. Check this zone's pot size and dripper flow. If they are "
+                    "right, raise the room's Longest shot.",
                     room=room,
                     zone=zone,
                 )
@@ -5577,12 +5594,12 @@ class Controller:
                     f"block_{room.slug}_z{zone}",
                     "CS-206",
                     "root-zone EC too high, not watering",
-                    "Root-zone EC is above this zone's maximum, and a flush can't bring it down "
-                    "right now (the cube is already saturated, or the root zone is no saltier than "
-                    "the feed: the Feed EC of the feed recipe in use, or 3.0 mS/cm without one), so "
-                    "the controller holds the zone: no shot runs, the overnight emergency shot and "
-                    "the no-water-for-hours safety shot included. The hold lifts by itself once a "
-                    "flush could help; if the plants may dry out first, check the EC probe and the "
+                    "Root-zone EC is at or above this zone's maximum, and a flush can't bring it down "
+                    "right now. Moisture is within 2 points of Full saturation, or the root zone is no "
+                    "saltier than the feed (the Feed EC of the feed recipe in use, or 3.0 mS/cm without "
+                    "one). So the controller holds the zone, and no shot runs, the overnight emergency "
+                    "shot and the no-water-for-hours safety shot included. The hold lifts by itself once "
+                    "a flush could help. If the plants may dry out first, check the EC probe and the "
                     "recipe's Feed EC now."
                     f"\n\nDetail ({st['phase']}): {reason}",
                     room=room,
@@ -5610,12 +5627,13 @@ class Controller:
             "daily water limit reached",
             (
                 "This zone has had its daily water limit. It has no usable moisture reading, so "
-                "every shot it gets is copied or timed and none is exempt: it gets no more water "
+                "every shot it gets is copied or timed and none is exempt. It gets no more water "
                 "until lights-on starts the next day, the overnight emergency shot included. Check "
                 "its probe (this zone's moisture notification says what is wrong)."
                 if blind
-                else "This zone has had its daily water limit, so routine top-ups, EC-correction "
-                "shots and any additional runoff after the ramp's peak stop until lights-on starts "
+                else "This zone has had its daily water limit, so routine top-ups, the overnight shots "
+                "that hold the dryback target, EC-correction shots and any additional runoff after the "
+                "ramp's peak stop until lights-on starts "
                 "the next day. The ramp up to its peak, the overnight emergency shot, the "
                 "no-water-for-hours safety shot and high-EC flushes still run."
             )
@@ -5659,9 +5677,9 @@ class Controller:
                 "settings missing, running on built-in values",
                 "These settings can't be read in Home Assistant, so the engine uses its built-in "
                 "values for them"
-                + (f", {' and '.join(key)} included. Keep the engine off until they are back"
+                + (f", {' and '.join(key)} included. Keep the room on Watching only until they are back"
                    if key else ". Check those values suit this room")
-                + ": reload the integration, and if Repairs lists settings that are not where the "
+                + ". Reload the integration, and if Repairs lists settings that are not where the "
                 "controller looks, follow code CS-605.\n\n"
                 + "\n".join(persistent[:20]),
             )
@@ -5913,9 +5931,9 @@ class Controller:
                     f"ec_unknown_{room.slug}_z{zone}",
                     "CS-104",
                     "root-zone EC not available",
-                    "There is no usable root-zone EC reading for this zone: it is missing, "
+                    "There is no usable root-zone EC reading for this zone. It is missing, "
                     f"unavailable, out of range, or hasn't changed for {EC_STILL_KEEP_MIN // 60} hours. "
-                    "Watering carries on by moisture alone; EC-based shot sizing and EC learning are "
+                    "Watering carries on by moisture alone. EC-based shot sizing and EC learning are "
                     "paused, and salt build-up can't be checked or flushed."
                     f"\n\nSensor: {self._fused_id(room.prefix, 'ec', zone, room.zones[zone].get('ec'))}",
                     room=room,
@@ -6039,9 +6057,11 @@ class Controller:
                     Reason("FALLBACK schedule (no live probe)", "blind_fallback"),
                 )
                 plan = (
-                    "Until it reads normally again, this zone is watered on a timer while the engine "
-                    f"is on: one shot every {int(self.blind_fallback_min)} minutes, within its daily "
-                    "water limit. Phase changes that go by moisture wait for the probe."
+                    "Until it reads normally again, this zone is watered on a timer while the room is "
+                    f"Steering. It gets one shot every {int(self.blind_fallback_min)} minutes, day and "
+                    "night, each the size of its maintenance shot, until its daily water limit is spent. "
+                    "An irrigation strategy's hold doesn't stop them. Phase changes that go by moisture "
+                    "wait for the probe."
                 )
             # Re-alert each tick — _alert's 30-min debounce throttles it to a repeating
             # reminder so a dead probe can't sit unnoticed (the silent-freeze lesson). Why it
@@ -6331,7 +6351,7 @@ class Controller:
                 (
                     fired[0]
                     if fired
-                    else held[0] if held else blind[0] if blind else "Holding — all zones in band"
+                    else held[0] if held else blind[0] if blind else "Holding, all zones in band"
                 )[:255],
                 {"fired": fired, "blocked": held, "blind": blind},
             )
@@ -6540,9 +6560,10 @@ class Controller:
                 st = room.state[z]
                 mss = self._minutes_since_shot(st, now)
                 ago = "never" if mss > 1e8 else f"{mss/60:.1f}h"
-                vwc = f"{d['vwc']:.0f}%" if d["vwc"] is not None else "—"
-                ec = f"{d['ec']:.1f}" if d["ec"] is not None else "—"
-                fc = f"{st['peak']:.0f}" if st.get("peak") else "—"
+                # A reading or peak not known yet is said in words, never a dash.
+                vwc = f"VWC {d['vwc']:.0f}%" if d["vwc"] is not None else "no VWC"
+                ec = f"EC {d['ec']:.1f}" if d["ec"] is not None else "no EC"
+                fc = f" (FC≈{st['peak']:.0f})" if st.get("peak") else ""
                 water = f"{st['daily_vol']:.1f}L day"
                 if per_plant:  # each plant's share; a zone without a plant count stays in litres
                     plants = self._zone_num(room, z, "plant_count", 0)
@@ -6554,7 +6575,7 @@ class Controller:
                 # ≈, never ~: Home Assistant shows the notification as Markdown, where the text between
                 # two tildes is struck through, from the first zone's peak to the next zone's.
                 lines.append(
-                    f"{indent}Z{z} {d['phase']}: VWC {vwc} EC {ec} (FC≈{fc}) | {water} | last {ago}"
+                    f"{indent}Z{z} {d['phase']}: {vwc} {ec}{fc} | {water} | last {ago}"
                 )
                 if predictions and z in waiting:
                     upcoming = next_text(*waiting[z])
@@ -6624,8 +6645,8 @@ class Controller:
                 f"The controller app's clock is on UTC{off_h:+.1f}h, but Home Assistant is set to "
                 f"{ha_tz} (UTC{ha_off:+.1f}h). Lights on and off, dryback and the daily reset all go "
                 "by the app's clock, so the whole grow-day is shifted by the difference. Update or "
-                "rebuild the controller app; if it stays, check the time zone under Settings → "
-                "System → General.",
+                "rebuild the controller app. If it stays, check the time zone under Settings → "
+                "System → General, then restart the app, which checks this only as it starts.",
             )
         else:
             log(f"timezone: matches Home Assistant ({ha_tz})")

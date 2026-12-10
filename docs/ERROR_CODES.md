@@ -12,9 +12,9 @@ Most notifications are raised again, at most every 30 minutes, for as long as th
 and after 5 minutes when their code changes. A few are said once: CS-301 once per fault
 (dismissing it does not clear the hold), CS-403 once each time the controller app starts and
 CS-405 at start-up. Most stay in Home Assistant until you dismiss them, even after their cause
-has gone; the controller withdraws CS-201, CS-308 and CS-309 itself, and switching a room's
+has gone. The controller withdraws CS-201, CS-308 and CS-309 itself, and switching a room's
 *Room Active* off clears its notifications.
-A room whose *Room Active* switch is off (nothing growing) raises no watering notifications; a
+A room whose *Room Active* switch is off (nothing growing) raises no watering notifications. A
 setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still reported.
 
 | Codes | About |
@@ -25,7 +25,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 | CS-4xx | **Settings**: A setting is missing, out of range, or read from somewhere new. |
 | CS-5xx | **Checks across zones**: Advice from comparing a room's zones. |
 | CS-6xx | **Repairs cards**: Raised by the integration, under Settings → Repairs. |
-| CS-7xx | **Reservoir and nutrient batches**: The room's reservoir: its level, and the refills the controller fills, mixes and doses. |
+| CS-7xx | **Reservoir and nutrient batches**: The room's reservoir level, and the refills the controller fills, mixes and doses. |
 
 ## All codes
 
@@ -68,7 +68,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 | [CS-701](#cs-701) | Nutrient batch stopped part-way | Warning | Notification |
 | [CS-702](#cs-702) | The reservoir did not fill | Warning | Notification |
 | [CS-703](#cs-703) | A nutrient batch could not start | Warning | Notification |
-| [CS-704](#cs-704) | Watering held, reservoir too low | Critical | Notification |
+| [CS-704](#cs-704) | Watering held, reservoir too low | Warning | Notification |
 | [CS-705](#cs-705) | Reservoir level not reading | Warning | Notification |
 | [CS-706](#cs-706) | Reservoir low, refill it | Information | Notification |
 | [CS-707](#cs-707) | Watering held, recirculation on | Warning | Notification |
@@ -85,12 +85,12 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** The zone's moisture reading has stayed exactly the same for too long to steer by. A probe can hold still for an hour or more on a quiet night, or in a cube whose plant is too small to drink much, so the controller keeps steering by a still reading for up to 2 hours. A reading of 100%, or one under the rescue level, counts for 20 minutes only. So, in a zone with a valve of its own, does one that hasn't moved in the 20 minutes after a shot. The notification says what the zone's EC did meanwhile. Moisture and EC come from one probe in most rooms, so an EC that kept changing means the probe is probably still working, its moisture steady or, at 100%, stuck at the top of its scale.
 
-**Watering meanwhile.** Carries on without the probe while the engine is on. If another zone in the room has a working probe, this zone gets the same shots as that zone. Otherwise it gets one shot every 90 minutes (the app's blind_fallback_min option), within its daily water limit. Phase changes that go by moisture wait until the reading moves. In a room whose one valve waters every zone, the room is watered on its other zones' readings instead.
+**Watering meanwhile.** Carries on without the probe while the room is Steering. If another zone in the room has a working probe, this zone gets the same shots as that zone. Otherwise it gets one shot every 90 minutes, day and night, each the size of its maintenance shot, until its daily water limit is spent. An irrigation strategy's hold (CS-606) doesn't stop these timer shots. Phase changes that go by moisture wait until the reading moves. In a room whose one valve waters every zone, the room is watered on its other zones' readings instead.
 
 **Likely causes**
 
-- No plant in the cube, or a plant too small to drink much yet: nothing takes water out, so the number never moves. Expected on a bench test or a new install.
-- A quiet night: with the lights off the plants drink little, and a probe can read the same for an hour or more.
+- No plant in the cube, or a plant too small to drink much yet. Nothing takes water out, so the number never moves. Expected on a bench test or a new install.
+- A quiet night. With the lights off the plants drink little, and a probe can read the same for an hour or more.
 - The probe has been pulled out of the cube, or is lying in a tray.
 - The cube is soaked and the probe is pinned at its highest reading.
 - The probe's own integration has stopped updating and keeps showing its last value.
@@ -98,12 +98,13 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- With no plant in, or a plant not yet drinking: nothing to fix. Watering goes back to normal by itself once the reading changes; the notification stays until you dismiss it.
-- If the room is empty, switch its Room Active switch off: an empty room gets no watering and no notifications until it is switched back on.
+- With no plant in, or a plant not yet drinking, there is nothing to fix. Watering goes back to normal by itself once the reading changes. The notification stays until you dismiss it.
+- If the zone shouldn't get timer shots meanwhile (nothing planted in it, say), pause it with Pause zone scheduling. A paused zone gets no water at all.
+- If the room is empty, set it to Room off in the pill on the Overview. A room that is off gets no watering and no notifications until it is switched back on.
 - Check the probe is pushed fully into the cube.
 - If the notification says the zone was watered and the reading didn't move, check the dripper on the probe's cube runs, and that the probe is pushed in and connected.
 - If the notification says the zone's EC kept changing and the reading is 100%, check the probe isn't sitting in water or run-off, and that it is calibrated for the substrate.
-- Open the sensor's history in Home Assistant. A flat line for hours while plants are drinking means the probe or its integration has stopped: reconnect or restart it.
+- Open the sensor's history in Home Assistant. A flat line for hours while plants are drinking means the probe or its integration has stopped. Reconnect or restart it.
 
 <a id="cs-102"></a>
 
@@ -113,11 +114,11 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** The zone's moisture sensor reads 'unavailable' or 'unknown', isn't a number, can't be found in Home Assistant at all, or carries a time in the future. The notification says which.
 
-**Watering meanwhile.** For its first 15 minutes out the zone waits: a probe back within that is a blip (Home Assistant restarting, a sensor reconnecting), so nothing is watered or notified. Then it carries on without the probe while the engine is on: the same shots as a zone whose probe is working, or one shot every 90 minutes (the app's blind_fallback_min option) within the daily water limit if there is none. Phase changes that go by moisture wait for the probe. The room's line on the Overview says No moisture reading, which zones and how they are watered meanwhile, and Coming up lists the next timer shot.
+**Watering meanwhile.** For its first 15 minutes out the zone waits. A probe back within that is a blip (Home Assistant restarting, a sensor reconnecting), so nothing is watered or notified. Then, while the room is Steering, it gets the same shots as a zone whose probe is working. With none, it gets one shot every 90 minutes, day and night, each the size of its maintenance shot, until its daily water limit is spent. An irrigation strategy's hold (CS-606) doesn't stop these timer shots. Phase changes that go by moisture wait for the probe. The room's line on the Overview says No moisture reading, which zones and how they are watered meanwhile, and Coming up lists the next timer shot.
 
 **Likely causes**
 
-- The probe is offline: no power, a flat battery, or out of Wi-Fi or Zigbee range.
+- The probe is offline (no power, a flat battery, or out of Wi-Fi or Zigbee range).
 - Home Assistant restarted and the probe's integration took more than 15 minutes to load.
 - The probe was renamed or removed, so the sensor mapped to the zone no longer exists.
 - Home Assistant's clock is ahead of the controller app's, so the reading looks as if it comes from the future (the notification says so).
@@ -142,7 +143,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 **Likely causes**
 
 - The probe is faulty or badly calibrated.
-- The sensor mapped to the zone isn't a moisture percentage: a raw count, a voltage, or a different reading from the same device.
+- The sensor mapped to the zone isn't a moisture percentage (a raw count, a voltage, or a different reading from the same device).
 
 **Suggested fixes**
 
@@ -155,9 +156,9 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** There is no usable root-zone EC reading for the zone: it is missing, unavailable, out of range, or hasn't changed for 6 hours. A root-zone EC holds still for hours, and some probes report it in coarse steps, so it may stay the same that long and still count; moisture only 20 minutes.
+**What it means.** There is no usable root-zone EC reading for the zone. It is missing, unavailable, out of range, or hasn't changed for 6 hours. A root-zone EC holds still for hours, and some probes report it in coarse steps, so it may stay the same that long and still count. A moisture reading that hasn't changed counts for up to 2 hours (CS-101).
 
-**Watering meanwhile.** Carries on by moisture alone. EC-based shot sizing and EC learning are paused, and salt build-up can't be checked or flushed. The notification goes by itself once the EC reads again.
+**Watering meanwhile.** Carries on by moisture alone. EC-based shot sizing and EC learning are paused, and salt build-up can't be checked or flushed. The notification comes back every 30 minutes until the EC reads again, then goes by itself. In a zone with no EC probe mapped, it keeps coming back until one is.
 
 **Likely causes**
 
@@ -166,7 +167,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- Map an EC probe to the zone in PHASE Control → Settings → Rooms & hardware, if the zone has one.
+- Map the zone's EC probe, its pore-water EC (pwEC), in PHASE Control → Settings → Rooms & hardware, if the zone has one.
 - Check the probe is online and its reading moves.
 
 ## Watering held (CS-2xx)
@@ -190,7 +191,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 **Suggested fixes**
 
 - Switch watering off (Watching only) and turn off anything else the notification lists.
-- Wait for the notification to clear: the controller takes the change on within a minute.
+- Wait for the notification to clear. The controller takes the change on within a minute.
 - Switch watering back on (Start steering on the Overview).
 
 <a id="cs-202"></a>
@@ -199,7 +200,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** The room was set up as having a pump (or a main-line valve) and none is mapped, or the other way round; or its zones' valves don't fit its plumbing: two zones on one valve where each should have its own, or zones on different valves where one valve waters them all. Rather than open a valve with no pump behind it, count a shot that delivered nothing, or water zones once for each zone on one valve, the controller holds.
+**What it means.** The room was set up as having a pump (or a main-line valve) and none is mapped, or the other way round. Or its zones' valves don't fit its plumbing, with two zones on one valve where each should have its own, or zones on different valves where one valve waters them all. Rather than open a valve with no pump behind it, count a shot that delivered nothing, or water zones once for each zone on one valve, the controller holds.
 
 **Watering meanwhile.** Nothing in the room is watered until they agree.
 
@@ -214,7 +215,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 **Suggested fixes**
 
 - In PHASE Control → Settings → Rooms & hardware, map the missing switch, or change the plumbing to what the room really has. The detail in the notification says which.
-- Zones that one valve waters together: set the plumbing to a pump, then one valve for all the zones, and map that valve once. Otherwise give each zone its own valve.
+- For zones that one valve waters together, set the plumbing to a pump, then one valve for all the zones, and map that valve once. Otherwise give each zone its own valve.
 - If it names a layout the controller doesn't know, update the controller app.
 - The hold clears by itself once the corrected setup is taken on (see CS-201).
 
@@ -224,7 +225,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** The room's maximum shot length must be a number of at least 5 seconds, and it isn't. A value set here is never replaced by a default, because a default could flood a room. Only when neither Maximum shot duration setting exists at all (an older install, or one whose ids have moved, CS-605) does the controller use 900 seconds, without this notification.
+**What it means.** The room's Longest shot must be a number of at least 5 seconds, and it isn't. A value set here is never replaced by a default, because a default could flood a room. Only when the room has no Longest shot setting at all, under either of its ids (an older install, or one whose ids have moved, CS-605), does the controller use 900 seconds, without this notification.
 
 **Watering meanwhile.** No shot is started in the room.
 
@@ -236,8 +237,8 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 **Suggested fixes**
 
 - Check the PHASE Control integration is loaded (Settings → Devices & services).
-- Set Maximum shot duration to at least 5 seconds.
-- If Repairs shows CS-605, follow it: until the setting is back where the controller looks, shots are capped at 900 seconds.
+- Set Longest shot (Irrigation strategy → Today, under Safety) to at least 5 seconds.
+- If Repairs shows CS-605, follow it. Until the setting is back where the controller looks, shots are capped at 900 seconds.
 
 <a id="cs-204"></a>
 
@@ -245,7 +246,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** The controller sizes every shot from the zone's pot size (litres per plant), plant count, drippers per plant and dripper flow. One of them is set to zero or less, or to something that isn't a number, so it can't tell how long to run. A setting that is missing or reads 'unavailable' doesn't cause this: the controller uses its built-in values instead (CS-402).
+**What it means.** The controller sizes every shot from the zone's pot size (litres per plant), plant count, drippers per plant and dripper flow. Pot size, drippers per plant or dripper flow is set to zero or less, or to something that isn't a number, so it can't tell how long to run. A setting that is missing or reads 'unavailable' doesn't cause this. The controller uses its built-in value for it instead (CS-402).
 
 **Watering meanwhile.** The zone is not watered.
 
@@ -265,13 +266,13 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Information · Notification*
 
-**What it means.** The zone has had its daily water limit (max daily volume), counted from lights-on. A shot that would cross it gets only what is left; once too little is left for the shortest shot, routine shots stop.
+**What it means.** The zone has had its Daily water limit, counted from lights-on. A shot that would cross it gets only what is left. Once too little is left for the shortest shot, routine shots stop.
 
-**Watering meanwhile.** Routine top-ups, the overnight shots that hold the dryback target, EC-correction shots and any additional runoff after the ramp's peak stop until lights-on starts the next day. The ramp up to its peak, the overnight emergency shot, the no-water-for-hours safety shot and high-EC flushes still run. The exception is a zone with no usable moisture reading (CS-101, CS-102, CS-103): every shot it gets is copied or timed and none is exempt, so it gets no more water at all until lights-on, the overnight emergency shot included. Its notification says so.
+**Watering meanwhile.** Routine top-ups, the overnight shots that hold the dryback target, EC-correction shots and any additional runoff after the ramp's peak stop until lights-on starts the next day. The ramp up to its peak, the overnight emergency shot, the no-water-for-hours safety shot and high-EC flushes still run. The exception is a zone with no usable moisture reading (CS-101, CS-102, CS-103). Every shot it gets is copied or timed and none is exempt, so it gets no more water at all until lights-on, the overnight emergency shot included. Its notification says so.
 
 **Likely causes**
 
-- The plants really are using that much: the limit is too low for their size.
+- The plants really are using that much, and the limit is too low for their size.
 - Shots are delivering more than planned (dripper flow set lower than it really is), so the limit is reached early.
 - The probe keeps reading dry, so the controller keeps asking for water (a probe in a dry spot, or water not reaching it).
 
@@ -279,7 +280,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - Do a catch test to check the real flow, and correct the dripper flow setting.
 - Check the probe is in the cube and the drippers reach it.
-- Raise the zone's max daily volume only once the above are right.
+- Raise the zone's Daily water limit only once the above are right.
 
 <a id="cs-206"></a>
 
@@ -287,15 +288,15 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** Root-zone EC is above the zone's maximum, and a flush can't bring it down right now: the cube is already saturated, or the root zone is no saltier than the feed: the Feed EC of the feed recipe in use (Feed → Reservoir), or 3.0 mS/cm without one.
+**What it means.** Root-zone EC is at or above the zone's maximum, and a flush can't bring it down right now. Moisture is within 2 points of Full saturation, or the root zone is no saltier than the feed (the Feed EC of the feed recipe in use, on Feed → Reservoir, or 3.0 mS/cm without one).
 
-**Watering meanwhile.** The zone is held: no shot runs, the overnight emergency shot and the no-water-for-hours safety shot included, and the urgent CS-207 is not raised for it. The hold lifts by itself once a flush could help (the cube drying back, or a weaker feed) or EC falls under the maximum.
+**Watering meanwhile.** The zone is held. No shot runs, the overnight emergency shot and the no-water-for-hours safety shot included, and the urgent CS-207 is not raised for it. The hold lifts by itself once a flush could help (the cube drying back, or a weaker feed) or EC falls under the maximum.
 
 **Likely causes**
 
-- The cube is at field capacity, so more water would only run off.
+- The cube is full, so more water would only run off.
 - The zone's Full saturation setting is lower than the cube really reaches, so the controller takes it as saturated.
-- The feed recipe in use gives a Feed EC as high as the root zone's: watering with that feed can't bring EC down.
+- The feed recipe in use gives a Feed EC as high as the root zone's, so watering with that feed can't bring EC down.
 - The EC probe reads high (calibration, or a probe that has dried out).
 
 **Suggested fixes**
@@ -310,22 +311,22 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** The zone is below its watering trigger and hasn't been watered for longer than its watchdog time (3 hours by default), but something is blocking every shot. The notification names what is blocking.
+**What it means.** The zone is below its maintenance trigger and hasn't been watered for longer than its Watchdog interval (3 hours by default), but something is blocking every shot. It is checked only while the lights are on, for a zone with a moisture reading, and with a Watchdog interval above 0. The notification names what is blocking.
 
 **Watering meanwhile.** Blocked, by the reason the notification names.
 
 **Likely causes**
 
-- The room is Watching only: its watering switch is off, and the notification says Blocked by: watering off (Watching only). On a new install this is expected: the reminder is that nothing will be watered until the room is set to Steering.
+- The room is Watching only. Its watering switch is off, and the notification says Blocked by: watering off (Watching only). On a new install this is expected. The reminder is that nothing will be watered until the room is set to Steering.
 - Home Assistant cannot read the room's watering switch (Blocked by: watering switch unavailable). The controller treats that as off.
 - The zone is switched off, or manual override is on.
-- A hold: a setup change waiting (CS-201), plumbing that disagrees (CS-202), a hardware fault (CS-301), or an external hold (dosing, a fill, a flush). An irrigation strategy's hold (CS-606) does not stop this safety shot.
+- A hold, such as a setup change waiting (CS-201), plumbing that disagrees (CS-202), a hardware fault (CS-301), the reservoir too low (CS-704), recirculation on (CS-707) or an external hold (dosing, a fill, a flush). An irrigation strategy's hold (CS-606) does not stop this safety shot.
 
 **Suggested fixes**
 
 - Read 'Blocked by' in the notification and deal with that.
 - If the room is Watching only on purpose, water by hand. Otherwise press Start steering… under its Not watering line on the Overview.
-- If nothing is growing, set the room to Room off in the pill on the Overview: an empty room gets no watering and no notifications.
+- If nothing is growing, set the room to Room off in the pill on the Overview. A room that is off gets no watering and no notifications.
 
 ## Pumps and valves (CS-3xx)
 
@@ -335,7 +336,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** A pump or valve did not confirm it had switched OFF: after a shot, after a shot was cancelled before its water started (CS-302, CS-303, CS-304), after a shot something else cut short (CS-307), or while an interrupted shot was being closed (CS-308). It may still be running. The notification, the room's alert on the Overview and the zone's status name the switch and what it read: still ON, unavailable or unknown, or that Home Assistant returned an error when it was switched off. The controller latches a hold on that hardware, remembered across restarts.
+**What it means.** A pump, valve, solenoid or doser did not confirm it had switched OFF. That can happen after a shot, after a shot was cancelled before its water started (CS-302, CS-303, CS-304), after a shot something else cut short (CS-307), while an interrupted shot was being closed (CS-308), or as a refill stopped (CS-701, CS-702). It may still be running. The notification, the room's alert on the Overview and the zone's status name the switch and what it read (still ON, unavailable or unknown), or say that Home Assistant returned an error when it was switched off. The controller latches a hold on that hardware, remembered across restarts. While Home Assistant isn't answering, nothing is latched. The controller checks the switches again once it is back.
 
 **Watering meanwhile.** Stopped on that hardware, in every room that shares it, until the hold is cleared.
 
@@ -344,15 +345,15 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 - The switch's device went offline in the middle of a shot.
 - A relay or valve is stuck on.
 - The switch reports its state late, or not at all.
-- Home Assistant was restarting or unreachable when the controller switched it off.
+- Home Assistant returned an error when the controller switched it off.
 
 **Suggested fixes**
 
 - Check the switch it names, and the plumbing, now. Switch it off by hand if water is running.
 - Switch watering off in this room and in every room that shares the hardware.
-- The hold clears within a minute once every pump and valve reads OFF; then switch watering back on.
+- The hold clears within a minute once watering is off in each of those rooms and every pump, valve and doser in them reads OFF. A switch that reads unavailable or unknown, a watering switch included, keeps the hold. Then switch watering back on.
 - If the notification says the fault could not be saved, do not restart the controller until it is repaired.
-- The notification is said once per fault, not every 30 minutes, and dismissing it does not clear the hold: check the hardware even if the card is gone.
+- The notification is said once per fault, not every 30 minutes, and dismissing it does not clear the hold. Check the hardware even if the card is gone.
 
 <a id="cs-302"></a>
 
@@ -362,12 +363,12 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** Home Assistant returned an error when the controller switched the pump on.
 
-**Watering meanwhile.** That shot was cancelled and not counted. The controller switches off the pump, main line and valve and checks they read OFF: if it can't confirm that (Home Assistant unreachable, or a switch offline), it latches a hardware hold (CS-301) and nothing on that hardware is watered until the hold is cleared. Otherwise the next shot is tried as normal.
+**Watering meanwhile.** That shot was cancelled and not counted. The controller switches off the pump, main line and valve and checks they read OFF. If one doesn't (it is offline, or still on), it latches a hardware hold (CS-301), and nothing on that hardware is watered until the hold is cleared. While Home Assistant isn't answering it latches nothing, and checks the switches again once Home Assistant is back. Otherwise the next shot is tried as normal.
 
 **Likely causes**
 
 - Home Assistant could not be reached (restarting, or a network fault), or returned an error for the command.
-- A switch that reads 'unavailable' doesn't raise this: no shot starts while any switch on its feed path reads neither on nor off. The zone's status names the offline switch, and the zone is watered once it reads again.
+- A switch that reads 'unavailable' doesn't raise this. No shot starts while any switch on its feed path reads neither on nor off. The zone's status names the offline switch, and the zone is watered once it reads again.
 
 **Suggested fixes**
 
@@ -383,12 +384,12 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** Home Assistant returned an error when the controller switched the main-line valve on. The controller then switched off what the shot may have opened.
 
-**Watering meanwhile.** That shot was cancelled and not counted. The controller switches off the pump, main line and valve and checks they read OFF: if it can't confirm that (Home Assistant unreachable, or a switch offline), it latches a hardware hold (CS-301) and nothing on that hardware is watered until the hold is cleared. Otherwise the next shot is tried as normal.
+**Watering meanwhile.** That shot was cancelled and not counted. The controller switches off the pump, main line and valve and checks they read OFF. If one doesn't (it is offline, or still on), it latches a hardware hold (CS-301), and nothing on that hardware is watered until the hold is cleared. While Home Assistant isn't answering it latches nothing, and checks the switches again once Home Assistant is back. Otherwise the next shot is tried as normal.
 
 **Likely causes**
 
 - Home Assistant could not be reached (restarting, or a network fault), or returned an error for the command.
-- A switch that reads 'unavailable' doesn't raise this: no shot starts while any switch on its feed path reads neither on nor off. The zone's status names the offline switch, and the zone is watered once it reads again.
+- A switch that reads 'unavailable' doesn't raise this. No shot starts while any switch on its feed path reads neither on nor off. The zone's status names the offline switch, and the zone is watered once it reads again.
 
 **Suggested fixes**
 
@@ -404,12 +405,12 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** Home Assistant returned an error when the controller switched the zone's valve on. The controller then switched off what the shot may have opened.
 
-**Watering meanwhile.** That shot was cancelled and not counted. The controller switches off the pump, main line and valve and checks they read OFF: if it can't confirm that (Home Assistant unreachable, or a switch offline), it latches a hardware hold (CS-301) and nothing on that hardware is watered until the hold is cleared. Otherwise the next shot is tried as normal.
+**Watering meanwhile.** That shot was cancelled and not counted. The controller switches off the pump, main line and valve and checks they read OFF. If one doesn't (it is offline, or still on), it latches a hardware hold (CS-301), and nothing on that hardware is watered until the hold is cleared. While Home Assistant isn't answering it latches nothing, and checks the switches again once Home Assistant is back. Otherwise the next shot is tried as normal.
 
 **Likely causes**
 
 - Home Assistant could not be reached (restarting, or a network fault), or returned an error for the command.
-- A switch that reads 'unavailable' doesn't raise this: no shot starts while any switch on its feed path reads neither on nor off. The zone's status names the offline switch, and the zone is watered once it reads again.
+- A switch that reads 'unavailable' doesn't raise this. No shot starts while any switch on its feed path reads neither on nor off. The zone's status names the offline switch, and the zone is watered once it reads again.
 
 **Suggested fixes**
 
@@ -423,7 +424,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Information · Notification*
 
-**What it means.** A shot was stopped part-way because the engine switch was turned off, Room Active or the zone itself was switched off, or manual override was turned on while it ran. The notification names the switch. The valve and anything upstream were switched off; if they don't all read OFF, CS-301 is raised as well.
+**What it means.** A shot was stopped part-way because the engine switch was turned off, Room Active or the zone itself was switched off, or manual override was turned on while it ran. The notification names the switch. The valve and anything upstream were switched off. If they don't all read OFF, CS-301 is raised as well.
 
 **Watering meanwhile.** The water delivered before the stop is counted. The next shot is decided as normal.
 
@@ -443,7 +444,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** The planned shot would run longer than the room's maximum shot length, so it was cut to that limit and delivered less than planned.
+**What it means.** The planned shot would run longer than the room's Longest shot, so it was cut to that limit and delivered less than planned.
 
 **Watering meanwhile.** Carries on, but each such shot delivers less than planned.
 
@@ -451,12 +452,12 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - Dripper flow or drippers per plant set too low, so the controller thinks it needs a long run.
 - Pot size set too high.
-- A maximum shot length too short for the room.
+- A Longest shot too short for the room.
 
 **Suggested fixes**
 
-- Check the zone's pot size, drippers per plant and dripper flow; a catch test gives the real flow.
-- If they are right, raise Maximum shot duration.
+- Check the zone's pot size, drippers per plant and dripper flow. A catch test gives the real flow.
+- If they are right, raise Longest shot (Irrigation strategy → Today, under Safety).
 
 <a id="cs-307"></a>
 
@@ -464,7 +465,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** During a shot, one of the room's holds (dosing, a tank fill, a flush) came on, or the zone's valve was switched off by something other than the controller. The controller checks for this about every 2 seconds during a shot. The shot ended there: the controller closed its own valve and main line if they were still open, and left the pump alone if a hold is using it.
+**What it means.** During a shot, one of the room's holds (dosing, a tank fill, a flush) came on, or the zone's valve was switched off by something other than the controller. The controller checks for this about every 2 seconds during a shot. The shot ended there. The controller closed its own valve and main line if they were still open, and left the pump alone if a hold is using it.
 
 **Watering meanwhile.** Only the seconds the valve was open are counted. The next shot is decided as normal.
 
@@ -478,7 +479,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - Nothing, if it was meant.
 - If it happens often, schedule dosing and tank fills away from shot times.
-- Otherwise, find what switched the valve: its logbook shows who or what.
+- Otherwise, find what switched the valve. Its logbook shows who or what.
 
 <a id="cs-308"></a>
 
@@ -486,7 +487,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** A shot never finished cleanly: the controller stopped, crashed or lost Home Assistant part-way through it, or a switch did not confirm OFF at the end of it. The controller then switched off what that shot had opened, and at least one of those switches still does not read OFF. It also latches a hardware hold (CS-301) and tries again every loop.
+**What it means.** A shot never finished cleanly. The controller stopped, crashed or lost Home Assistant part-way through it, or a switch did not confirm OFF at the end of it. The controller then switched off what that shot had opened, and at least one of those switches still does not read OFF. The notification lists every switch it switched off, and the hardware hold it latches (CS-301) names the one that doesn't read OFF. It tries again every loop.
 
 **Watering meanwhile.** Stopped on that hardware (CS-301). Water may still be running through the switch that reads ON.
 
@@ -497,7 +498,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- Check the switch the notification names, and the plumbing, now. Switch it off by hand if water is running.
+- Check the switches the notification lists, and the plumbing, now. Switch one off by hand if water is running through it.
 - Then follow CS-301 to clear the hold.
 
 <a id="cs-309"></a>
@@ -506,7 +507,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** A shot never finished, and a switch it opened can't be read, or Home Assistant gives no time for its last change or no history since the shot began, so the controller can't tell whether a person has switched it since. It leaves it alone on purpose: people run this hardware by hand too, for hand-watering and tank circulation. Once it can tell, the controller switches off what it can prove this shot opened, including a switch whose change time moved only because Home Assistant restarted or the switch reconnected (its history shows it ON since the shot opened it). A switch a person turned off and on again since, or that was on before the shot, is left on, and the notification is withdrawn.
+**What it means.** A shot never finished, and a switch it opened can't be read, or Home Assistant gives no time for its last change or no history since the shot began, so the controller can't tell whether a person has switched it since. It leaves it alone on purpose, because people run this hardware by hand too, for hand-watering and tank circulation. Once it can tell, the controller switches off what it can prove this shot opened, including a switch whose change time moved only because Home Assistant restarted or the switch reconnected (its history shows it ON since the shot opened it). A switch a person turned off and on again since, or that was on before the shot, is left on, and the notification is withdrawn.
 
 **Watering meanwhile.** No new shot starts in this room until the interrupted one is settled. The controller checks again every loop.
 
@@ -514,14 +515,14 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - The switch's device is offline or reads 'unavailable'.
 - Its integration reports no time for the switch's last change.
-- Home Assistant keeps no history for the switch: it is excluded from the recorder, or Home Assistant has only just started.
+- Home Assistant keeps no history for the switch. It is excluded from the recorder, or Home Assistant has only just started.
 
 **Suggested fixes**
 
 - Check the switch the notification names, and the plumbing, now. Switch it off by hand if water is running.
 - Bring its device back online.
-- If the switch is excluded from Home Assistant's recorder, include it: its history is how the controller tells a restart from a person.
-- Don't wait for the notification to go away: once the switch and its history read again, the controller closes what it can prove this shot opened and leaves anything else ON.
+- If the switch is excluded from Home Assistant's recorder, include it. Its history is how the controller tells a restart from a person.
+- Don't wait for the notification to go away. Once the switch and its history read again, the controller closes what it can prove this shot opened and leaves anything else ON.
 
 ## Settings (CS-4xx)
 
@@ -531,13 +532,13 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** A setting accepts a wider range than the engine will use, and it is set outside the engine's range. The notification names the setting, its value and the range; a check that compares two settings (a minimum above its maximum) names both.
+**What it means.** A setting accepts a wider range than the engine will use, and it is set outside the engine's range. The notification names the setting, its value and the range. A check that compares two settings (a minimum above its maximum) names both.
 
 **Watering meanwhile.** Carries on, using the nearest value inside the range.
 
 **Likely causes**
 
-- The setting was set to an extreme value, for example a field capacity of 95 % where the engine allows up to 90 %.
+- The setting was set to an extreme value, for example a Latest first shot of 300 minutes, where the engine allows up to 240.
 
 **Suggested fixes**
 
@@ -552,7 +553,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** Settings the controller reads by their exact entity ids can't be read in Home Assistant (missing, or not a number for three loops running), so it uses its built-in values for them. The notification lists them, and says when the daily water limit or plant count is among them.
 
-**Watering meanwhile.** Carries on, on built-in values, which may not suit the room. If the daily water limit or plant count is among them, keep the engine off until they are back.
+**Watering meanwhile.** Carries on, on built-in values, which may not suit the room. If the daily water limit or plant count is among them, keep the room on Watching only until they are back.
 
 **Likely causes**
 
@@ -572,7 +573,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Information · Notification*
 
-**What it means.** The controller app used to take the lights on and off hours from its own options. It now reads them from the integration, and the two disagree. The app's option is still used when the integration's hours can't be read and haven't been since the controller app started; a loop that can't read them keeps the hours read before.
+**What it means.** The controller app used to take the lights on and off hours from its own options. It now reads them from the integration, and the two disagree. The app's option is still used when the integration's hours can't be read and haven't been since the controller app started. A loop that can't read them keeps the hours read before.
 
 **Watering meanwhile.** Carries on, on the integration's hours.
 
@@ -591,7 +592,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** Automatic setpoints adjust a zone's targets from how its morning ramp goes. This morning's ramp ended well under the peak the zone has held, or without lifting the reading at all, so automatic adjustment is paused for the zone. The notification says what looked wrong. A ramp is judged once it is over: a probe that feels the water late, or a ramp that sits flat for a few shots and then climbs, is not a fault.
+**What it means.** Auto setpoints adjusts a zone's targets from how its morning ramp goes. This morning's ramp ended well under the peak the zone has held, or without lifting the reading at all, so Auto setpoints leaves the zone's targets alone until the next morning's ramp. The notification says what looked wrong. It comes with Auto setpoints off too, because every zone's ramp is judged. Then it is only a warning about the ramp. A ramp is judged once it is over. A probe that feels the water late, or a ramp that sits flat for a few shots and then climbs, is not a fault.
 
 **Watering meanwhile.** Carries on with the current targets. The next morning's ramp is judged again.
 
@@ -600,14 +601,14 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 - A blocked dripper, a kinked line, or a valve not opening.
 - The probe has moved, or isn't where the drippers wet the cube.
 - Shots too small to lift the reading.
-- Drip lines that drain between shots: each shot refills them first, so the plants get less than its size says.
-- The plants or the probe changed (a defoliation, a transplant, a probe moved or reseated): the substrate no longer fills to the peak the zone learned.
+- Drip lines that drain between shots. Each shot refills them first, so the plants get less than its size says.
+- The plants or the probe changed (a defoliation, a transplant, a probe moved or reseated), so the substrate no longer fills to the peak the zone learned.
 
 **Suggested fixes**
 
 - Check the zone's drippers and lines, and do a catch test.
 - Check the probe's position in the cube.
-- If the plants or the probe changed, use the zone's Relearn peak (Irrigation strategy → Auto setpoints): it forgets the old peak, and the zone's next ramp learns the new one.
+- If the plants or the probe changed, use the zone's Relearn peak (Irrigation strategy → Auto setpoints). It forgets the old peak, and the zone's next ramp learns the new one.
 
 <a id="cs-405"></a>
 
@@ -615,19 +616,19 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** The controller app's clock is on a different time zone from Home Assistant. Lights on and off, dryback and the daily reset all go by the app's clock.
+**What it means.** The controller app's clock is on a different time zone from Home Assistant. Lights on and off, dryback and the daily reset all go by the app's clock. The app checks this only as it starts.
 
 **Watering meanwhile.** Carries on, but the whole grow-day is shifted by the difference.
 
 **Likely causes**
 
 - An old controller app build without time zone data.
-- Home Assistant's time zone was changed after the app started.
+- Home Assistant's time zone was changed after the app started. That is noticed only at the app's next start.
 
 **Suggested fixes**
 
 - Update, or rebuild, the controller app, then restart it.
-- Check Home Assistant's time zone under Settings → System → General.
+- Check Home Assistant's time zone under Settings → System → General, then restart the controller app so it checks again.
 
 ## Checks across zones (CS-5xx)
 
@@ -660,19 +661,21 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Repairs card*
 
-**What it means.** The integration can't find the switch the controller uses to decide whether it may water this room.
+**What it means.** The integration can't find the switch the controller uses to decide whether it may water this room. The card names it.
 
 **Watering meanwhile.** Nothing in the room is watered while the switch is missing.
 
 **Likely causes**
 
 - An installation from before the setup wizard, whose helper input_boolean.f2_control_enabled was deleted.
-- On a room made by the wizard: the controller app was started before the integration was set up, and still reports its built-in name.
+- On a room made by the wizard, the controller app was started before the integration was set up, and still reports its built-in name.
+- Another switch the card names, from the controller app's enable_flag option or a room's own Engine Enabled switch, was removed or renamed.
 
 **Suggested fixes**
 
 - On a room made by the wizard, do NOT create the helper. The room's own switch is Engine Enabled. The card came from a controller app started before setup, and clears once the controller has picked the room up.
-- Only on a room really gated by input_boolean.f2_control_enabled: create it under Settings → Devices & services → Helpers → Toggle, and leave it OFF until you are ready to water.
+- Only on a room really gated by input_boolean.f2_control_enabled, create it under Settings → Devices & services → Helpers → Toggle, and leave it OFF until you are ready to water.
+- For any other switch the card names, check it still exists in Home Assistant, and check the controller app's enable_flag option.
 
 <a id="cs-602"></a>
 
@@ -680,7 +683,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Repairs card*
 
-**What it means.** The controller app reports a heartbeat every minute, and the integration hasn't seen one for more than 10 minutes. The integration only creates the settings; the app is what waters.
+**What it means.** The controller app reports a heartbeat every minute, and the integration hasn't seen one for more than 10 minutes. The integration only creates the settings. The app is what waters.
 
 **Watering meanwhile.** No automatic watering while the controller app isn't running.
 
@@ -702,7 +705,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** A zone has no moisture probe mapped, so it can't be steered by moisture.
 
-**Watering meanwhile.** As for CS-102: while the engine is on the zone is still watered, with the same shots as a zone whose probe is working, or one shot every 90 minutes within its daily water limit if there is none. Don't hand-water it on the assumption that the controller won't.
+**Watering meanwhile.** As for CS-102. While the room is Steering the zone is still watered, with the same shots as a zone whose probe is working. With none, it gets one shot every 90 minutes, day and night, each the size of its maintenance shot, until its daily water limit is spent. An irrigation strategy's hold (CS-606) doesn't stop these timer shots. Don't hand-water it on the assumption that the controller won't.
 
 **Likely causes**
 
@@ -711,6 +714,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 **Suggested fixes**
 
 - Map a moisture probe to the zone in PHASE Control → Settings → Rooms & hardware (or Configure).
+- If the zone shouldn't be watered without a probe, pause it with Pause zone scheduling. A paused zone gets no water at all.
 
 <a id="cs-604"></a>
 
@@ -738,7 +742,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** The controller finds each setting by its exact entity id, and the settings listed on the card are registered under other ids. It runs on its built-in values for them (CS-402).
 
-**Watering meanwhile.** Carries on, on built-in values. Keep the engine off until this is fixed.
+**Watering meanwhile.** Carries on, on built-in values. Keep the room on Watching only until this is fixed.
 
 **Likely causes**
 
@@ -747,9 +751,9 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- One or two listed: change the id back under Settings → Devices & services → Entities → the entity → the cog.
-- Nearly all listed: delete the PHASE Control entry, restart Home Assistant, and add it again.
-- Nothing is renamed for you: an id you chose on purpose is yours to keep.
+- With one or two listed, change the id back under Settings → Devices & services → Entities → the entity → the cog.
+- With nearly all listed, delete the PHASE Control entry, restart Home Assistant, and add it again.
+- Nothing is renamed for you, because an id you chose on purpose is yours to keep.
 
 <a id="cs-606"></a>
 
@@ -757,9 +761,9 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Repairs card*
 
-**What it means.** The room's irrigation strategy is holding the steering of the zones it manages: the strategy is in error, the controller cannot use it, or a zone the strategy runs is not scheduled today. The card gives the reason.
+**What it means.** The room's irrigation strategy is holding steering. A strategy in error, or one the controller cannot use, holds every zone in the room. A zone the strategy runs that is not scheduled today is held on its own. The card gives the reason.
 
-**Watering meanwhile.** Those zones get only the overnight emergency and watchdog shots, and a zone with a dead probe its timed schedule, until the hold clears. Routine steering waits.
+**Watering meanwhile.** Held zones get only the overnight emergency and watchdog shots, and a zone with no moisture reading its timer shots, until the hold clears. Routine steering waits.
 
 **Likely causes**
 
@@ -780,7 +784,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** At lights-on the strategy could not apply the new day. It keeps its last valid targets (a strategy waiting to start stays armed) and tries again every minute.
 
-**Watering meanwhile.** Carries on: the controller keeps steering on the last valid targets.
+**Watering meanwhile.** Carries on. The controller keeps steering on the last valid targets.
 
 **Likely causes**
 
@@ -790,7 +794,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- Usually nothing: it clears by itself once the cause is fixed.
+- Usually nothing. It clears by itself once the cause is fixed.
 - If it stays, check the controller app is running and the probes are reporting.
 
 <a id="cs-608"></a>
@@ -823,18 +827,19 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** The room's reservoir refill stopped before it finished. The notification says where it was (filling, dosing or mixing), why it stopped, and what each doser had given so far.
 
-**Watering meanwhile.** The room's watering carries on from the reservoir, which holds whatever the refill had reached, as long as that is above its minimum.
+**Watering meanwhile.** The room's watering carries on from the reservoir, which holds whatever the refill had reached. No refill starts by itself until the reservoir reads enough for the room's next round of shots. So under its minimum, watering waits (CS-704) until a test refill or a fill by hand.
 
 **Likely causes**
 
 - The room's watering switch, or the room, was switched off.
 - A switch the batch keeps on (the fresh water, the pump, the recirculation solenoid or a doser) was switched off or went offline.
-- A switch did not switch on or off when told; one that will not switch off also latches a hardware hold (CS-301).
-- The controller app was stopped or restarted part-way.
+- A switch did not switch on or off when told. One that will not switch off also latches a hardware hold (CS-301).
+- The controller app was stopped part-way for more than 10 minutes, or it crashed. Back within 10 minutes, it carries the refill on.
+- Home Assistant restarted while a doser ran, or a switch didn't read again within 3 minutes of Home Assistant coming back.
 
 **Suggested fixes**
 
-- Check the reservoir: how full it is, and which nutrients went in (Feed → Reservoir shows the last batch).
+- Check how full the reservoir is and which nutrients went in (Feed → Reservoir shows the last batch).
 - Dose what is missing by hand, or empty the reservoir and run a test refill (Settings → Rooms & hardware → Tests).
 - If a switch failed, check that device before the next batch.
 
@@ -844,7 +849,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** Half-way through its fill time the reservoir's level had not risen (or read nothing), so the fresh water was switched off before the pump started, and nothing was mixed or dosed.
+**What it means.** Half-way through its fill time the reservoir's level had risen less than 5 points, or read nothing. So the fresh water was switched off before the pump started, and nothing was mixed or dosed. If the fresh water then doesn't read off, a hardware hold (CS-301) is latched too.
 
 **Watering meanwhile.** Held while the reservoir is under its minimum (CS-704). No automatic refill starts again until the reservoir reads enough.
 
@@ -853,6 +858,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 - The water supply is off, or its pressure is too low for the fill time.
 - The fresh-water solenoid, or its switch, did not open.
 - The level sensor is stuck, dirty or not reading the water surface.
+- Half the Fresh-water fill adds less than 5 points to this reservoir (a big reservoir, or a short fill).
 
 **Suggested fixes**
 
@@ -874,9 +880,9 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - No feed stage is chosen, the stage's recipe doses nothing, or it uses a doser with no switch mapped.
 - The room's watering switch is off, the room is switched off, a hardware hold is latched or a setup change is waiting.
-- The pump, the main line, a zone valve, the fresh-water or recirculation solenoid or a doser reads on or offline: something else is using it.
+- The pump, the main line, a zone valve, the fresh-water or recirculation solenoid or a doser reads on (something else is using it) or offline.
 - The reservoir, its pump or its recirculation solenoid is not mapped in Settings → Rooms & hardware.
-- The fill could overflow the reservoir: it reads too full for the litres the fill adds, its level reads nothing, or, before a refill has shown how far the fill raises it, one asked for by hand reads above 10% (or its minimum).
+- The fill could overflow the reservoir. It reads too full for the litres the fill adds, its level reads nothing, or, before a refill has shown how far the fill raises it, one asked for by hand reads above 10% (or its minimum).
 
 **Suggested fixes**
 
@@ -888,11 +894,11 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 ### CS-704: Watering held, reservoir too low
 
-*Critical · Notification*
+*Warning · Notification*
 
-**What it means.** A shot would take the room's reservoir under its minimum (or, before the room's shots or a refill have shown how far a litre of shots takes its level, it already reads under it), and no refill can start by itself: automatic refills are off, the last one did not raise it, its fill adds more than the reservoir holds above its minimum, or something stops one. A pump that runs the reservoir dry loses its prime.
+**What it means.** A shot would take the room's reservoir under its minimum (or, before the room's shots or a refill have shown how far a litre of shots takes its level, it already reads under it), and no refill can start by itself. Automatic refills are off, the last one did not raise it, its fill adds more than the reservoir holds above its minimum, or something stops one. A pump that runs the reservoir dry loses its prime.
 
-**Watering meanwhile.** No zone in the room is watered from the reservoir until it reads enough again; then watering goes on by itself. The dashboard says so from the moment the room's next round of shots would take the reservoir under its minimum, before a shot waits: the room's line reads Not watering, Needs you lists it, and the Reservoir card turns orange and says Watering held.
+**Watering meanwhile.** No zone in the room is watered from the reservoir until it reads enough again. Then watering goes on by itself. The dashboard says so from the moment the room's next round of shots would take the reservoir under its minimum, before a shot waits. The room's line reads Not watering, Needs you lists it, and the Reservoir card turns orange and says Watering held.
 
 **Likely causes**
 
@@ -903,10 +909,10 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- Refill it: run a test refill (Settings → Rooms & hardware → Tests), or fill it by hand.
+- Refill it with a test refill (Settings → Rooms & hardware → Tests), or fill it by hand.
 - To refill by itself next time, turn on automatic refills on the Feed → Reservoir page.
-- If the fill adds more than the reservoir holds above its minimum, lower Fill litres or Minimum level on the Feed → Reservoir page.
-- A pump that primes itself can go lower: set the reservoir's minimum to 0% to turn this off.
+- If the fill adds more than the reservoir holds above its minimum, shorten Fresh-water fill and set Fill litres to the litres it then adds, or lower Minimum level, on the Feed → Reservoir page. Lowering Fill litres alone changes the doses, not how much water the fill adds.
+- A pump that primes itself can go lower. Set Minimum level to 0% to turn this off.
 
 <a id="cs-705"></a>
 
@@ -916,7 +922,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **What it means.** The reservoir's level sensor has read nothing for 5 minutes (unavailable, unknown or not a number), with the room's distances when full and when empty set.
 
-**Watering meanwhile.** Carries on, but the controller can't tell how much is left: no refill starts by itself, and nothing keeps the reservoir above its minimum.
+**Watering meanwhile.** Carries on, but the controller can't tell how much is left. No refill starts by itself, and nothing keeps the reservoir above its minimum.
 
 **Likely causes**
 
@@ -928,7 +934,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 - Check the level sensor and its device in Home Assistant.
 - Check the reservoir by eye until it reads again.
-- An ESPHome ultrasonic whose echoes fail keeps showing its last good value unless a timeout filter reports unknown: add one (the user guide's Reservoir section) so a failed sensor is noticed.
+- An ESPHome ultrasonic whose echoes fail keeps showing its last good value unless a timeout filter reports unknown. Add one (the user guide's Reservoir section) so a failed sensor is noticed.
 
 <a id="cs-706"></a>
 
@@ -936,7 +942,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Information · Notification*
 
-**What it means.** The room's reservoir has read at or under its reminder level (Remind me at, on the Feed → Reservoir page) for 3 minutes, and nothing refills it by itself: automatic refills are off, or the room has no fresh-water or recirculation solenoid, pump or doser to refill it with. The notification gives the level, the litres left once a refill has shown what 1% holds, and the rounds of shots before its minimum once the room's shots or a refill have shown how far they take it.
+**What it means.** The room's reservoir has read at or under its reminder level (Remind me at, on the Feed → Reservoir page) for 3 minutes, and nothing refills it by itself. Automatic refills are off, or the room has no fresh-water or recirculation solenoid, pump or doser to refill it with. The notification gives the level, the litres left once a refill has shown what 1% holds, and the rounds of shots before its minimum once the room's shots or a refill have shown how far they take it.
 
 **Watering meanwhile.** Carries on as normal until the reservoir reaches its minimum. There it waits for a refill (CS-704).
 
@@ -946,7 +952,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- Refill the reservoir by hand. The reminder goes once the level reads 5 points above its reminder level; it comes again each day the level stays at or under it.
+- Refill the reservoir by hand. The reminder goes once the level reads 5 points above its reminder level. It comes again each day the level stays at or under it.
 - To have it refill by itself, map its fresh-water and recirculation solenoids and dosers in Settings → Rooms & hardware, then turn on automatic refills on the Feed → Reservoir page.
 - To stop these reminders, set Remind me at to 0%.
 
@@ -977,7 +983,7 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Warning · Notification*
 
-**What it means.** Once the reservoir's level had settled after a shot, the shot had taken it down far further than this room's shots usually do for their litres: by default 3 times as far (Leak factor) and at least 10 L further (Leak litres), and 2% of the reservoir. What is usual is learned from the room's own shots, so drippers that give more than they are set to are no leak; until three shots have taught it, nothing is judged. A level that reads leaky is read again a minute later first, so one bad reading is no leak. Shots in a row, such as each zone's in a room with a valve for each, are judged together. The notification gives what the shot took, in litres once a refill has shown what 1% of the reservoir holds.
+**What it means.** Once the reservoir's level had settled after a shot, the shot had taken it down far further than this room's shots usually do for their litres. By default that is 3 times as far (Leak factor), at least 10 L further (Leak litres) and 2% of the reservoir. What is usual is learned from the room's own shots, so drippers that give more than they are set to are no leak. Until three shots have taught it, nothing is judged. A level that reads leaky is read again a minute later first, so one bad reading is no leak. Shots in a row, such as each zone's in a room with a valve for each, are judged together. The notification gives what the shot took, in litres once a refill has shown what 1% of the reservoir holds.
 
 **Watering meanwhile.** Carries on. If the next shot does the same, watering in the room is held (CS-709), unless its leak check is set only to warn. A shot that takes what is usual takes this down.
 
@@ -999,9 +1005,9 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 *Critical · Notification*
 
-**What it means.** Two shots in a row took far more from the reservoir than this room's shots usually do (CS-708): water is probably escaping, and each shot would lose more of the feed.
+**What it means.** Two shots in a row took far more from the reservoir than this room's shots usually do (CS-708). Water is probably escaping, and each shot would lose more of the feed.
 
-**Watering meanwhile.** Only rescue shots run in the room: for a zone that reads at or under its rescue level (its emergency floor), in any phase; the watchdog's, for a zone left without water for its watchdog hours in daylight; a zone without a probe reading, on its safety timer; and a test shot asked for by hand. Better some water, even leaking, than plants left to dry out. The hold stays until the room's watering is switched off (Watching only), or the room is; then watering can go back on. Unticking the hold, or switching the leak check off, ends it too. Meanwhile the room's line reads Not watering, with Switch watering off…, and Needs you lists the zones that are waiting.
+**Watering meanwhile.** Only rescue shots run in the room. A zone that reads at or under its rescue level gets its shot in any phase. In daylight, a zone left without water for its watchdog hours gets the watchdog's. A zone without a probe reading keeps its timer shots, and a test shot asked for by hand runs too. Better some water, even leaking, than plants left to dry out. The hold stays until the room's watering is switched off (Watching only), or the room is. Then watering can go back on. Unticking the hold, or switching the leak check off, ends it too. Meanwhile the room's line reads Not watering, with Switch watering off…, and Needs you lists the zones that are waiting.
 
 **Likely causes**
 
@@ -1012,6 +1018,6 @@ setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still rep
 
 **Suggested fixes**
 
-- Find the leak and fix it: check the lines, fittings and laterals.
+- Find the leak and fix it. Check the lines, fittings and laterals.
 - Then switch the room's watering off (Watching only) and back to Steering. That ends the hold, and the count of leaky shots starts again.
 - For a room that should only be warned, untick Hold watering at the second leaky shot in a row on the Feed → Reservoir page (Leak check).

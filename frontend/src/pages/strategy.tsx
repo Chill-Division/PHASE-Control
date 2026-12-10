@@ -30,7 +30,7 @@ import {
 } from "@/components/room-controls";
 import { SettingHelp } from "@/components/setting-help";
 import { managedBy } from "@/lib/auto-setpoints";
-import { scheduleStatus } from "@/lib/schedule-words";
+import { SCHEDULE_LEAVES, scheduleStatus } from "@/lib/schedule-words";
 import { localDate } from "@/lib/grow-plan";
 import {
   exportTargets,
@@ -53,6 +53,7 @@ import {
   GROUP_HELP,
   PHASE_GROUPS,
   TAG_TEXT,
+  limitsText,
   settingWords,
 } from "@/lib/setting-words";
 import { ScaleLegend, ScaleMark } from "@/components/scale-mark";
@@ -332,14 +333,14 @@ export function Strategy({
       // at the longest shot as a shot's estimate is.
       const total = water && estimatePercent(water, value)?.requested;
       return total && value > 0
-        ? `${number(value)}% of each plant’s substrate in all: ≈ ${plantText(total.mlPerPlant)} a plant, put through in ramp-sized shots.`
+        ? `${number(value)}% of each plant’s substrate in all, ≈ ${plantText(total.mlPerPlant)} a plant, put through in ramp-sized shots.`
         : `${number(value)}% of each plant’s substrate.`;
     }
     if (words.scaleOf === "each plant’s substrate") {
       const given = water && estimatePercent(water, value);
       const shot = given?.effective ?? given?.requested;
       return shot
-        ? `${number(value)}% of each plant’s substrate: ≈ ${plantText(shot.mlPerPlant)} a plant, ${duration(shot.seconds * 1000)} at the drippers.`
+        ? `${number(value)}% of each plant’s substrate, ≈ ${plantText(shot.mlPerPlant)} a plant, ${duration(shot.seconds * 1000)} at the drippers.`
         : `${number(value)}% of each plant’s substrate.`;
     }
     if (param.endsWith("dryback_target")) {
@@ -384,7 +385,7 @@ export function Strategy({
       .slice(0, 2)
       .map((setting) => {
         const value = drafts[setting.entityId]?.value ?? setting.value;
-        return `${setting.short ?? setting.label} ${value === null || value === "" ? "–" : number(Number(value))}${setting.unit === "%" ? "%" : setting.unit ? ` ${setting.unit}` : ""}`;
+        return `${setting.short ?? setting.label} ${value === null || value === "" ? "-" : number(Number(value))}${setting.unit === "%" ? "%" : setting.unit ? ` ${setting.unit}` : ""}`;
       })
       .join(" · ");
   const firstDraft = Object.values(drafts)[0];
@@ -420,18 +421,18 @@ export function Strategy({
                 ? `Loaded ${Object.keys(loaded.result.drafts).length} ${
                     Object.keys(loaded.result.drafts).length === 1 ? "change" : "changes"
                   } from ${loaded.from}.`
-                : `Nothing to change: ${loaded.from} match this room’s.`}
+                : `Nothing to change. ${loaded.from} match this room’s.`}
             </strong>{" "}
             {Object.keys(loaded.result.drafts).length > 0 &&
-              "They’re in your draft: nothing changes until you review and apply them."}
+              "They’re in your draft. Nothing changes until you review and apply them."}
           </p>
           {loaded.result.left.length > 0 && (
             <p>Left as this room has them: {loaded.result.left.join(", ")}.</p>
           )}
           {loaded.result.rounded.length > 0 && (
-            <p>Rounded to this room’s steps: {loaded.result.rounded.join("; ")}.</p>
+            <p>Rounded to this room’s steps: {loaded.result.rounded.join(". ")}.</p>
           )}
-          {loaded.result.skipped.length > 0 && <p>Skipped: {loaded.result.skipped.join("; ")}.</p>}
+          {loaded.result.skipped.length > 0 && <p>Skipped: {loaded.result.skipped.join(". ")}.</p>}
           {loaded.result.missingZones.length > 0 && (
             <p>Not in this room: {loaded.result.missingZones.join(", ")}.</p>
           )}
@@ -439,7 +440,7 @@ export function Strategy({
       )}
       {shared && (
         <p className="muted small" data-one-valve>
-          One valve waters every zone, so they share one set of targets: a change here is made on
+          One valve waters every zone, so they share one set of targets. A change here is made on
           every zone.
         </p>
       )}
@@ -493,7 +494,7 @@ export function Strategy({
             disabled={planEngaged || !allSettings.length}
             title={
               planEngaged
-                ? "While a schedule runs the room follows it: export the schedule instead"
+                ? "While a schedule runs the room follows it. Export the schedule instead"
                 : "Save these targets to a file, both steering modes, for another room or a tester"
             }
           >
@@ -559,10 +560,10 @@ export function Strategy({
                 label={choice.label}
                 param={choice.entityId.replace(/^select\.crop_steering_/, "")}
                 detail={{
-                  what: "Vegetative or Generative: which of their two values this zone's P3 dryback target and its substrate EC targets for P0 to P2 use, and, with Auto setpoints on, how early its maintenance shots may stop (3 hours before lights-off at the earliest when vegetative, from the middle of the day when generative).",
+                  what: "Vegetative or Generative. It picks which of their two values this zone's P3 dryback target and its substrate EC targets for P0 to P2 use. With Auto setpoints on, it also sets how early its maintenance shots may stop (3 hours before lights-off at the earliest when vegetative, from the middle of the day when generative).",
                   when: "From the controller's next check after you apply it.",
                   affects:
-                    "Only those. Its peak target, maintenance trigger, shot sizes and timing stay as they are: change those too if the new steering calls for it. Nothing changes until you review and apply.",
+                    "Only those. Its peak target, maintenance trigger, shot sizes and timing stay as they are. Change those too if the new steering calls for it. Nothing changes until you review and apply.",
                 }}
               />
               {drafts[choice.entityId] && (
@@ -611,7 +612,7 @@ export function Strategy({
             </div>
             {zoneId === "room" && (
               <div className="setpoint-preview-zone">
-                <Label htmlFor="setpoint-preview-zone">The room’s values, drawn on</Label>
+                <Label htmlFor="setpoint-preview-zone">Drawn for</Label>
                 <select
                   id="setpoint-preview-zone"
                   value={previewZoneId ?? ""}
@@ -623,7 +624,11 @@ export function Strategy({
                     </option>
                   ))}
                 </select>
-                <p>A zone’s own value, where it has one, wins over the room’s.</p>
+                <p>
+                  Each zone has its own copy of these settings, apart from the lights, the longest
+                  shot and the pump and main line times. The controller and this graph use the
+                  zone’s own. A room value counts only for a zone without one.
+                </p>
               </div>
             )}
             <PlanningCurve
@@ -651,10 +656,11 @@ export function Strategy({
               }
             />
             <p className="setpoint-preview-note">
-              Your targets run across the whole day; the dark lines are what this zone’s probe
-              recorded, today and on earlier days. The P3 boundary is shown at lights-off; the
-              controller may stop earlier on the dryback it measures, and P2 can also move for EC
-              and safety limits.
+              Your targets run across the whole day. The dark lines are what this zone’s probe
+              recorded, today and on earlier days. P3 is drawn from lights-off. It can start up to 3
+              hours sooner, when the drying rate the controller measures needs the time to reach the
+              P3 dryback target by lights-on. With EC stacking on, the maintenance trigger can also
+              sit 1 point higher or lower in P2.
             </p>
             {preview.notes.map((note) => (
               <p className="setpoint-preview-note" key={note}>
@@ -674,7 +680,7 @@ export function Strategy({
             lines={sensorLines}
             disabledNote={
               planEngaged
-                ? "The active schedule owns today’s targets, so nothing can be typed here. Recorded sensor behaviour is shown while manual targets are editable."
+                ? "The active schedule owns today’s targets, so nothing can be typed here. Recorded history loads while Home Assistant is connected."
                 : undefined
             }
           />
@@ -707,11 +713,13 @@ export function Strategy({
                 </span>
                 <span className="phase-card-title">
                   <strong>The schedule’s targets today</strong>
-                  <small>Read only: edit them in the Schedule</small>
+                  <small>Read only. Edit them in the Schedule.</small>
                 </span>
               </div>
               <div className="setting-fields">
                 {Object.entries(preview.draft.parameters).map(([key, value]) => {
+                  // Only what the schedule sets. The hardware and the rest keep Today's values.
+                  if (!preview.scheduled.includes(key)) return null;
                   const field =
                     allSettings.find(
                       (item) => item.zoneId === previewZoneId && item.entityId.endsWith(`_${key}`),
@@ -741,6 +749,9 @@ export function Strategy({
                     </div>
                   );
                 })}
+                {preview.source === "active-plan" && (
+                  <p className="muted small">{SCHEDULE_LEAVES}</p>
+                )}
                 {preview.source === "unavailable-plan" && (
                   <p>Scheduled targets are unavailable. Reconnect to verify the active schedule.</p>
                 )}
@@ -860,13 +871,13 @@ export function Strategy({
                                     label={setting.label}
                                     param={param}
                                     detail={words?.detail}
-                                    limits={`${setting.min}–${setting.max}${setting.unit ? ` ${setting.unit}` : ""} · step ${setting.step}`}
+                                    limits={limitsText(param, setting)}
                                   />
                                 )}
                               </div>
                               <p>
                                 {setting.description ||
-                                  `Allowed range: ${setting.min}–${setting.max}${setting.unit ? ` ${setting.unit}` : ""}.`}
+                                  `Set from ${setting.min} to ${setting.max}${setting.unit ? ` ${setting.unit}` : ""}.`}
                               </p>
                             </div>
                             <div className="setting-input">
@@ -936,7 +947,7 @@ export function Strategy({
                                 )}
                                 {auto && (
                                   <p className="setting-auto-hint">
-                                    Managed automatically – manual edits will be overwritten.
+                                    Managed automatically. Manual edits will be overwritten.
                                   </p>
                                 )}
                                 {autoNote && (
@@ -970,7 +981,7 @@ export function Strategy({
                                     <TriangleAlert size={13} aria-hidden="true" />
                                     <span>
                                       {warning![0].toUpperCase() + warning!.slice(1)}. Advisory
-                                      only; you can still save this value.
+                                      only. You can still save this value.
                                     </span>
                                   </p>
                                 ))}

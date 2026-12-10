@@ -230,8 +230,9 @@ When a zone's probe reads EC, EC shapes the watering:
   feed as 3.0 mS/cm, and so dilutes only a substrate above that.
 - **Never locked out.** At the **Maximum substrate EC**, a flush fires in any phase, when the water can
   dilute it. In P0, the only shot is a flush when EC is over 2.5 times the P0 target.
-- **EC stacking** (a room switch) nudges the maintenance trigger by up to a point every half hour: down
-  when EC is under 90% of the P2 target (fewer top-ups, so EC builds), up when over 110%.
+- **EC stacking** (a room switch) sets the maintenance trigger 1 point lower while EC is under 90% of
+  the P2 target (fewer top-ups, so EC builds) and 1 point higher while it is over 110%. It moves a
+  point at a time, at most every half hour, only in P2, and each grow-day starts from the value set.
 - **Settled readings only.** For about 45 minutes after a shot the probe reads the fresh feed passing
   through, not the substrate, so EC rules wait for a settled reading.
 

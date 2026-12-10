@@ -17,7 +17,7 @@ export type Loaded = {
   warning: string | null;
 };
 export const format = (value: number | null | undefined) =>
-  value === null || value === undefined ? "—" : value.toFixed(1);
+  value === null || value === undefined ? "-" : value.toFixed(1);
 export function ComparisonChart({
   loaded,
   targets,
@@ -138,8 +138,9 @@ export function ComparisonChart({
         <div>
           <h2>Recorded moisture & EC</h2>
           <p>
-            Both runs use elapsed grow days. Each local day is aligned as a fraction of its actual
-            duration, including DST.
+            Both runs are lined up by calendar day from their start dates, midnight to midnight,
+            not lights-on to lights-on. Each day is spread by its real length, so a daylight saving
+            day lines up too.
           </p>
         </div>
       </div>
@@ -199,7 +200,7 @@ export function ComparisonChart({
               strokeDasharray={line.previous ? "6 3" : undefined}
             >
               <title>
-                {line.name}: retained sensor readings; gaps over 30 minutes remain disconnected
+                {`${line.name}, retained sensor readings. Gaps over 30 minutes stay disconnected.`}
               </title>
             </path>
           ))}
@@ -267,12 +268,12 @@ export function ComparisonChart({
             {line.previous ? " · dashed" : " · solid"}
           </span>
         ))}
-        <span>Fine dotted lines: reference targets; amber dotted: emergency floor</span>
+        <span>Fine dotted lines are reference targets, amber dotted the rescue level</span>
       </div>
       <p className="small">
         Target lines are a selected reference, not a record of targets used during either run.
         Unavailable readings and gaps over 30 minutes break the lines. Long continuous spans retain
-        extrema. Buckets containing gaps can omit readings to avoid false connections; the table
+        extrema. Buckets containing gaps can omit readings to avoid false connections. The table
         retains raw numeric extrema. Isolated readings appear as dots.
       </p>
     </section>
@@ -311,7 +312,7 @@ export function ComparisonSummary({ loaded, monthly }: { loaded: Loaded; monthly
   const cell = (row: ReturnType<typeof currentV.get>, metric: "vwc" | "ec", previous = false) =>
     row ? (
       <>
-        {`${format(row.min)}–${format(row.max)} (${row.records})`}
+        {`${format(row.min)} to ${format(row.max)} (${row.records})`}
         <Meter
           from={row.min}
           value={row.max}
@@ -321,15 +322,15 @@ export function ComparisonSummary({ loaded, monthly }: { loaded: Loaded; monthly
         />
       </>
     ) : (
-      "—"
+      "-"
     );
   return (
     <section className="panel">
       <h2>{monthly ? "Monthly" : "Daily"} recorded ranges</h2>
       <p className="small">
-        Min–max with retained state-change count in brackets; these are not time-weighted averages
-        or water totals. Previous rows align by grow day into the current run's calendar. Missing
-        rows do not prove continuous coverage.
+        Lowest to highest, with the retained state-change count in brackets. These are not
+        time-weighted averages or water totals. Previous rows line up with the current run's dates
+        by calendar day from each run's start date. Missing rows do not prove continuous coverage.
       </p>
       <div
         className="comparison-table"

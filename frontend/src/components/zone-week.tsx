@@ -27,7 +27,7 @@ export function Findings({ title, findings }: { title: string; findings: Finding
         </ul>
       ) : (
         <p className="muted">
-          Nothing to say yet: a finding needs a few recorded grow-days, and these load from Home
+          Nothing to say yet. A finding needs a few recorded grow-days, which load from Home
           Assistant’s history.
         </p>
       )}
@@ -75,7 +75,7 @@ export function ZoneWeek({
     <section className="zone-week" aria-labelledby="zone-week-title">
       <div className="zone-week-head">
         <h2 id="zone-week-title">The week, day by day</h2>
-        <span>Lights-on to lights-on · shaded: the band from trigger to peak</span>
+        <span>Lights-on to lights-on · shaded is today’s band, from trigger to peak</span>
       </div>
       {days.length ? (
         <ol className="zone-week-days" ref={grid.ref} style={grid.style}>

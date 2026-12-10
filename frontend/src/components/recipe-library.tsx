@@ -217,7 +217,9 @@ export function RecipeLibrary({
         <div className="recipe-library-body">
           <p className="muted small">
             Your own reusable strategies for {roomName}. Stored only in this browser
-            {demo ? " · demo library" : ""}; export copies to keep a backup.{" "}
+            {demo ? " · demo library" : ""}. Export copies to keep a backup. Loading one keeps each
+            zone&apos;s current start date. The Schedule&apos;s own Import takes the start dates in
+            the file.{" "}
             {demo
               ? "Demo examples are synthetic interface demonstrations, not cultivation recommendations. Your saved demo strategies are preserved."
               : "The library starts empty."}
@@ -329,7 +331,7 @@ export function RecipeLibrary({
             </ul>
           )}
           <p className="muted small">
-            Up to {MAX_RECIPES} strategies per room. Loading changes a local draft; it does not
+            Up to {MAX_RECIPES} strategies per room. Loading changes a local draft. It does not
             activate irrigation.
           </p>
         </div>
@@ -433,7 +435,7 @@ export function RecipeLibrary({
                         </td>
                         <td>
                           {zone.schedule
-                            .map((block) => `Days ${block.start_day}–${block.end_day}`)
+                            .map((block) => `Days ${block.start_day}-${block.end_day}`)
                             .join(", ")}
                         </td>
                       </tr>

@@ -128,7 +128,7 @@ describe("setpoint planning curve", () => {
     expect(
       plan.vwc.filter((point) => point.phase === "P3").every((point) => point.value === 58),
     ).toBe(true);
-    expect(plan.warnings.join(" ")).toMatch(/no rehydration is invented/);
+    expect(plan.warnings.join(" ")).toMatch(/No rehydration is invented/);
   });
   it("keeps lights-off inside an earlier P3 window continuous and handles collapsed phases", () => {
     for (const extra of [
@@ -237,6 +237,19 @@ describe("rendered planning curve", () => {
       "With additional runoff set, the ramp then keeps firing past the peak until another 5% of the substrate has gone through.",
     );
     expect(render(0)).not.toContain("additional runoff");
+  });
+  it("says the ramp can end before its last drawn shot, and that P0 does not end at the P3 line", () => {
+    const html = renderToStaticMarkup(
+      createElement(PlanningCurve, { parameters, lightsOn: 6, lightsOff: 18 }),
+    );
+    // Every ramp shot is drawn, but decide() ends P1 at the peak, often sooner.
+    expect(html).toContain("P1 is drawn with all 4 shots it can fire, 15 minutes apart");
+    expect(html).toContain("It can end sooner, once moisture reaches the peak");
+    expect(html).not.toContain("P1 fires");
+    // P0 ends on its additional dryback, the latest first shot or the rescue level, never the
+    // P3 dryback target its line is drawn at.
+    expect(html).toContain("P0 does not end at this level.");
+    expect(html).not.toContain("P0 hands over to P1 once the zone has dried to here");
   });
   it("moves the rendered P3 draft floor immediately and retains the saved ghost line", () => {
     const render = (floor: number) =>

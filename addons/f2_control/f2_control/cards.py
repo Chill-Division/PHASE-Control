@@ -78,7 +78,9 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
     if timeout:
         first = "First ramp-up shot" if watering else INTO["P1"]
         latest = due(timeout)
-        events.append((latest, f"{first}, at the latest", False, "P1"))
+        # A zone still at its peak when P1 starts gets no ramp shot (decide()), as the dashboard says too.
+        unless = ", unless moisture is still at the peak target" if watering else ""
+        events.append((latest, f"{first}, at the latest{unless}", False, "P1"))
         for item in (find("p0_bypass"), find("p0_dryback")):
             if item is None:
                 continue
@@ -331,9 +333,11 @@ def needs_you(*, zones, room_active=True, hardware_fault=None, reservoir_hold=No
     if hardware_fault:
         words = re.sub(r"^hardware fault \(CS-301\): ", "", hardware_fault)
         items.append({"severity": "critical", "title": "A pump or valve didn't switch off (CS-301)",
-                      "detail": f"{words[0].upper()}{words[1:]}. Switch watering off and check it at the "
-                                "device and in Home Assistant. Once every pump and valve reads off, the hold "
-                                "clears within a minute. Then switch watering back on."})
+                      "detail": f"{words[0].upper()}{words[1:]}. Switch watering off in this room and in any "
+                                "room that shares the hardware, and check it at the device and in Home "
+                                "Assistant. Once watering is off in each of them and every pump, valve and "
+                                "doser reads off, the hold clears within a minute. A switch that reads "
+                                "unavailable keeps it. Then switch watering back on."})
     if not room_active:
         return items
     if reservoir_hold:

@@ -114,19 +114,19 @@ export class RunDemo {
     const today = dateInZone(this.now(), demoTimeZone());
     const current = this.capture(
       room,
-      `Demo • current run — ${room.name.slice(0, 35)}`,
+      `Demo • current run, ${room.name.slice(0, 35)}`,
       addDays(today, -35),
       null,
     );
     const previous = this.capture(
       room,
-      `Demo • previous run — ${room.name.slice(0, 35)}`,
+      `Demo • previous run, ${room.name.slice(0, 35)}`,
       addDays(today, -112),
       addDays(today, -57),
     );
     const archived = this.capture(
       room,
-      `Demo • archived run — ${room.name.slice(0, 35)}`,
+      `Demo • archived run, ${room.name.slice(0, 35)}`,
       addDays(today, -196),
       addDays(today, -141),
     );
@@ -163,7 +163,7 @@ export class RunDemo {
             daysBetween(raw.start_date!, raw.end_date) < 0 ||
             daysBetween(raw.start_date!, raw.end_date) > 365))
       )
-        throw new Error("Enter a name and 1–366 valid calendar days.");
+        throw new Error("Enter a name and 1 to 366 valid calendar days.");
       const existing = doc.runs.find((r) => r.id === raw.id);
       if (raw.id && !existing) throw new Error("Unknown run.");
       if (existing)

@@ -213,11 +213,13 @@ def run_health_check(hass: HomeAssistant, entry: ConfigEntry) -> None:
         # room, each with its own kill switch and prefixed heartbeat. Resolve them per room
         # so a custom default kill switch and additional rooms are all monitored.
         kill = _kill_switch(hass, prefix)
+        # The card names the switch, because what to do differs by which one it is.
         _issue(
             hass,
             hass.states.get(kill) is None,
             _iid("kill_switch_missing", slug),
             ir.IssueSeverity.ERROR,
+            {"switch": kill},
         )
         hb = hass.states.get(f"sensor.{DOMAIN}_{prefix}ai_heartbeat")
         offline = hb is None

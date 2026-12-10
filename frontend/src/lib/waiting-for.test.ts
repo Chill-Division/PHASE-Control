@@ -195,6 +195,14 @@ describe("saying what a zone waits for", () => {
     expect(waitingText(p2, { ...format, shotEstimate: AT + 90 * 60_000 })).toMatch(
       /^shot when VWC < 70% \(now 84\.1%, ≈ 09:06 at this dry-down\)/,
     );
+    expect(waitingText(p2, { ...format, shotEstimate: AT + 90 * 60_000, shotLevel: 70 })).toMatch(
+      /^shot when VWC < 70% \(now 84\.1%, ≈ 09:06 at this dry-down\)/,
+    );
+    // EC stacking holds the controller's trigger a point off the setting, which the dashboard's
+    // estimate is timed to. It says so, rather than give that time for the controller's level.
+    expect(waitingText(p2, { ...format, shotEstimate: AT + 90 * 60_000, shotLevel: 71 })).toMatch(
+      /^shot when VWC < 70% \(now 84\.1%, ≈ 09:06 at this dry-down to 71%, the trigger as set\)/,
+    );
     // A held plan stops the routine shots: lights-off is all that is left.
     expect(waitingText(waiting({ rule: "lights_off", to: "P3", in_min: 600 }), format)).toBe(
       "P3 by 17:36",

@@ -153,7 +153,8 @@ def test_a_restart_mid_dose_stops_the_batch_cleanly_and_counts_the_dose_to_when_
     assert room.batch["step"] == "idle" and room.batch["away"] is None
     assert 30 <= room.batch["last"]["dosed"]["2"] <= 60  # not the 100 mL counting to now says
     (note,) = _alerts(fake, "CS-701")
-    assert "while dosing: Home Assistant restarted while doser 2 was dosing, so its dose was cut short" in note["message"]
+    assert ("while dosing, because Home Assistant restarted while doser 2 was dosing, so its dose was cut short"
+            in note["message"])
     assert not room.hardware_fault and not _alerts(fake, "CS-301")
     assert all(fake.states[e][0] == "off" for e in (FRESH, RECIRC, PUMP, *DOSER.values()))
 

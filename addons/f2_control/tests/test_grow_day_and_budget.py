@@ -273,4 +273,4 @@ def test_22_sep_p1_at_its_ceiling_with_the_budget_spent_completes_instead_of_wai
                          last_daily_reset=now.date())
     pub = c._loop_room(room, now)
     assert room.state[1]["phase"] == "P2"
-    assert "P1 complete at ceiling; EC flush over daily budget" in pub[1]["reason"]
+    assert "P1 complete at ceiling, EC flush over daily budget" in pub[1]["reason"]

@@ -111,7 +111,7 @@ def test_a_pending_setup_is_announced_with_the_entities_in_the_way_and_what_to_d
     assert len(alerts) == 1
     message = alerts[0]["message"]
     assert KILL in message and "only while these read off" in message
-    assert "Switch watering off: within a minute the controller takes the change on" in message
+    assert "Switch watering off. Within a minute the controller takes the change on" in message
     assert any(dom == "notify" for dom, _svc, _d in fake.calls)  # a total irrigation block reaches the phone
     c._apply_setup_descriptors()
     assert len(_setup_alerts(fake)) == 1  # debounced, not one per rediscover pass

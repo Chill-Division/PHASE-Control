@@ -18,31 +18,31 @@ import "./help.css";
 const glossary = [
   [
     "PHASE",
-    "Precision Hydration And Steering Engine. PHASE Control is what you work in: this dashboard and the settings Home Assistant keeps. PHASE Controller is the app that reads the probes and runs the pump and valves through each grow day's four phases, P0 to P3.",
+    "Precision Hydration And Steering Engine. PHASE Control is this dashboard, where you work, and the settings Home Assistant keeps. PHASE Controller is the app that reads the probes and runs the pump and valves through each grow day's four phases, P0 to P3.",
   ],
   [
     "Water per zone and per plant",
-    "Zone water is the total delivered estimate for all plants. Average per plant divides that total by plant count. Substrate litres describe the combined pot capacity; they are not water delivered. Runtime estimates multiply dripper flow by run time and respect the controller duration limit.",
+    "Zone water is the total delivered estimate for all plants. Average per plant divides that total by plant count. Substrate litres describe the combined pot capacity, not water delivered. Runtime estimates multiply dripper flow by run time and respect the controller duration limit.",
   ],
   [
     "Run comparisons",
-    "Choose a day, week, month or run-to-date to compare recorded VWC and EC. Previous runs align by grow age. Saved target references show when they were captured; backdating a run does not recreate old targets or readings removed by Recorder retention.",
+    "Choose a day, week, month or run-to-date to compare recorded VWC and EC. Previous runs align by grow age. Saved target references show when they were captured. Backdating a run does not recreate old targets or readings removed by Recorder retention.",
   ],
   [
     "VWC",
-    "Volumetric water content: the percentage of substrate volume occupied by water. Compare recorded readings with active targets; a nominal shot does not guarantee the same retained-water increase.",
+    "Volumetric water content, the percentage of the substrate's volume that is water. Compare recorded readings with active targets. A shot of a given size does not always raise it by the same amount.",
   ],
   [
     "Root-zone EC",
-    "Electrical conductivity of the substrate measurement, in mS/cm after normalization. Pore EC and bulk EC are different measurement bases; use targets appropriate to the mapped sensor. Feed-water EC is a separate reservoir measurement.",
+    "Pore-water EC (pwEC) in the substrate, in mS/cm. The EC targets are written in it, and the controller compares it with the Feed EC of the feed recipe in use. Map a probe's pwEC (an estimated pwEC is fine). Bulk EC and a raw conductivity read lower, so leave EC unmapped if that is all a probe gives.",
   ],
   [
     "Dryback",
-    "The controller uses relative loss from peak: (peak VWC − current VWC) ÷ peak VWC × 100. A 60% peak and 10% dryback target means 54% VWC, not 50%.",
+    "The controller uses the loss from the peak, relative to the peak, as (peak VWC − current VWC) ÷ peak VWC × 100. A 60% peak and 10% dryback target means 54% VWC, not 50%.",
   ],
   [
     "P0 · Additional dryback",
-    "After lights-on, the controller waits for the additional dryback or the latest first shot, whichever comes first. Moisture under the rescue level starts the ramp at once.",
+    "After lights-on, the controller waits for the additional dryback or the latest first shot, whichever comes first. Moisture under the rescue level starts the ramp at once. Meanwhile only an EC flush, or a timer shot for a zone with no moisture reading, waters it.",
   ],
   [
     "P1 · Ramp-up",
@@ -50,32 +50,32 @@ const glossary = [
   ],
   [
     "P2 · Maintenance",
-    "A maintenance shot fires whenever VWC reads below the maintenance trigger. EC feedback may adjust the trigger; the planning curve shows the base setpoints, not a measured prediction.",
+    "A maintenance shot fires whenever VWC reads below the maintenance trigger and the time between P2 shots has passed since the last shot. Maintenance shots stop once the daily water limit is spent, though the watchdog can still fire. EC stacking may move the trigger. The planning curve shows the base setpoints, not a measured prediction.",
   ],
   [
     "P3 · Overnight dryback",
-    "Routine irrigation stops. The zone is held at its P3 dryback target, and a rescue shot fires if VWC reads below the rescue level; each P3 shot waits at least the time between P3 shots after the last shot. There is no independent scheduled P3 EC target.",
+    "Routine irrigation stops. The zone dries back to its P3 dryback target, and a rescue-sized hold shot keeps it there each time it dries past it. Hold shots stop once the daily water limit is spent. A rescue shot fires if VWC reads below the rescue level, even once the limit is spent. Each P3 shot waits at least the time between P3 shots after the last shot. There is no separate P3 EC target.",
   ],
   [
     "Steering balance",
-    "0% uses the vegetative endpoint; 100% uses the generative endpoint; intermediate values blend their explicit parameters. Pot size and dripper flow convert shot fractions to delivery volume and time.",
+    "0% uses the vegetative endpoint and 100% the generative endpoint. Values between blend their explicit parameters. Pot size and dripper flow convert shot fractions to delivery volume and time.",
   ],
   [
     "Planning versus history",
-    "The planning curve is a schematic drawn from targets. Recorded history comes from Home Assistant Recorder. Neither an event acknowledgement nor a modeled curve proves physical delivery.",
+    "The planning curve is a schematic drawn from targets. Recorded history comes from Home Assistant Recorder. Neither an event acknowledgement nor a modelled curve proves physical delivery.",
   ],
 ];
 /** The steering each stage of flower calls for, from the Athena Handbook's Irrigation Strategy
  * Targets (p. 40). Owner, 2026-10-26: "in the Help, to have that little steering mode table". */
 const flowerSteering = [
-  { stage: "Stretch", weeks: "1–4", mode: "Generative", dryback: "40–50%" },
-  { stage: "Bulk", weeks: "5–7", mode: "Vegetative", dryback: "30–40%" },
+  { stage: "Stretch", weeks: "1-4", mode: "Generative", dryback: "40-50%" },
+  { stage: "Bulk", weeks: "5-7", mode: "Vegetative", dryback: "30-40%" },
   {
     stage: "Finish",
-    weeks: "8–9",
+    weeks: "8-9",
     mode: "Generative",
     note: "for the dryback, with vegetative substrate EC",
-    dryback: "40–50%",
+    dryback: "40-50%",
   },
 ];
 export function Help({
@@ -162,7 +162,7 @@ function FlowerSteering() {
         </table>
       </div>
       <p className="flower-steering-note">
-        Dryback is the night's fall from the day's peak, as a share of the peak: the way a zone's P3
+        Dryback is the night's fall from the day's peak, as a share of the peak, the way a zone's P3
         dryback target reads. Before flower, steer Vegetative.
       </p>
     </section>

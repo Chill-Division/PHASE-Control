@@ -31,5 +31,5 @@ export function sizingError(value: number, key: SizingKey): string {
   const field = FIELDS[key],
     { min, max } = SIZING_BOUNDS[key];
   if (!Number.isFinite(value)) return `Enter the ${field.name.toLowerCase()} in ${field.unit}.`;
-  return value >= min && value <= max ? "" : `${field.name} must be ${min}–${max} ${field.unit}.`;
+  return value >= min && value <= max ? "" : `${field.name} must be from ${min} to ${max} ${field.unit}.`;
 }

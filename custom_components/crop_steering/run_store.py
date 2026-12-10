@@ -19,7 +19,7 @@ PARAMETERS = set(STRATEGY_PARAMETERS)
 
 def bounded_text(value, label, maximum=80):
     if not isinstance(value, str) or not value.strip() or len(value) > maximum:
-        raise ValueError(f"{label} must contain 1–{maximum} characters")
+        raise ValueError(f"{label} must contain 1 to {maximum} characters")
     return value.strip()
 
 
@@ -33,7 +33,7 @@ def dates(start, end):
     first = calendar_date(start)
     last = calendar_date(end) if end else None
     if last and not 0 <= (last - first).days <= 365:
-        raise ValueError("A run must span 1–366 inclusive calendar days")
+        raise ValueError("A run must span 1 to 366 inclusive calendar days")
     return first, last
 
 
@@ -73,7 +73,7 @@ def normalize_record(raw, room_id, zones):
         raise ValueError("Archived must be true or false")
     zones = raw.get("zones")
     if not isinstance(zones, list) or not 1 <= len(zones) <= MAX_ZONES:
-        raise ValueError("A run requires 1–24 registered zones")
+        raise ValueError("A run requires 1 to 24 registered zones")
     clean, seen = [], set()
     for zone in zones:
         if not isinstance(zone, dict):
@@ -177,7 +177,7 @@ class RunStore:
                 records = await self._records(value.get("runs"))
                 self.document = {"revision": value["revision"], "runs": records}
         except Exception as error:
-            self.error = f"Stored run metadata could not be loaded; it has not been overwritten: {error}"
+            self.error = f"Stored run metadata could not be loaded, and has not been overwritten ({error})"
 
     async def _load_zones(self, records=()):
         """Read the room's time zone, and each one these records name, once a name.
@@ -234,7 +234,7 @@ class RunStore:
         )
         if manager is None:
             raise ValueError(
-                "Room strategy metadata is unavailable; reload the integration"
+                "Room strategy metadata is unavailable. Reload the integration"
             )
         response = manager.response()
         catalog = response["catalog"]
@@ -245,7 +245,7 @@ class RunStore:
             "zones"
         ):
             reference_source = (
-                "Stored manual fallback; active plan not verified at registration"
+                "Stored manual fallback, active plan not verified at registration"
             )
             snapshot = self.hass.states.get(manager.entity_id)
             attrs = snapshot.attributes if snapshot else {}
@@ -267,7 +267,7 @@ class RunStore:
                     active = attrs.get("zones", [])
                     if not isinstance(active, list):
                         active = []
-                    reference_source = "Active-plan targets where valid; stored manual fallback otherwise"
+                    reference_source = "Active-plan targets where valid, stored manual fallback otherwise"
             except (KeyError, ValueError, TypeError):
                 pass
         zone_ids = manager.zone_ids()

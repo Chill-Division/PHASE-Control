@@ -104,15 +104,15 @@ const nutrientName = (recipe: FeedRecipe | undefined, doser: number) =>
   recipe?.doses[String(doser)]?.label || `Doser ${doser}`;
 const HINTS: Record<keyof FeedSettings, string> = {
   fill_s:
-    "How long the fresh-water solenoid runs for a refill. Half-way through, the pump and recirculation start, and the doses go in while it fills.",
+    "How long the fresh-water solenoid runs for a refill. Half-way through, the pump and recirculation start, and the doses go in while it fills. If the level is set up, it must read at least 5 points higher by then, or the refill stops there. So a fill that adds under about 10% of the reservoir always stops.",
   batch_l:
-    "The litres that fill adds. The doses are worked out for these: what is left in the reservoir is already mixed.",
+    "The litres that fill adds. The doses are worked out for these, as what is left in the reservoir is already mixed.",
   full_mm:
     "The level sensor's distance to the water when the reservoir is full. With the distance when empty, it makes the level a percentage.",
   empty_mm:
-    "The level sensor's distance to the water when the reservoir is empty. 0 means no level: no automatic refills, no minimum.",
+    "The level sensor's distance to the water when the reservoir is empty. 0 means no level, so no automatic refills and no minimum.",
   min_pct:
-    "A refill comes before any shot would take the reservoir under this; without automatic refills, watering waits here. 0 turns it off.",
+    "A shot that would take the reservoir under this waits for a refill, which comes by itself with automatic refills on. Until the leak check or a refill has learned how far this room's shots lower the level, a shot waits only once the level reads under this, so one shot can take it lower. 0 turns it off.",
   remind_pct:
     "Without automatic refills, a notification to refill the reservoir by hand once it gets this low, and again each day it stays there. 0 turns it off.",
   pause_s:
@@ -120,7 +120,7 @@ const HINTS: Record<keyof FeedSettings, string> = {
   mix_s:
     "The least the pump and recirculation run after the last dose. Normally the fill is still going, and they run until it ends.",
   leak_factor:
-    "A shot is leaky when it takes the reservoir's level down this many times further than this room's shots usually do for their litres. 0 switches the leak check off.",
+    "A shot is leaky when it takes the reservoir's level down this many times further than this room's shots usually do for their litres. 0 switches the leak check off. Then no shot teaches how far this room's shots lower the level, and the reservoir minimum learns it only from a refill.",
   leak_min_l:
     "And at least this many litres further, and 2% of the reservoir, so a small shot on a level that wobbles is never a leak.",
 };
@@ -128,16 +128,16 @@ const HINTS: Record<keyof FeedSettings, string> = {
 /** How far this room's shots usually take its reservoir down, as the leak check has learned it: in
  * litres for each litre of shots once a refill has shown what 1% holds, else in points of the level. */
 function usualDrawWords(draft: FeedDraft, status: BatchStatus | null, plan: FeedPlan): string {
-  if (draft.leak_factor === 0) return "Off: no shot is judged.";
+  if (draft.leak_factor === 0) return "Off. No shot is judged.";
   if (!(plan.full_mm > 0 && plan.full_mm < plan.empty_mm))
-    return "Needs the reservoir's level: set its distances when full and when empty, in Batch.";
+    return "Needs the reservoir's level. Set its distances when full and when empty, in Batch.";
   const usual = status?.usualDraw ?? null;
   if (usual === null)
-    return "Learning: the check judges shots once it has seen three of this room's shots go out with the level reading.";
+    return "Learning. The check judges shots once it has seen three of this room's shots go out with the level reading.";
   const perPct = status?.litresPerPct ?? null;
   return perPct
-    ? `Learned: this room's shots usually take about ${number(usual * perPct, 2)} L from the reservoir for each litre they give.`
-    : `Learned: this room's shots usually take its level down about ${number(usual, 2)}% for each litre they give.`;
+    ? `Learned. This room's shots usually take about ${number(usual * perPct, 2)} L from the reservoir for each litre they give.`
+    : `Learned. This room's shots usually take its level down about ${number(usual, 2)}% for each litre they give.`;
 }
 
 /** `text` downloaded as the file `name`. */
@@ -184,7 +184,7 @@ function Vessel({
       aria-label={
         pct === null
           ? "No level reading"
-          : `The reservoir is ${number(pct, 0)}% full${markSet ? `; it keeps at least ${number(min, 0)}%` : ""}${remind !== null ? `; a reminder to refill it comes at ${number(remind, 0)}%` : ""}`
+          : `The reservoir is ${number(pct, 0)}% full.${markSet ? ` Its minimum is ${number(min, 0)}%.` : ""}${remind !== null ? ` A reminder to refill it comes at ${number(remind, 0)}%.` : ""}`
       }
       data-low={low ? "" : undefined}
     >
@@ -332,6 +332,9 @@ function BatchPanel({
   const remind = reminderPct(plan.remind_pct, minimum, auto, refillable);
   const soon = remind !== null && pct !== null && pct <= remind;
   const steps = stepsOf(plan, status);
+  // Neither the leak check nor a refill has shown how far a litre of shots takes the level down
+  // (controller.py _draw_rate). Until one has, the minimum acts only once the level reads under it.
+  const learning = !!status && !status.usualDraw && !status.litresPerPct;
   return (
     <section className="panel res-batch" data-batch-status={status?.step ?? "none"}>
       <div className="res-batch-head">
@@ -354,7 +357,7 @@ function BatchPanel({
                   ? `${status!.stage ?? "No stage"} refill. Watering in this room waits until it finishes.`
                   : plan.stage
                     ? `Next refill: ${plan.stage}, ${number(plan.batch_l, 1)} L.`
-                    : "No feed stage is chosen."}
+                    : "No feed stage is chosen, so no refill can start."}
               </p>
             </>
           )}
@@ -375,7 +378,9 @@ function BatchPanel({
             </>
           )}
           {refillable && !running && status?.blocked && (
-            <small className="muted">A batch cannot start: {status.blocked}.</small>
+            <small className="muted">
+              A batch cannot start now, because {status.blocked.replace(/^No /, "no ")}.
+            </small>
           )}
         </div>
       </div>
@@ -396,8 +401,10 @@ function BatchPanel({
       )}
       {refillable && steps.mix && (
         <p className="muted small">
-          The doses take {duration(steps.dosing)}, longer than the fill&rsquo;s mixing half (
-          {duration(plan.fill_s / 2)}): the last of them go in after the fresh water stops.
+          {/* Which runs past the fill's end, the doses themselves or the recirculating after them. */}
+          {steps.dosing > plan.fill_s / 2
+            ? `The doses take ${duration(steps.dosing)}, longer than the fill’s mixing half (${duration(plan.fill_s / 2)}). The last of them go in after the fresh water stops.`
+            : `The doses fit in the fill’s mixing half (${duration(plan.fill_s / 2)}). The ${duration(plan.mix_s)} of recirculation after the last one runs on after the fresh water stops.`}
         </p>
       )}
       <div className="res-batch-body">
@@ -421,7 +428,7 @@ function BatchPanel({
                 <dd>
                   {status?.litresPerPct
                     ? `about ${number(status.litresPerPct, 2)} L`
-                    : "Not known yet: the first refill shows it"}
+                    : "Not known yet. A refill the controller finishes, raising the level 10 points or more, shows it."}
                 </dd>
               </div>
             )}
@@ -437,7 +444,7 @@ function BatchPanel({
                     Refill soon
                   </Pill>
                 ) : due === null ? (
-                  <Pill tone="unknown">Unknown</Pill>
+                  <Pill tone="unknown">{minimum <= 0 ? "No minimum" : "Unknown"}</Pill>
                 ) : (
                   <Pill tone="on" dot>
                     Enough water
@@ -456,12 +463,16 @@ function BatchPanel({
                   ? "On, but the reservoir's level is not set up (its distances when full and when empty), so none starts by itself."
                   : minimum <= 0
                     ? "On, but its minimum is 0%, so none starts by itself."
-                    : `On: a refill starts by itself when the room's next shots would take the reservoir under its ${number(minimum, 0)}% minimum, three passes in a row.${status && !status.armed ? " Waiting for the reservoir to read enough after the last one." : ""}`
+                    : pct === null
+                      ? "On, but the level reads nothing, so none starts by itself and nothing keeps the reservoir above its minimum."
+                      : `On. A refill starts by itself ${learning ? `once the reservoir reads under its ${number(minimum, 0)}% minimum` : `when the room's next shots would take the reservoir under its ${number(minimum, 0)}% minimum`}, three passes in a row.${status && !running && !status.armed ? " The last refill did not raise it enough, so none starts by itself until the level reads enough again. Refill it by hand or run a test refill." : ""}`
                 : auto === false
                   ? minimum > 0 && levelSet
-                    ? `Off: refills start only by hand, and watering waits whenever a shot would take the reservoir under its ${number(minimum, 0)}% minimum.`
-                    : "Off: refills start only by hand."
-                  : "Unavailable: update the PHASE Control integration."}
+                    ? pct === null
+                      ? "Off. Refills start only by hand. The level reads nothing, so nothing keeps the reservoir above its minimum."
+                      : `Off. Refills start only by hand, and watering waits ${learning ? `once the reservoir reads under its ${number(minimum, 0)}% minimum` : `whenever a shot would take the reservoir under its ${number(minimum, 0)}% minimum`}.`
+                    : "Off. Refills start only by hand."
+                  : "Unavailable. Update the PHASE Control integration."}
             </p>
             {autoId && (
               <Button
@@ -521,8 +532,8 @@ function BatchPanel({
           ]}
           note={
             auto
-              ? "Refills then start only by hand, and watering waits whenever a shot would take the reservoir under its minimum."
-              : "The controller app then refills, mixes and doses the reservoir by itself whenever the room's next shots would take it under its minimum. Check the fill time, the fill litres and both distances first."
+              ? `Refills then start only by hand, and watering waits ${learning ? "once the reservoir reads under its minimum" : "whenever a shot would take the reservoir under its minimum"}.`
+              : `The controller app then refills, mixes and doses the reservoir by itself ${learning ? "once it reads under its minimum" : "whenever the room's next shots would take it under its minimum"}. Check the fill time, the fill litres, both distances and the feed stage first.`
           }
         />
       )}
@@ -749,7 +760,7 @@ function RecipeCard({
               example
                 ? ` (${dose(example).label.trim()}: ${number(dose(example).parts, 2)} × ${number(part, 0)} = ${number(doseOf(draft, recipe, example).ml, 0)} mL)`
                 : ""
-            }. Set it here or as mL per litre per part: each sets the other.`
+            }. Set it here or as mL per litre per part. Each sets the other.`
           : "Set the fill litres to see what 1 part is."}
       </p>
       <div className="table-scroll" tabIndex={0} aria-label={`${recipe.name || "Recipe"} doses`}>
@@ -802,7 +813,7 @@ function RecipeCard({
                         </span>
                       ) : (
                         <span className="res-doser-position res-unused" title="Doses nothing">
-                          –
+                          -
                         </span>
                       )}
                     </span>
@@ -841,10 +852,10 @@ function RecipeCard({
                     />
                   </td>
                   <td className="numeric">
-                    {amount.ml > 0 ? number(amount.ml, 0) : "—"}
+                    {amount.ml > 0 ? number(amount.ml, 0) : "-"}
                     {amount.ml > 0 && <span className="unit"> mL</span>}
                   </td>
-                  <td className="numeric">{amount.ml > 0 ? duration(amount.seconds) : "—"}</td>
+                  <td className="numeric">{amount.ml > 0 ? duration(amount.seconds) : "-"}</td>
                   <td>
                     <span className="res-doser-move">
                       <Button
@@ -876,9 +887,9 @@ function RecipeCard({
         </table>
       </div>
       <p className="muted small res-recipe-total">
-        {Number.isFinite(total) ? number(total, 2) : "—"} mL per litre · {number(batch, 0)} mL in a{" "}
-        {number(draft.batch_l, 1)} L batch · dosed in the order above: drag a row by its handle, or
-        use its arrows
+        {Number.isFinite(total) ? number(total, 2) : "-"} mL per litre · {number(batch, 0)} mL in a{" "}
+        {number(draft.batch_l, 1)} L batch · dosed in the order above (drag a row by its handle, or
+        use its arrows)
       </p>
       <div className="res-recipe-ec">
         <div>
@@ -896,7 +907,7 @@ function RecipeCard({
           />
         </div>
         <p id={`${id}-ec-help`} className="muted small">
-          What it mixes to: measure it once mixed. The controller flushes or dilutes only a
+          What it mixes to, measured once it is mixed. The controller flushes or dilutes only a
           substrate saltier than its feed, and without this counts the feed as 3.0 mS/cm.
         </p>
       </div>
@@ -955,26 +966,27 @@ function FeedSchedulePanel({
   };
   const next = now ? weeks[Math.min(now.week, weeks.length - 1)] : null;
   const status = !weeks.length
-    ? "No schedule: the stage in use is the one picked by hand. Add weeks to start one."
+    ? "No schedule. The stage in use is the one picked by hand. Add weeks to start one."
     : !start
       ? "Set the day Week 1 starts on to run it."
       : !now
         ? `Starts on ${dayLabel(start)} with ${name(weeks[0])}. Until then, the stage is the one picked by hand.`
         : held
-          ? `This week ${name(draft.stage)} is held by hand, until Week ${now.week + 1} starts on ${dayLabel(held)}; then the schedule's ${name(next)} takes over again. If you don't want the scheduled recipe, remove the schedule.`
+          ? `This week ${name(draft.stage)} is held by hand, until Week ${now.week + 1} starts on ${dayLabel(held)}. Then the schedule's ${name(next)} takes over again. If you don't want the scheduled recipe, remove the schedule.`
           : now.week < weeks.length
             ? `This week: Week ${now.week} of ${weeks.length}, ${name(now.recipe)}. Week ${now.week + 1} (${name(weeks[now.week])}) starts on ${dayLabel(weekStarts(draft, now.week + 1))}.`
             : now.week === weeks.length
               ? `This week: Week ${now.week} of ${weeks.length}, ${name(now.recipe)}. After it, ${name(now.recipe)} carries on.`
-              : `Week ${now.week}: the schedule's ${weeks.length} weeks are done, and ${name(now.recipe)} carries on.`;
+              : `Week ${now.week}. The schedule's ${weeks.length} weeks are done, and ${name(now.recipe)} carries on.`;
   return (
     <section className="panel workspace-card res-schedule" data-feed-schedule>
       <div className="workspace-section-heading">
         <div>
           <h2>Feed schedule</h2>
           <p className="muted small">
-            Each week of the grow doses its own recipe, from the day Week 1 starts; after the last
-            week, its recipe carries on. Strains differ: give this grow as many weeks as it needs.
+            Each week of the grow doses its own recipe, from the day Week 1 starts. After the last
+            week, its recipe carries on. Strains differ, so give this grow as many weeks as it
+            needs.
           </p>
         </div>
         {!!weeks.length && (
@@ -984,7 +996,7 @@ function FeedSchedulePanel({
         )}
       </div>
       {!recipes.length ? (
-        <p className="muted">Add a feed recipe below first: each week doses one.</p>
+        <p className="muted">Add a feed recipe in Feed → Recipes first. Each week doses one.</p>
       ) : (
         <>
           <div className="res-schedule-controls">
@@ -1207,7 +1219,9 @@ export function Reservoir({
       });
       setDoc(result);
       setDraft(draftOf(result));
-      setNotice("Saved. The controller app runs the next batch with these settings.");
+      setNotice(
+        "Saved. The controller app runs the next batch with these settings. It takes them up at its next pass, within a minute, and a refill running now keeps the ones it started with.",
+      );
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -1242,8 +1256,8 @@ export function Reservoir({
         </small>
         {key === "remind_pct" && value > 0 && value <= draft!.min_pct && (
           <small className="res-setting-note" data-remind-note>
-            At or under the {number(draft!.min_pct, 0)}% minimum, where watering waits for a refill:
-            set it higher to be reminded first.
+            At or under the {number(draft!.min_pct, 0)}% minimum, where watering waits for a refill.
+            Set it higher to be reminded first.
           </small>
         )}
         {(key === "empty_mm" || key === "full_mm") && level !== null && (
@@ -1293,7 +1307,7 @@ export function Reservoir({
       {doc && !reservoir && !mapped.length && (
         <Empty
           title="No reservoir mapped"
-          detail="Map this room's reservoir level sensor, its fresh-water and recirculation solenoids and up to six dosers in Settings → Rooms & hardware. The controller app then refills the reservoir, mixes and doses each batch."
+          detail="Map this room's reservoir level sensor, its fresh-water and recirculation solenoids and up to six dosers in Settings → Rooms & hardware. The controller app then refills the reservoir, mixes and doses each batch by itself, once the room's pump is mapped too, the reservoir's distances are set, a feed stage is chosen and automatic refills are on."
           action={<Button onClick={() => navigate("setup")}>Map them in Rooms & hardware</Button>}
         />
       )}
@@ -1316,8 +1330,8 @@ export function Reservoir({
                 <section className="panel workspace-card res-stage">
                   <h2>Feed stage</h2>
                   <p className="muted small">
-                    The recipe the next batch mixes: the feed schedule&apos;s this week, or one
-                    picked here. Swap the bottles on the dosers if that stage uses other nutrients.
+                    The recipe the next batch mixes, from the feed schedule this week or picked
+                    here. Swap the bottles on the dosers if that stage uses other nutrients.
                   </p>
                   <Label htmlFor={`${listId}-stage`}>Stage in use</Label>
                   <select
@@ -1338,8 +1352,8 @@ export function Reservoir({
                   {week &&
                     (holding ? (
                       <p className="workspace-message" data-stage-held>
-                        Held by hand only until Week {week.week + 1} starts on {dayLabel(holding)};
-                        then the feed schedule takes over again. If you don&apos;t want the
+                        Held by hand only until Week {week.week + 1} starts on {dayLabel(holding)}.
+                        Then the feed schedule takes over again. If you don&apos;t want the
                         scheduled recipe, remove the schedule.
                       </p>
                     ) : (
@@ -1352,6 +1366,13 @@ export function Reservoir({
                   {preview?.problem ? (
                     <p className="workspace-message" data-feed-problem>
                       {preview.problem}
+                      {/* Any of these stops every refill, so watering waits at the minimum
+                          (controller.py _batch_refusal). With automatic refills on, no reminder comes. */}
+                      {` No refill can start, by itself or as a test.${
+                        draft.min_pct > 0 && draft.full_mm > 0 && draft.full_mm < draft.empty_mm
+                          ? ` Watering waits at the reservoir's minimum${reminds ? "" : ", and no reminder to refill it comes"}.`
+                          : ""
+                      }`}
                     </p>
                   ) : (
                     preview && (
@@ -1399,13 +1420,16 @@ export function Reservoir({
                   <p className="muted small">
                     After each shot, once the level settles, the controller compares how far the
                     shot took the reservoir down with how far this room&apos;s shots usually do for
-                    their litres. A shot that takes far more says so: water may be escaping, from a
-                    burst line, a loose fitting or a lateral off its clip.
+                    their litres. A shot that takes far more says so. Water may be escaping, from a
+                    burst line, a loose fitting or a lateral off its clip. It learns from and judges
+                    only shots that give 2 L or more together, and never a reservoir whose level
+                    sensor another room also reads.
                   </p>
                   {status?.leakHold && (
                     <p className="workspace-message res-leak-held" data-leak-held>
-                      Watering is held: two shots in a row took far more from the reservoir than
-                      usual. Fix the leak, then switch the room&apos;s watering off and back on.
+                      Watering is held. Two shots in a row took far more from the reservoir than
+                      usual. Fix the leak, then switch the room&apos;s watering off, wait a minute
+                      and switch it back on.
                     </p>
                   )}
                   <div className="res-setting-grid">{LEAK_SETTINGS.map(setting)}</div>
@@ -1420,8 +1444,8 @@ export function Reservoir({
                       <small className="muted">
                         Rescue shots still run: for a zone at its rescue level, the watchdog&apos;s
                         for a zone left dry too long, and a zone without a probe reading on its
-                        timer. Switching the room&apos;s watering off ends the hold. Unticked, the
-                        check only warns.
+                        timer. Switching the room&apos;s watering off for a minute ends the hold.
+                        Unticked, the check only warns.
                       </small>
                     </span>
                   </label>
@@ -1495,7 +1519,7 @@ export function Reservoir({
                   <h2 id={`${listId}-recipes`}>Feed recipes</h2>
                   <p className="muted small">
                     One per growth stage. Parts are the ratio, as on the nutrient chart (Athena
-                    Flower is 3 Core : 5 Bloom : 1 Balance : 0.5 Cleanse); the strength is how many
+                    Flower is 3 Core : 5 Bloom : 1 Balance : 0.5 Cleanse). The strength is how many
                     mL per litre one part is. Each nutrient is the bottle on that doser in that
                     stage.
                   </p>
@@ -1562,7 +1586,7 @@ export function Reservoir({
                 ))}
               </datalist>
               {!draft.recipes.length && (
-                <p className="muted">No feed recipes yet: add one for each stage you feed.</p>
+                <p className="muted">No feed recipes yet. Add one for each stage you feed.</p>
               )}
               {draft.recipes.map((recipe, index) => (
                 <RecipeCard

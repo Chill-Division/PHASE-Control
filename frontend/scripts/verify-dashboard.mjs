@@ -285,7 +285,7 @@ try {
         assert.match(text, new RegExp(part, "i"), `the explainer has "${part}"`);
       assert.match(text, /a level, not a crossing/);
       // What it accepts and the setting's key, which the field itself no longer spells out.
-      assert.match(text, /^10–100 % · step 0\.5$/m);
+      assert.match(text, /^10-100 % · step 0\.5$/m);
       assert.match(text, /^p2_vwc_threshold$/m);
     });
     // No field spells out its key, in any of the zone's cards (one is open at a time).
@@ -343,7 +343,7 @@ try {
     await field("p2_vwc_threshold").locator("input").fill("80");
     assert.match(
       await advisory("p2_vwc_threshold").innerText(),
-      /^The controller uses 63%: it keeps the trigger 1 point under the peak VWC target\. Advisory only/,
+      /^The controller uses 63%, because it keeps the trigger 1 point under the peak VWC target\. Advisory only/,
     );
     // A rescue level above where tonight's dryback ends, said beside both settings it involves.
     await field("p2_vwc_threshold").locator("input").fill("61");
@@ -351,7 +351,7 @@ try {
     await field("p3_emergency_vwc_threshold").locator("input").fill("62");
     assert.match(
       await advisory("p3_emergency_vwc_threshold").innerText(),
-      /^Rescue shots would stop tonight's dryback at 62%: /,
+      /^Rescue shots would stop tonight's dryback at 62%, because /,
     );
     await field("p3_emergency_vwc_threshold").locator("input").fill("35");
     assert.equal(await advisory("p3_emergency_vwc_threshold").count(), 0);
@@ -375,14 +375,14 @@ try {
     await page.getByRole("group", { name: "Targets of" }).getByRole("button", { name: "Whole room" }).click();
     const chip = (zone) => page.locator(".auto-chip", { hasText: `${zone} · Auto` });
     const last = async (zone) => (await chip(zone).locator("[data-relearn-last]").innerText()).replace(/\s+/g, " ");
-    assert.match(await last("Zone 1"), /^Last reset \S.* \(4 d ago\)$/);
-    assert.equal(await last("Zone 2"), "Last reset never");
+    assert.match(await last("Zone 1"), /^Last pressed \S.* \(4 d ago\)$/);
+    assert.equal(await last("Zone 2"), "Last pressed never");
     await chip("Zone 2").getByRole("button", { name: "Relearn peak…" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Relearn the peak" }).click();
     await dialog.waitFor({ state: "detached" });
-    assert.match(await last("Zone 2"), /^Last reset \S.* \(<1 min ago\)$/);
-    assert.equal(await last("Zone 3"), "Last reset never");
+    assert.match(await last("Zone 2"), /^Last pressed \S.* \(<1 min ago\)$/);
+    assert.equal(await last("Zone 3"), "Last pressed never");
   });
   await check("Watching only says so, and starts steering where it says it", async () => {
     // Watching only: the room on, its watering (engine) switch off. GT1, 2026-10-17: the Overview
@@ -393,7 +393,7 @@ try {
     const row = page.locator('[data-room-status="room:f1_"]');
     assert.match(
       await row.innerText(),
-      /^Not watering\. The room is Watching only: the controller reads the probes and follows the phases, but opens no valve\./,
+      /^Not watering\. The room is Watching only\. The controller reads the probes and follows the phases, but opens no valve\./,
     );
     const start = row.getByRole("button", { name: "Start steering…", exact: true });
     await expectVisible(start);
@@ -402,18 +402,18 @@ try {
     assert.equal(await page.locator("[data-needs-you]").getByText(/needs attention/).count(), 0);
     assert.equal(
       await page.locator('[data-zone-status="1"]').innerText(),
-      "Not watering: the room is Watching only",
+      "Not watering (the room is Watching only)",
     );
     assert.match(
       await page.locator(".zones-note").innerText(),
-      /· none watering: the room is Watching only$/,
+      /· none watering \(the room is Watching only\)$/,
     );
     // Another room selected, on another page: a write reaches only the selected room, so its line
     // opens Flower 1 ...
     await chooseRoom("Flower 2");
     await page.evaluate(() => (location.hash = "#/activity"));
     const line = page.locator('.status-line[data-room="room:f1_"]');
-    assert.match(await line.innerText(), /Not watering — The room is Watching only: /);
+    assert.match(await line.innerText(), /Not watering\. The room is Watching only\. /);
     await line.getByRole("link", { name: "Open Flower 1", exact: true }).click();
     await expectPage("Flower 1");
     assert.match(page.url(), /room=room(%3A|:)f1_/);
@@ -447,9 +447,9 @@ try {
     assert.deepEqual(
       stages.map((row) => row.replace(/\s+/g, " ").trim()),
       [
-        "Stretch Weeks 1–4 Generative 40–50%",
-        "Bulk Weeks 5–7 Vegetative 30–40%",
-        "Finish Weeks 8–9 Generative for the dryback, with vegetative substrate EC 40–50%",
+        "Stretch Weeks 1-4 Generative 40-50%",
+        "Bulk Weeks 5-7 Vegetative 30-40%",
+        "Finish Weeks 8-9 Generative for the dryback, with vegetative substrate EC 40-50%",
       ],
     );
     await expectVisible(page.getByRole("heading", { name: "Error codes", exact: true }));
@@ -644,7 +644,7 @@ try {
     assert.match(text, /750\s*mL/, "Flower gives 750 mL from doser 2");
     assert.match(text, /from doser 2/);
     // Flower puts Bloom on doser 2, so the Fade bottle beside it takes nothing this week.
-    assert.match(await page.locator('[data-stock-tank="fade"]').innerText(), /Per batch\s*—/);
+    assert.match(await page.locator('[data-stock-tank="fade"]').innerText(), /Per batch\s*-/);
     await expectVisible(page.locator("[data-stock-dosers]"));
     await noOverflow();
   });
@@ -661,7 +661,7 @@ try {
     assert.equal(await batch.locator(".res-steps-group .res-step-label").count(), 5);
     // The level is the distance between the distances when full and empty: 640 mm of 125-850 is 29%.
     await expectVisible(
-      batch.getByRole("img", { name: "The reservoir is 29% full; it keeps at least 5%" }),
+      batch.getByRole("img", { name: "The reservoir is 29% full. Its minimum is 5%." }),
     );
     await page.screenshot({ path: img("reservoir.png") });
 
@@ -804,7 +804,7 @@ try {
     await expectVisible(page.locator("[data-batch-status]").getByText("Next refill: Vege, 150 L."));
     // Removed, the stage in use stays as it was, picked by hand.
     await panel.getByRole("button", { name: "Remove the schedule" }).click();
-    await expectVisible(panel.getByText(/No schedule: the stage in use is the one picked by hand/));
+    await expectVisible(panel.getByText(/No schedule\. The stage in use is the one picked by hand/));
     assert.equal(await page.getByLabel("Stage in use").inputValue(), await page.getByLabel("Stage in use").locator("option", { hasText: "Vege" }).getAttribute("value"));
     await page.setViewportSize({ width: 390, height: 844 });
     await panel.getByRole("button", { name: "One more week" }).click();
@@ -1363,10 +1363,10 @@ try {
     await expectVisible(sheet.getByRole("heading", { name: "Probes" }));
     const moisture = sheet.getByLabel("Moisture from 2 probes");
     assert.deepEqual(await moisture.locator("option").allInnerTexts(), [
-      "Average — 56%",
-      "Median — 56%",
-      "Lowest — 54% (Door End moisture)",
-      "Highest — 58% (AC End moisture)",
+      "Average · 56%",
+      "Median · 56%",
+      "Lowest · 54% (Door End moisture)",
+      "Highest · 58% (AC End moisture)",
     ]);
     assert.match(await sheet.locator(".detail-metrics").innerText(), /Average of 2 probes: 54 · 58/);
     await axe("zone details with probes");
@@ -2504,7 +2504,7 @@ try {
     );
     await expectVisible(
       banner.getByText(
-        "No schedule is armed: the room runs on the targets set here, every grow-day, until you change them.",
+        "No schedule is armed. The room runs on the targets set here, every grow-day, until you change them.",
       ),
     );
     // Schedule: four steps with the current one marked; arming it moves the step and tells Today.

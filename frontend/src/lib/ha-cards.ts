@@ -26,7 +26,7 @@ export const CARD_KINDS: { id: CardKind; label: string; about: string }[] = [
     id: "refill",
     label: "Reservoir refills",
     about:
-      "When each reservoir you refill by hand gets down to its minimum, from how fast its level went down in the last day.",
+      "When each reservoir gets down to its minimum, from how fast its level went down in the last day. One the controller refills by itself shows when it will.",
   },
   {
     id: "glance",

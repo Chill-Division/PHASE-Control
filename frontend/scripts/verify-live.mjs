@@ -256,7 +256,7 @@ try {
       );
       assert.match(
         await said("p1_initial_shot_size"),
-        /^Root-zone EC reads 0\.62, under half its P1 target of 5, so ramp shots go in halved: the first at 2\.5%/,
+        /^Root-zone EC reads 0\.62, under half its P1 target of 5, so ramp shots go in halved \(the first at 2\.5%/,
       );
       assert.equal(
         await said("p1_shot_size_increment"),
@@ -266,7 +266,7 @@ try {
       await visible(page.locator(`[id="context-number.${k}p2_shot_size"] [data-ec-sizing]`));
       assert.match(
         await said("p2_shot_size"),
-        /^Root-zone EC reads 0\.62, under half its P2 target of 6, so maintenance shots go in halved: 2\.5%/,
+        /^Root-zone EC reads 0\.62, under half its P2 target of 6, so maintenance shots go in halved \(2\.5%\)/,
       );
       // Within its targets EC leaves them as set, and nothing is said.
       put(`sensor.${k}waiting_for_app`, "P2", {
@@ -551,7 +551,7 @@ try {
     assert.equal(await foot.getAttribute("data-tone"), "warning");
     assert.equal(
       await card.locator(".zone-stat").filter({ hasText: "EC" }).locator("strong").innerText(),
-      "–",
+      "-",
     );
     // The reservoir card's pump reading is live: nothing says it is an old one.
     assert.equal(

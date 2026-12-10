@@ -146,7 +146,7 @@ describe("feed plan", () => {
     const none = flower();
     none.recipes[0].strength = 0;
     expect(planOf(none, [1, 2, 3, 4]).problem).toBe(
-      "Flower's strength is 0: nothing would be dosed.",
+      "Flower's strength is 0, so nothing would be dosed.",
     );
   });
 
@@ -208,7 +208,7 @@ describe("feed schedule", () => {
     const draft = scheduled();
     draft.recipes = draft.recipes.filter((r) => r.id !== "fade");
     expect(draftErrors(draft)).toContain(
-      "Weeks 7, 8 of the feed schedule use a recipe that is removed: choose another.",
+      "Weeks 7, 8 of the feed schedule use a recipe that is removed. Choose another.",
     );
     expect(addDays("2026-10-31", 1)).toBe("2026-11-01");
   });
@@ -419,7 +419,7 @@ describe("batch status", () => {
 
   it("refuses a leak factor that would call ordinary shots leaks, and carries the hold to the plan", () => {
     expect(draftErrors(flower({ leak_factor: 1.2 }))).toContain(
-      "The leak factor must be 0 (off) or at least 1.5: under that, ordinary shots would read as leaks.",
+      "The leak factor must be 0 (off) or at least 1.5. Under that, ordinary shots would read as leaks.",
     );
     expect(draftErrors(flower({ leak_factor: 0 }))).toEqual([]);
     expect(draftErrors(flower({ leak_factor: 1.5 }))).toEqual([]);
@@ -435,7 +435,7 @@ describe("batch status", () => {
 
   it("says when the distance when full is not the smaller one", () => {
     expect(draftErrors(flower({ full_mm: 850, empty_mm: 125 }))).toContain(
-      "The distance when full must be less than the distance when empty: the level sensor is above the water, so it reads further as the reservoir empties.",
+      "The distance when full must be less than the distance when empty. The level sensor is above the water, so it reads further as the reservoir empties.",
     );
     expect(draftErrors(flower({ full_mm: 0, empty_mm: 0 }))).toEqual([]);
   });

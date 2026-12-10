@@ -38,7 +38,7 @@ export interface PlanningCurveProps {
   retention?: number | null;
 }
 const trim = (value: number | null | undefined, digits = 1) =>
-  typeof value === "number" && Number.isFinite(value) ? String(Number(value.toFixed(digits))) : "—";
+  typeof value === "number" && Number.isFinite(value) ? String(Number(value.toFixed(digits))) : "-";
 const extremes = (points: readonly RecordedPoint[]) =>
   points.length
     ? {
@@ -290,9 +290,9 @@ export function PlanningCurve({
     drybackPeak !== null && drybackVwc !== null ? (
       <>
         {" "}
-        Relative dryback: {parameters.dryback_target}% of the {Number(drybackPeak.toFixed(2))}% VWC{" "}
-        {projection ? "projected peak" : "reference"} gives a {Number(drybackVwc.toFixed(2))}% VWC
-        dryback target.
+        A {parameters.dryback_target}% P3 dryback target from the{" "}
+        {Number(drybackPeak.toFixed(2))}% VWC {projection ? "projected peak" : "reference"} ends at{" "}
+        {Number(drybackVwc.toFixed(2))}% VWC.
       </>
     ) : null;
   const notes = projection ? (
@@ -300,14 +300,19 @@ export function PlanningCurve({
       <p>
         <strong>Projected day.</strong> P0 dries on from {trim(projection.lightsOnVwc)}% at
         lights-on.{" "}
+        {Number.isFinite(parameters.p0_maximum_wait_time)
+          ? "It is drawn to the latest first shot."
+          : "It is drawn for an hour, as the latest first shot is not set."}{" "}
+        The controller starts the ramp sooner once moisture has dropped by the additional dryback,
+        and at once under the rescue level.{" "}
         {shotCount("P1")
-          ? `P1 fires ${shotCount("P1")} shots, ${parameters.p1_time_between_shots} minutes apart, to ${trim(parameters.p1_target_vwc)}%.`
-          : `P1 climbs to ${trim(parameters.p1_target_vwc)}% (shot count or spacing not set, so no steps are drawn).`}{" "}
+          ? `P1 is drawn with all ${shotCount("P1")} shots it can fire, ${parameters.p1_time_between_shots} minutes apart, up to ${trim(parameters.p1_target_vwc)}%. It can end sooner, once moisture reaches the peak with the minimum P1 shots in.`
+          : `P1 climbs to ${trim(parameters.p1_target_vwc)}% (no steps are drawn without Maximum P1 shots and Time between P1 shots).`}{" "}
         {parameters.p1_additional_runoff > 0
-          ? `With additional runoff set, the ramp then keeps firing past the peak until another ${trim(parameters.p1_additional_runoff)}% of the substrate has gone through. Those shots are not drawn, and Maximum P1 shots still caps them. `
+          ? `With additional runoff set, the ramp then keeps firing past the peak until another ${trim(parameters.p1_additional_runoff)}% of the substrate has gone through. Those shots are not drawn. Maximum P1 shots and the daily water limit still cap them. `
           : ""}
         P2 fires a {trim(parameters.p2_shot_size)}% shot each time VWC falls below{" "}
-        {trim(parameters.p2_vwc_threshold)}%: {shotCount("P2") || "none"} projected.{" "}
+        {trim(parameters.p2_vwc_threshold)}% ({shotCount("P2") || "none"} projected).{" "}
         {nightShots(false) && drybackVwc !== null
           ? `P3 dries down to the ${trim(drybackVwc)}% dryback target and ${nightShots(false)} shot(s) hold it there, ${trim(projection.lightsOnVwc)}% at lights-on`
           : `P3 dries down overnight to ${trim(projection.lightsOnVwc)}%`}
@@ -315,17 +320,17 @@ export function PlanningCurve({
         Hover any riser for its time and size.
       </p>
       <p>
-        Dry-down: {projection.rates.day} points/h lights-on (
+        It dries {projection.rates.day} points/h with the lights on (
         {projection.measured.day
           ? "measured from this zone"
           : "a typical flowering-room rate, until this zone has history"}
-        ), {projection.rates.night} points/h lights-off (
+        ) and {projection.rates.night} points/h with them off (
         {projection.measured.night ? "measured" : "nominal"}). Each shot is drawn retaining{" "}
         {retention && retention > 0
           ? `${trim(projection.retention, 2)} points per 1% (this zone's learned gain)`
           : "all of its water, which is the most it can do"}
-        . Shot timing is a projection from those rates, not a schedule: the engine fires on the
-        probe.
+        . Shot timing is a projection from those rates, not a schedule. The controller fires on
+        the probe reading.
       </p>
       {advice && (
         <p className="planning-projection-warning" data-planning-advice="p2-text">
@@ -341,23 +346,24 @@ export function PlanningCurve({
             : ", longer than P2 lasts."}{" "}
           For a sawtooth from the start of P2, drag the maintenance trigger up to about{" "}
           {trim(advice.suggestedThreshold)}%, just under the peak VWC target. Shots then repeat
-          about every {trim(advice.repeatHours)} hours at this dry-down; a smaller P2 shot gives a
+          about every {trim(advice.repeatHours)} hours at this dry-down. A smaller P2 shot gives a
           finer sawtooth.
         </p>
       )}
       {drybackVwc !== null && nightLow > drybackVwc + 0.5 && (
         <p className="planning-projection-warning">
-          At this dry-down the zone reaches lights-on at {trim(projection.lightsOnVwc)}%, which is{" "}
+          At this dry-down the zone is still at {trim(projection.lightsOnVwc)}% at lights-on,{" "}
           {trim(projection.lightsOnVwc - drybackVwc)} points short of the {trim(drybackVwc)}%
-          dryback target. P0 would run its full {parameters.p0_maximum_wait_time ?? 60} minutes.
+          dryback target.
         </p>
       )}
     </div>
   ) : (
     plan.p1Windows.length > 0 && (
       <p className="muted small" style={{ padding: "0 16px 12px", margin: 0 }}>
-        P1 shows all {plan.p1Windows.length} eligible shots as steps,{" "}
-        {parameters.p1_time_between_shots} minutes apart; hover a step for its time and size.
+        P1 shows all {plan.p1Windows.length} shots it can fire as steps,{" "}
+        {parameters.p1_time_between_shots} minutes apart. It can end sooner, once moisture reaches
+        the peak. Hover a step for its time and size.
       </p>
     )
   );
@@ -449,7 +455,7 @@ export function PlanningCurve({
       )}
       <p className="muted small" style={{ padding: "0 16px 12px", margin: 0 }}>
         VWC is absolute water content (%). Dryback is a relative drop from the reference peak, not
-        percentage points. Dashed EC connects configured phase anchors through the night; it does
+        percentage points. Dashed EC connects configured phase anchors through the night. It does
         not predict EC or salt concentration.
         {heldWords ? heldWords.dryback : drybackWords}
       </p>
@@ -463,7 +469,7 @@ export function PlanningCurve({
             <i />
             Local draft
           </span>
-          <small>Aligned to lights-on; times follow the draft schedule.</small>
+          <small>Aligned to lights-on. Times follow the draft schedule.</small>
         </div>
       )}
       <div ref={container} className="planning-svg-wrap">
@@ -477,8 +483,8 @@ export function PlanningCurve({
         >
           <title>
             {hasRecorded
-              ? "Targets from lights-on to the next lights-on, with this zone’s recorded probe readings drawn underneath. Blue is the VWC target; dashed pink is the EC target; the dark line is recorded VWC today."
-              : "Setpoint illustration from lights-on to the next lights-on. Blue is VWC; dashed pink is EC. This is not recorded or forecast sensor data."}
+              ? "Targets from lights-on to the next lights-on, with this zone’s recorded probe readings drawn underneath. Blue is the VWC target, dashed pink the EC target and the dark line today’s recorded VWC."
+              : "Setpoint illustration from lights-on to the next lights-on. Blue is VWC and dashed pink is EC. This is not recorded or forecast sensor data."}
           </title>
           {plan.phases.map((phase) => (
             <g key={phase.id}>
@@ -648,7 +654,7 @@ export function PlanningCurve({
                     strokeOpacity="0.8"
                     strokeDasharray="5 4"
                   >
-                    <title>{`Maintenance shot when below ${trim(parameters.p2_vwc_threshold)}% VWC: one fires whenever the zone reads below here`}</title>
+                    <title>{`Maintenance shot when below ${trim(parameters.p2_vwc_threshold)}% VWC. One fires whenever the zone reads below here.`}</title>
                   </line>
                   <text
                     x={x(p2.end) - 6}
@@ -671,7 +677,7 @@ export function PlanningCurve({
                     >
                       {advice.shots
                         ? `First P2 shot not until ${planningClock(lightsOn, advice.firstShotHour ?? 0)}`
-                        : `No P2 shot: ${trim(advice.pointsToThreshold)} points to dry, ${trim(advice.hoursToThreshold)} h at this rate`}
+                        : `No P2 shot (${trim(advice.pointsToThreshold)} points to dry, ${trim(advice.hoursToThreshold)} h at this rate)`}
                     </text>
                   )}
                 </g>
@@ -693,8 +699,7 @@ export function PlanningCurve({
                     strokeDasharray="7 4"
                   >
                     <title>
-                      Dryback target: {trim(drybackVwc)}% VWC ({parameters.dryback_target}% below
-                      the peak). P0 hands over to P1 once the zone has dried to here.
+                      {`P3 dryback target, ${trim(drybackVwc)}% VWC (${parameters.dryback_target}% below the peak). P3 holds the zone here overnight. P0 does not end at this level. It ends once moisture has dropped by the additional dryback from its highest reading since lights-on, at the latest first shot, or at once under the rescue level.`}
                     </title>
                   </line>
                 ))}
@@ -778,8 +783,8 @@ export function PlanningCurve({
                   strokeDasharray="6 4"
                 >
                   <title>
-                    EC phase-anchor schematic; overnight interpolates to the next morning reference,
-                    not a predicted salt response
+                    EC schematic through each phase’s EC target. Overnight it runs straight to the
+                    next morning’s, and it predicts no salt response.
                   </title>
                 </path>
               )}
@@ -879,7 +884,7 @@ export function PlanningCurve({
                       strokeWidth={2}
                     >
                       <title>
-                        Eligible P1 window {index + 1}: {planningClock(lightsOn, hour)} in this
+                        Eligible P1 window {index + 1} at {planningClock(lightsOn, hour)} in this
                         illustration
                       </title>
                     </line>
@@ -901,7 +906,13 @@ export function PlanningCurve({
                         strokeWidth={2}
                       >
                         <title>
-                          Projected {shot.emergency ? "emergency" : shot.phase} shot ·{" "}
+                          Projected{" "}
+                          {shot.emergency
+                            ? "rescue"
+                            : shot.phase === "P3"
+                              ? "dryback hold"
+                              : shot.phase}{" "}
+                          shot ·{" "}
                           {planningClock(lightsOn, shot.hour)}
                         </title>
                       </line>
@@ -936,11 +947,11 @@ export function PlanningCurve({
       </div>
       {heldWords ? heldWords.notes : notes}
       <p className="muted small" style={{ padding: "0 16px 12px", margin: 0 }}>
-        The rescue level stays separate from the dry-down; routine watering stops at the P3
-        boundary, and overnight a shot the size of a rescue shot holds the zone at its dryback
-        target.
+        The rescue level is separate from the dryback. Routine watering stops when P3 starts.
+        Overnight, shots the size of a rescue shot hold the zone at its P3 dryback target, and a
+        rescue shot fires under the rescue level.
         {Number.isFinite(parameters.p3_emergency_shot_size)
-          ? ` Its ${parameters.p3_emergency_shot_size}% rescue shot is conditional on controller safety checks.`
+          ? ` The ${parameters.p3_emergency_shot_size}% rescue shot fires only when the controller’s safety checks allow it.`
           : ""}
       </p>
       <div className="planning-phase-legend">
@@ -949,7 +960,7 @@ export function PlanningCurve({
             <i style={{ background: phase.color }} />
             <strong>{phase.id}</strong> {phase.label}
             <small>
-              {planningClock(lightsOn, phase.start)}–{planningClock(lightsOn, phase.end)}
+              {planningClock(lightsOn, phase.start)} to {planningClock(lightsOn, phase.end)}
             </small>
           </span>
         ))}

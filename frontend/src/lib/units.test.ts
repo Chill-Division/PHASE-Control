@@ -50,8 +50,8 @@ describe("sizing bounds", () => {
     expect(sizingError(50, "dripper_flow_rate")).toBe("");
   });
   it("reports a bounds error in litres or L/h", () => {
-    expect(sizingError(250, "substrate_volume")).toBe("Pot volume must be 0.1–200 L.");
-    expect(sizingError(0, "dripper_flow_rate")).toBe("Dripper flow must be 0.1–50 L/h.");
+    expect(sizingError(250, "substrate_volume")).toBe("Pot volume must be from 0.1 to 200 L.");
+    expect(sizingError(0, "dripper_flow_rate")).toBe("Dripper flow must be from 0.1 to 50 L/h.");
   });
   it("asks for a number when the entry is blank or not a number", () => {
     expect(sizingError(NaN, "substrate_volume")).toBe("Enter the pot volume in L.");

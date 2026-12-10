@@ -185,7 +185,7 @@ class StrategyManager:
             profiles.append(
                 {
                     "id": pid,
-                    "name": f"Zone {zone} current values — configure endpoints",
+                    "name": f"Zone {zone} current values (configure endpoints)",
                     "vegetative": dict(values),
                     "generative": dict(values),
                 }
@@ -340,7 +340,7 @@ class StrategyManager:
     async def save(self, plan, expected_revision):
         async with self._lock:
             if expected_revision != self.document["revision"]:
-                raise ValueError("Strategy revision changed; reload before saving")
+                raise ValueError("Strategy revision changed. Reload before saving.")
             if self.document["status"] != "draft":
                 raise ValueError(
                     "Disarm the strategy and wait for the next boundary before replacing it"
@@ -422,7 +422,7 @@ class StrategyManager:
         now = now or _now()
         async with self._lock:
             if expected_revision != self.document["revision"]:
-                raise ValueError("Strategy revision changed; reload before activating")
+                raise ValueError("Strategy revision changed. Reload before activating.")
             if self.document["status"] != "draft":
                 raise ValueError("Only a saved draft can be armed")
             preview = self.preview()

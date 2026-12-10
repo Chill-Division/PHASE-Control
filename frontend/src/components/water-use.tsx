@@ -86,7 +86,7 @@ function startText(start: GrowStart, today: string) {
     : start.source === "draft"
       ? `${day}, from the saved strategy (a draft, not armed)`
       : start.source === "inferred"
-        ? `${day}, inferred: the first day with water after ${start.afterDry} days without any`
+        ? `${day}, inferred as the first day with water after ${start.afterDry} days without any`
         : `on or before ${day}, when the records begin`;
 }
 
@@ -303,10 +303,10 @@ function WaterUseBody({
                   This week
                   <Hint label="How this week is counted">
                     {rows.every((row) => row.use.week.growWeek)
-                      ? "The current grow week: grow-days counted in sevens from the grow start, today included."
+                      ? "The current grow week, with grow-days counted in sevens from the grow start, today included."
                       : rows.some((row) => row.use.week.growWeek)
                         ? "The current grow week where a zone has a grow start, otherwise the last 7 grow-days, today included."
-                        : "The last 7 grow-days, today included: there is no grow start to count weeks from."}
+                        : "The last 7 grow-days, today included. There is no grow start to count weeks from."}
                   </Hint>
                 </span>
               </th>
@@ -316,7 +316,8 @@ function WaterUseBody({
                   Estimated total
                   <Hint label="How the estimate is made">
                     Used so far plus the last 7 full grow-days’ average for every grow-day left in
-                    the irrigation strategy. Without its length: that average for 7 days, per week.
+                    the irrigation strategy. Without the strategy’s length, that average for 7 days,
+                    per week.
                   </Hint>
                 </span>
               </th>
@@ -387,20 +388,21 @@ function WaterUseBody({
                   .map(
                     (row) => `${row.zone.name} ${row.start ? startText(row.start, today) : "none"}`,
                   )
-                  .join("; ")}.`
-              : "No grow start: no zone has had water recently and no irrigation strategy is armed."}{" "}
+                  .join(". ")}.`
+              : "No grow start. No zone has had water recently, and no irrigation strategy is armed."}{" "}
           {rows.some((row) => !row.start || ["inferred", "records"].includes(row.start.source))
-            ? "To count from the grow’s real start, save it as the strategy’s start date on Irrigation strategy → Schedule; it does not need arming."
+            ? "To count from the grow’s real start, save it as the strategy’s start date on Irrigation strategy → Schedule. It does not need arming."
             : ""}
         </p>
         <p>
           {source === "statistics"
             ? "From Home Assistant’s hourly long-term statistics of each zone’s water-today counter."
             : source === "history"
-              ? `From Home Assistant’s recorded history, which reaches back only to ${firstRecorded ? dates(firstRecorded, firstRecorded, today) : "today"} here; inside Home Assistant this panel reads its long-term statistics instead.`
+              ? `From Home Assistant’s recorded history, which reaches back only to ${firstRecorded ? dates(firstRecorded, firstRecorded, today) : "today"} here. Inside Home Assistant this panel reads its long-term statistics instead.`
               : "Demo data."}{" "}
-          The controller’s recorded delivery; a grow-day with no record adds nothing and is flagged
-          as not recorded.
+          The litres are the controller’s estimate from dripper flow and how long each valve was
+          open, not a meter reading. A grow-day with no record adds nothing and shows as not
+          recorded.
         </p>
       </div>
       {weeks > 0 && (
@@ -419,7 +421,7 @@ function WaterUseBody({
           <div
             className="chart-wrap wu-bars"
             role="img"
-            aria-label={`Litres per grow week for ${rows.map((row) => row.zone.name).join(", ")}, weeks 1 to ${weeks}; the current week so far.`}
+            aria-label={`Litres per grow week for ${rows.map((row) => row.zone.name).join(", ")}, weeks 1 to ${weeks}. The current week is counted so far.`}
           >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chart} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>

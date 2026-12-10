@@ -141,6 +141,8 @@ async def test_a_room_whose_own_kill_switch_is_gone_is_still_reported_while_the_
     assert hass.states.get(OWN) is None
     await _health_check_fires(hass, checks)
     assert _repair(hass) is not None
+    # The card names the switch it can't find, the room's own one here, never the legacy helper.
+    assert _repair(hass).translation_placeholders == {"switch": OWN}
 
 
 # ------------------------------------------------------------------ fresh install, setup first
@@ -183,3 +185,4 @@ async def test_an_upgraded_legacy_room_is_judged_on_its_helper_exactly_as_before
     hass.states.async_remove(LEGACY)
     await _health_check_fires(hass, checks)
     assert _repair(hass) is not None
+    assert _repair(hass).translation_placeholders == {"switch": LEGACY}

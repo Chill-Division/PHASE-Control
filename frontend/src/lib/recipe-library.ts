@@ -32,7 +32,7 @@ const ALLOWED_PARAMETERS = new Set([
 ]);
 function profileId(value: unknown): string {
   if (typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(value))
-    throw new Error("Profile IDs must use 1–64 letters, numbers, underscores or hyphens.");
+    throw new Error("Profile IDs must use 1 to 64 letters, numbers, underscores or hyphens.");
   return value;
 }
 function validateRelationships(values: Record<string, number>) {
@@ -73,7 +73,7 @@ const bytes = (text: string) => new TextEncoder().encode(text).length;
 const message = errorText;
 const text = (value: unknown, label: string, maximum: number, required = true): string => {
   if (typeof value !== "string" || value.length > maximum || (required && !value.trim()))
-    throw new Error(`${label} must contain ${required ? "1" : "0"}–${maximum} characters.`);
+    throw new Error(`${label} must contain ${required ? "1" : "0"} to ${maximum} characters.`);
   return value.trim();
 };
 export function libraryKey(scope: RecipeScope) {
@@ -208,7 +208,7 @@ function normalizeRecipe(value: unknown): Recipe {
     throw new Error("Invalid strategy timestamp.");
   return {
     id,
-    name: text(record.name, "Recipe name", 80),
+    name: text(record.name, "Strategy name", 80),
     notes: text(record.notes ?? "", "Notes", 1000, false),
     sourceUrl: sourceUrl(record.sourceUrl),
     createdAt: record.createdAt,
@@ -341,7 +341,7 @@ export function saveRecipe(
   prior: LibrarySnapshot,
   value: { name: string; plan: GrowPlan; notes?: string; sourceUrl?: string },
 ): LibrarySnapshot {
-  const name = text(value.name, "Recipe name", 80);
+  const name = text(value.name, "Strategy name", 80);
   if (prior.recipes.some((recipe) => recipe.name.toLowerCase() === name.toLowerCase()))
     throw new Error("That strategy name already exists. Choose a different name.");
   const recipe = normalizeRecipe({

@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import { buildRoom, discoverRooms, ROOM_PARAMETERS, ZONE_PARAMETERS } from "./model";
 import { createDemo } from "./demo";
 import { parameterHelp, parameterLabels } from "./grow-plan";
-import { DETAIL_HEADINGS, GROUP_HELP, PHASE_GROUPS, settingWords } from "./setting-words";
+import {
+  CONTROLLER_RANGE,
+  DETAIL_HEADINGS,
+  ENGINE_NAME,
+  GROUP_HELP,
+  PHASE_GROUPS,
+  SCALE_WORDS,
+  limitsText,
+  scaleTitle,
+  settingWords,
+} from "./setting-words";
 
 /** Every parameter the Irrigation plan can show (model.ts `setting()` accepts exactly these). */
 const shown = [
@@ -25,7 +35,7 @@ describe("setting words", () => {
     const relativeTo: Record<string, string> = {
       vegetative_dryback_target: "the day’s peak",
       generative_dryback_target: "the day’s peak",
-      p0_dryback_drop_percent: "its lights-on reading",
+      p0_dryback_drop_percent: "its highest reading since lights-on",
       p1_initial_shot_size: "each plant’s substrate",
       p1_shot_size_increment: "each plant’s substrate",
       p1_additional_runoff: "each plant’s substrate",
@@ -137,5 +147,58 @@ describe("setting words", () => {
       const setting = room.settings.find((s) => s.entityId === `number.crop_steering_${key}`);
       expect(setting, key).toMatchObject({ group: "Pump and valves", unit: "s" });
     }
+  });
+  it("keeps the controller's ranges equal to the engine's own", () => {
+    const core = readFileSync(
+      new URL("../../../crop-steering-engine/src/crop_steering_engine/core.py", import.meta.url),
+      "utf8",
+    );
+    const block = core.match(/_PARAM_BOUNDS = \{([\s\S]*?)\n\}/)![1];
+    const bounds = Object.fromEntries(
+      [...block.matchAll(/"(\w+)": \(([\d.]+), ([\d.]+)\)/g)].map((m) => [m[1], [+m[2], +m[3]]]),
+    );
+    expect(Object.keys(bounds).length).toBeGreaterThan(20);
+    expect(CONTROLLER_RANGE).toEqual(bounds);
+    for (const [param, name] of Object.entries(ENGINE_NAME))
+      expect(CONTROLLER_RANGE[name], param).toBeDefined();
+  });
+  it("says where the controller uses less than the box takes", () => {
+    const field = (min: number, max: number, step: number, unit: string) => ({
+      min,
+      max,
+      step,
+      unit,
+    });
+    expect(limitsText("p0_maximum_wait_time", field(30, 600, 15, "min"))).toBe(
+      "30-600 min · step 15. The controller uses at most 240 min.",
+    );
+    expect(limitsText("max_daily_volume", field(0, 200, 0.5, "L"))).toBe(
+      "0-200 L · step 0.5. The controller uses at least 10 L.",
+    );
+    expect(limitsText("maximum_ec", field(1, 20, 0.1, "mS/cm"))).toBe(
+      "1-20 mS/cm · step 0.1. The controller uses 3-15 mS/cm.",
+    );
+    expect(limitsText("ec_target_gen_p1", field(0.5, 20, 0.1, "mS/cm"))).toMatch(
+      /uses at most 9 mS\/cm\.$/,
+    );
+    expect(limitsText("vegetative_dryback_target", field(5, 80, 1, "% below peak"))).toMatch(
+      /uses at most 60 % below peak\.$/,
+    );
+    // The same range, or a setting the engine does not bound: what the box takes, alone.
+    expect(limitsText("p1_target_vwc", field(20, 100, 1, "%"))).toBe("20-100 % · step 1");
+    expect(limitsText("lights_on_hour", field(0, 23, 1, "hour"))).toBe("0-23 hour · step 1");
+  });
+  it("writes every setting's words without semicolons, dashes or wins", () => {
+    const texts: string[] = [
+      ...Object.values(GROUP_HELP),
+      ...Object.values(SCALE_WORDS).flatMap((words) => [words.name, words.legend]),
+      scaleTitle("absolute"),
+      scaleTitle("relative", "each plant’s substrate"),
+    ];
+    for (const param of [...shown, "dryback_target", "ec_target_p1"]) {
+      const words = settingWords(param)!;
+      texts.push(words.label, words.short, words.help, ...Object.values(words.detail ?? {}));
+    }
+    for (const text of texts) expect(text).not.toMatch(/[;—–]|\bwins?\b/);
   });
 });

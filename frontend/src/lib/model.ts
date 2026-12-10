@@ -416,7 +416,7 @@ function setting(entity: EntityState, room: Room): Setting | null {
       words?.help ??
       (match
         ? `Zone ${match[1]} configuration.`
-        : "Room default; an available zone-specific value takes precedence."),
+        : "Room default. A zone's own value takes precedence where it has one."),
     value: numeric(entity),
     min: Number(min),
     max: Number(max),
@@ -837,7 +837,7 @@ export function buildRoom(states: States, room: Room): RoomView {
           waiting !== undefined
           ? {
               kind: "waiting" as const,
-              detail: `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}: watering carries on by itself once that's done.`,
+              detail: `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. Watering carries on by itself once that's done.`,
             }
           : set
             ? { kind: "held" as const, detail: set }
@@ -889,7 +889,7 @@ export function buildRoom(states: States, room: Room): RoomView {
       id: `${room.id}-hardware-fault`,
       severity: "critical",
       title: "Watering stopped: a pump or valve didn’t switch off (CS-301)",
-      detail: `${hardwareFaultWords(heartbeat.attributes.hardware_fault)}. Switch watering off and check it at the device and in Home Assistant: once every pump and valve reads off, the hold clears within a minute. Then switch watering back on.`,
+      detail: `${hardwareFaultWords(heartbeat.attributes.hardware_fault)}. Switch watering off here and in every room that shares this hardware, then check the switch at the device and in Home Assistant. Once every pump and valve reads off, the hold clears within a minute. Then switch watering back on.`,
     });
   // Said once for the room, not on each zone it holds: its zones' "needs attention" are left out above.
   if (roomHold)
@@ -908,7 +908,7 @@ export function buildRoom(states: States, room: Room): RoomView {
         : "Irrigation strategy snapshot unavailable",
       detail: strategyValid
         ? "Displayed VWC and EC references come from the active strategy. Manual setpoints are retained for use after the strategy is disarmed."
-        : "The controller requires a valid strategy snapshot. Targets are unavailable until the strategy's status is restored; do not treat legacy number values as active targets.",
+        : "The controller requires a valid strategy snapshot. Targets are unavailable until the strategy's status is restored. Do not treat legacy number values as active targets.",
     });
   const shot = config && beat.health === "stale" ? shotRunning(states, room, now) : null;
   if (shot)
@@ -916,14 +916,14 @@ export function buildRoom(states: States, room: Room): RoomView {
       id: `${room.id}-controller`,
       severity: "info",
       title: "Watering",
-      detail: `${valveOpen(states, room, shot)}: a shot is running, and the controller reports again when it ends (last report ${ageText(now - beat.at!)} ago). Zone phases and statuses are its last report, not live.`,
+      detail: `${valveOpen(states, room, shot)}. A shot is running, and the controller reports again when it ends (last report ${ageText(now - beat.at!)} ago). Zone phases and statuses are its last report, not live.`,
     });
   else if (config && beat.health === "stopped")
     alerts.push({
       id: `${room.id}-controller`,
       severity: "warning",
       title: "Controller stopped",
-      detail: `${stoppedText(beat, now)} After an update or a restart it starts again by itself, which can take a few minutes; if it doesn't, start the controller app and check its log. Zone phases and statuses are its last report, not live.`,
+      detail: `${stoppedText(beat, now)} After an update or a restart it starts again by itself, which can take a few minutes. If it doesn't, start the controller app and check its log. Zone phases and statuses are its last report, not live.`,
     });
   else if (config && !live)
     alerts.push({
@@ -970,12 +970,12 @@ export function buildRoom(states: States, room: Room): RoomView {
         lowStock
           .map(
             (tank) =>
-              `${tank.name}: ${tank.level_l} L` +
+              `${tank.name} has ${tank.level_l} L` +
               (typeof tank.batches_left === "number"
                 ? `, about ${tank.batches_left} batch${tank.batches_left === 1 ? "" : "es"} left`
                 : ""),
           )
-          .join("; ") + ". Refill, then press Refilled in Feed → Stock tanks.",
+          .join(". ") + ". Refill, then press Refilled in Feed → Stock tanks.",
     });
   return {
     room,
@@ -1093,8 +1093,12 @@ export function reservoirHold(states: States, room: Room): { why: string; cannot
 
 /** A reservoir hold in words: the level, why it can't refill, and what to do. */
 export function reservoirHoldWords(hold: { why: string; cannot: string }): string {
-  return `${hold.why.charAt(0).toUpperCase()}${hold.why.slice(1)}. It can't refill by itself: ${hold.cannot}. Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.`;
+  return `${hold.why.charAt(0).toUpperCase()}${hold.why.slice(1)}. It can't refill by itself (${hold.cannot}). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.`;
 }
+
+/** A held, stale or missing irrigation strategy holds the routine steering, never the rescues. The P3
+ * rescue and the lights-on watchdog still fire (the controller's PLAN_HOLD_EXEMPT). */
+export const RESCUES_ONLY = "Rescue shots only";
 
 /** One line per room from what the controller publishes: watering, holding and why, not watering
  * and what to do, or how old the data is once the controller has stopped reporting. */
@@ -1122,10 +1126,10 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
     return say(
       "stopped",
       "Not watering",
-      `Hardware fault (CS-301): ${hardwareFaultWords(fault)}. Switch watering off and check it; the hold clears once every pump and valve reads off.`,
+      `Hardware fault (CS-301): ${hardwareFaultWords(fault)}. Switch watering off here and in every room that shares this hardware, and check it. The hold clears once every pump and valve reads off.`,
     );
   if (!roomIsActive(states, room))
-    return say("off", "Room off", "Nothing growing: no irrigation, no alerts.");
+    return say("off", "Room off", "Nothing growing, so no irrigation and no alerts.");
   if (beat.health === "stopped")
     return say(
       "stopped",
@@ -1176,13 +1180,13 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
           ? say(
               "stopped",
               "Not watering",
-              "A setup change is waiting for the controller, which takes it on only while watering is off. Switch watering off: within a minute it takes the change on, and watering can go back on.",
+              "A setup change is waiting for the controller, which takes it on only while watering is off. Switch watering off. Within a minute it takes the change on, and watering can go back on.",
               { label: "Switch watering off…", route: "overview", mode: "watching" },
             )
           : say(
               "stopped",
               "Not watering",
-              "A setup change is waiting for the controller. Watering is off, so it takes the change on within a minute; then watering can go back on.",
+              "A setup change is waiting for the controller. Watering is off, so it takes the change on within a minute. Then watering can go back on.",
             )
       : say(
           "stopped",
@@ -1196,7 +1200,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       "Not watering",
       wait
         ? `The room is Watching only while the controller takes on a saved setup change, which it does ${wait}. Steering can start once it has.`
-        : "The room is Watching only: the controller reads the probes and follows the phases, but opens no valve. A new room starts this way, so nothing is watered before its hardware has been checked.",
+        : "The room is Watching only. The controller reads the probes and follows the phases, but opens no valve. A new room starts this way, so nothing is watered before its hardware has been checked.",
       { label: "Start steering…", route: "overview", mode: "steering" },
     );
   if (engine !== "on")
@@ -1209,8 +1213,8 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   if (plan)
     return say(
       "stopped",
-      "Not watering",
-      `Irrigation strategy hold: ${plan}. Re-activate or disarm it in Irrigation strategy → Schedule.`,
+      RESCUES_ONLY,
+      `Irrigation strategy hold: ${plan}. Routine shots wait, and only rescue and watchdog shots run. Re-activate or disarm it in Irrigation strategy → Schedule.`,
     );
   const decision = resolve(states, room, "sensor", "current_decision");
   const entries = (key: string) => {
@@ -1260,7 +1264,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
     "holding",
     "Holding",
     readable(decision)
-      ? decision!.state.replace(/^Holding\s*[—-]\s*/, "")
+      ? decision!.state.replace(/^Holding\s*[—,-]\s*/, "")
       : "No decision reported yet.",
   );
 }
@@ -1293,11 +1297,11 @@ function noReadingWords(states: States, room: Room, blind: string[], now: number
   const timer = waiting?.conditions.find((item) => item.rule === "blind_timer");
   const next = timer?.in_min
     ? `the next shot at ${new Date(waiting!.at + timer.in_min * 60_000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "a shot is due";
+    : "a shot due now";
   const how = copied
     ? `watered with ${name(copied)}'s shots`
     : timer
-      ? `watered on a timer: ${next}, then one every ${timer.every_min ?? 90} minutes`
+      ? `watered on a timer, with ${next} and then one every ${timer.every_min ?? 90} minutes`
       : null;
   return (
     `${who} ${one ? "has" : "have"} no moisture reading` +
@@ -1350,7 +1354,7 @@ export function validateChange(room: RoomView, states: States, change: Change): 
       return otherFlag === change.entityId;
     })
   )
-    return "This watering switch is shared with another room: switching it here would switch that room too.";
+    return "This watering switch is shared with another room. Switching it here would switch that room too.";
   const entity = states[change.entityId];
   if (!entity || !readable(entity)) return "Entity is missing or unavailable.";
   if (room.zones.some((z) => z.setPhaseEntity === change.entityId))

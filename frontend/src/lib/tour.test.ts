@@ -18,6 +18,13 @@ describe("the first-run tour", () => {
     expect(steps.at(-1)!.target).toEqual([".mode-pill"]);
     expect(steps[0].target).toEqual([]); // the welcome points at nothing
   });
+  it("says how many stops it has, as its counter does (1 of 6)", () => {
+    const words = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
+    for (const reservoir of [true, false]) {
+      const steps = tourSteps(reservoir);
+      expect(steps[0].text).toContain(`in ${words[steps.length - 1]} stops`);
+    }
+  });
   it("opens Feed on the stock tanks in a room without a reservoir, as the menu does", () => {
     const feed = tourSteps(false).find((step) => step.id === "feed")!;
     expect(feed.page).toBe("stock");

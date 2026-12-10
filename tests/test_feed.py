@@ -138,7 +138,7 @@ def test_a_doser_without_parts_is_skipped_and_one_without_a_switch_stops_the_bat
         (
             {"stage": "flower", "strength": 0},
             MAPPED,
-            "Flower's strength is 0: nothing would be dosed.",
+            "Flower's strength is 0, so nothing would be dosed.",
         ),
     ],
 )
@@ -152,7 +152,7 @@ def test_a_recipe_that_doses_nothing_says_so():
     empty = {**FLOWER, "doses": {"4": {"label": "Core", "parts": 0}}}
     assert (
         feed.plan(settings(recipes=[empty]), MAPPED)["problem"]
-        == "Flower doses nothing: give its nutrients some parts."
+        == "Flower doses nothing. Give its nutrients some parts."
     )
 
 
@@ -167,7 +167,7 @@ def test_a_recipe_that_doses_nothing_says_so():
         ({"leak_factor": 25}, "leak factor must be a number from 0 to 20"),
         (
             {"leak_factor": 1.2},
-            "or at least 1.5: under that, ordinary shots would read as leaks",
+            "or at least 1.5. Under that, ordinary shots would read as leaks",
         ),
         ({"leak_min_l": 600}, "leak min l must be a number from 0 to 500"),
         ({"leak_hold": "yes"}, "Hold watering on a leak must be true or false"),

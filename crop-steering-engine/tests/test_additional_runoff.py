@@ -178,7 +178,7 @@ def test_a_spent_daily_budget_ends_the_runoff_where_it_is():
 def test_a_spent_budget_with_high_ec_hands_over_as_before():
     s = at(80.6, ec=9.0, ec_smooth=9.0, p1_at_peak=True, p1_runoff_pct=2.0, daily_vol=300)
     phase, _thr, _fire, _size, reason = decide(s, ramp_params(max_daily_volume=300, max_ec=12))
-    assert phase == "P2" and reason.startswith("P1 complete at ceiling; EC flush over daily budget")
+    assert phase == "P2" and reason.startswith("P1 complete at ceiling, EC flush over daily budget")
 
 
 def test_minimum_p1_shots_still_hold_p1_after_the_runoff_and_the_ramp_finishes_them():

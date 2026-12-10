@@ -345,7 +345,7 @@ try {
       await page.keyboard.type("150");
       await page.keyboard.press("Enter");
       assert.equal(await cell(1, "week 5").getAttribute("aria-invalid"), "true");
-      assert.equal(await message.innerText(), "150 is outside 0–100.");
+      assert.equal(await message.innerText(), "150 is outside 0-100.");
       await axe("grow-plan-cell-invalid");
       await page.keyboard.press("Escape");
       await page.keyboard.type("55");
@@ -976,7 +976,7 @@ try {
           });
         if (action === "strategy_save") {
           if (failSave || data.expected_revision !== document.revision)
-            return reply({ message: "Strategy revision changed; reload before saving" }, 400);
+            return reply({ message: "Strategy revision changed. Reload before saving." }, 400);
           if (document.status !== "draft") return reply({ message: "Only draft may save" }, 400);
           document.plan = structuredClone(data.plan);
           document.revision++;

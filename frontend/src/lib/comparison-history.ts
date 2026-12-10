@@ -23,7 +23,7 @@ export async function loadHistoryWindow(
   if (daysBetween(dateInZone(start, request.timeZone), dateInZone(end - 1, request.timeZone)) > 365)
     throw new Error("History needs an elapsed range of at most 366 calendar days.");
   if (!ids.length || ids.length > 4 || ids.some((id) => !/^sensor\.[a-z0-9_]+$/.test(id)))
-    throw new Error("Select 1–4 explicitly registered sensor entities.");
+    throw new Error("Select 1 to 4 explicitly registered sensor entities.");
   const chunks: { start: number; end: number }[] = [];
   for (let from = start; from < end; from += 7 * 86400000)
     chunks.push({ start: from, end: Math.min(end, from + 7 * 86400000) });

@@ -241,7 +241,7 @@ def test_invalid_timeout_does_not_replace_an_existing_hold(rig, timeout):
     rig.request(timeout_minutes=5)
     before = dict(entity.extra_state_attributes)
     timer = rig.clock.timers[-1]
-    with pytest.raises(HomeAssistantError, match="1–1440"):
+    with pytest.raises(HomeAssistantError, match="1 to 1440"):
         rig.request(timeout_minutes=timeout)
     assert entity._attr_is_on and entity.extra_state_attributes == before
     assert not timer.cancelled

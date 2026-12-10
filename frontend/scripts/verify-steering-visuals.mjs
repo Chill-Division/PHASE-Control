@@ -321,7 +321,7 @@ try {
       await learned.waitFor();
       assert.match(
         await learned.innerText(),
-        /^Suggestion · Learned peak 60\.0%, the ceiling the controller’s Auto Setpoints has learned for this zone\./,
+        /^Suggestion · Learned peak 60\.0%, the ceiling Auto setpoints has learned for this zone\. Auto setpoints itself sets Full saturation 2 points above the peak VWC target\./,
       );
       assert.equal(await capacity.inputValue(), "70", "A suggestion must not change the field");
       assert.equal(await discard.count(), 0, "A suggestion must not create a draft");

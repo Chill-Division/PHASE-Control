@@ -356,7 +356,7 @@ async def test_the_refill_reminder_reaches_the_real_controller_which_says_it_onc
     ]
     assert len(reminders) == 1
     assert reminders[0]["message"].startswith(
-        "The reservoir is down to 18%: refill it by hand. Watering stops at its 5% minimum."
+        "The reservoir is down to 18%. Refill it by hand. Watering stops at its 5% minimum."
     )
 
 

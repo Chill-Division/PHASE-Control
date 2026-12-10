@@ -197,7 +197,7 @@ describe("controller heartbeat", () => {
       expect(status(states)).toMatchObject({
         tone: "warning",
         text: "No moisture reading",
-        detail: `GT1-AT and GT1-LMC have no moisture reading, so they're watered on a timer: the next shot at ${next}, then one every 90 minutes. Check their probes, and in Settings → Rooms & hardware which sensors they read.`,
+        detail: `GT1-AT and GT1-LMC have no moisture reading, so they're watered on a timer, with the next shot at ${next} and then one every 90 minutes. Check their probes, and in Settings → Rooms & hardware which sensors they read.`,
       });
     });
     it("says its one valve is open, not one zone's", () => {
@@ -210,7 +210,7 @@ describe("controller heartbeat", () => {
         ),
         { ...entity(VALVE, "on", {}, ago(3 * 60_000)), last_changed: ago(3 * 60_000) },
       ]);
-      expect(view(states).alerts[0].detail).toMatch(/^The valve for every zone is open: /);
+      expect(view(states).alerts[0].detail).toMatch(/^The valve for every zone is open\. /);
       expect(status(states).detail).toMatch(/^The valve for every zone is open\./);
     });
   });
@@ -240,7 +240,7 @@ describe("controller heartbeat", () => {
       expect(view(states).alerts).toEqual([
         expect.objectContaining({ severity: "info", title: "Watering" }),
       ]);
-      expect(view(states).alerts[0].detail).toMatch(/^Zone 1's valve is open: .*12 min ago/);
+      expect(view(states).alerts[0].detail).toMatch(/^Zone 1's valve is open\. .*12 min ago/);
       expect(status(states)).toMatchObject({ tone: "watering", text: "Watering" });
     });
     it("calls a valve open longer than the room's maximum shot what it is: not a shot", () => {
@@ -476,7 +476,7 @@ describe("zone status text", () => {
         expect.objectContaining({
           title: "Zone 1 is waiting",
           severity: "info",
-          detail: `${words[0].toUpperCase()}${words.slice(1)}: watering carries on by itself once that's done.`,
+          detail: `${words[0].toUpperCase()}${words.slice(1)}. Watering carries on by itself once that's done.`,
           zoneId: 1,
         }),
       ]);
@@ -493,25 +493,25 @@ describe("zone status text", () => {
         expect.objectContaining({
           title: "Zone 1 is waiting",
           severity: "info",
-          detail: "Waiting for a reservoir refill: watering carries on by itself once that's done.",
+          detail: "Waiting for a reservoir refill. Watering carries on by itself once that's done.",
         }),
       ]);
     }
     for (const [words, detail] of [
-      ["zone disabled", "Paused: no shots until it's switched back on."],
+      ["zone disabled", "Paused. No shots until it's switched back on."],
       [
         "manual override",
-        "On manual override: no shots from the controller until the override is off.",
+        "On manual override. No shots from the controller until the override is off.",
       ],
       [
         "Zone 2 paused (one valve waters every zone)",
-        "Zone 2 paused (one valve waters every zone): no shots until it's switched back on.",
+        "Zone 2 paused (one valve waters every zone). No shots until it's switched back on.",
       ],
-      ["external hold (tank_dosing)", "External hold (tank_dosing): no shots while it's on."],
+      ["external hold (tank_dosing)", "External hold (tank_dosing). No shots while it's on."],
       // GR1, 10 Nov 2026: the recirculation left on took 14 shots back into the reservoir (CS-707).
       [
         "recirculation on (a shot would only go back into the reservoir)",
-        "Recirculation on: a shot would only go back into the reservoir. Switch it off, and watering carries on by itself.",
+        "Recirculation is on, so a shot would only go back into the reservoir. Switch it off, and watering carries on by itself.",
       ],
     ])
       expect(held(words).alerts).toEqual([
@@ -530,7 +530,7 @@ describe("zone status text", () => {
         title: "Zone 1 needs attention",
         severity: "critical",
         detail:
-          "Leak suspected: two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.",
+          "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.",
       }),
     ]);
     // A fault, and any hold this dashboard doesn't know, stays Critical.
@@ -562,7 +562,7 @@ describe("a reservoir that holds watering", () => {
     cannot: "automatic refills are off",
   };
   const words =
-    "The reservoir reads 4%, under its 5% minimum. It can't refill by itself: automatic refills are off. Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.";
+    "The reservoir reads 4%, under its 5% minimum. It can't refill by itself (automatic refills are off). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.";
   const batch = (held: unknown) =>
     entity("sensor.crop_steering_batch_status", "idle", {
       level_pct: 4,
@@ -643,6 +643,13 @@ describe("room status line", () => {
     ]);
     expect(status(late)).toMatchObject({ detail: "Z2 P2 watering off (Watching only)" });
   });
+  it("reads the holding line with or without a dash, as older and newer controllers write it", () => {
+    for (const state of ["Holding — all zones in band", "Holding, all zones in band"])
+      expect(status(fixture([entity(DECISION, state, { fired: [], blocked: [] })]))).toMatchObject({
+        text: "Holding",
+        detail: "all zones in band",
+      });
+  });
   it("says Not watering while the recirculation is on, whatever else holds", () => {
     // GR1, 10 Nov 2026: left on, the recirculation took every shot back into the reservoir (CS-707).
     const recirc = "recirculation on (a shot would only go back into the reservoir)";
@@ -653,13 +660,13 @@ describe("room status line", () => {
       tone: "stopped",
       text: "Not watering",
       detail:
-        "Recirculation on: a shot would only go back into the reservoir. Switch it off, and watering carries on by itself.",
+        "Recirculation is on, so a shot would only go back into the reservoir. Switch it off, and watering carries on by itself.",
     });
   });
   it("says Not watering while held for a leak, between shots too, with the way out", () => {
     // GR1, 21 Nov 2026: a lateral off its clip took about 40 L a shot until the tank ran dry (CS-709).
     const words =
-      "Leak suspected: two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.";
+      "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.";
     const leak = "leak suspected: two shots took far more from the reservoir than usual";
     const blocked = [`Z1 P2 ${leak}`, "Z2 P2 manual override"];
     const expected = {
@@ -713,7 +720,7 @@ describe("room status line", () => {
     [
       "watering is switched off",
       [entity("input_boolean.f2_control_enabled", "off")],
-      /^The room is Watching only: the controller reads the probes and follows the phases, but opens no valve\./,
+      /^The room is Watching only\. The controller reads the probes and follows the phases, but opens no valve\./,
     ],
     [
       "the engine switch is unavailable",
@@ -728,7 +735,7 @@ describe("room status line", () => {
             "Setup changed; disarm current and requested engine flags and verify hardware OFF",
         }),
       ],
-      /^A setup change is waiting for the controller, which takes it on only while watering is off\. Switch watering off: within a minute it takes the change on, and watering can go back on\.$/,
+      /^A setup change is waiting for the controller, which takes it on only while watering is off\. Switch watering off\. Within a minute it takes the change on, and watering can go back on\.$/,
     ],
     [
       "the setup is invalid",
@@ -738,12 +745,8 @@ describe("room status line", () => {
     [
       "hardware is stuck",
       [entity(HEARTBEAT, "healthy", { hardware_fault: "Valve 2 did not close" })],
-      /^Hardware fault \(CS-301\): Valve 2 did not close\. Switch watering off and check it/,
-    ],
-    [
-      "the irrigation strategy is held",
-      [entity(HEARTBEAT, "healthy", { strategy_error: "Strategy snapshot is stale" })],
-      /^Irrigation strategy hold: Strategy snapshot is stale\./,
+      // The controller clears it only once watering is off in every room that shares the hardware.
+      /^Hardware fault \(CS-301\): Valve 2 did not close\. Switch watering off here and in every room that shares this hardware/,
     ],
     [
       "a fail-closed gate holds",
@@ -765,6 +768,17 @@ describe("room status line", () => {
     expect(line).toMatchObject({ tone: "stopped", text: "Not watering" });
     expect(line.detail).toMatch(detail);
   });
+  it("says a held irrigation strategy still lets the rescues run", () => {
+    // A held, stale or missing plan holds the routine steering only. The controller's P3 rescue and
+    // lights-on watchdog still fire (PLAN_HOLD_EXEMPT), so the room is not "Not watering".
+    const line = status(
+      fixture([entity(HEARTBEAT, "healthy", { strategy_error: "Strategy snapshot is stale" })]),
+    );
+    expect(line).toMatchObject({ tone: "stopped", text: "Rescue shots only" });
+    expect(line.detail).toMatch(
+      /^Irrigation strategy hold: Strategy snapshot is stale\. Routine shots wait, and only rescue and watchdog shots run\./,
+    );
+  });
   it("starts steering when watering is off, and an old retired switch changes nothing", () => {
     const off = status(fixture([entity("input_boolean.f2_control_enabled", "off")]));
     expect(off.action).toEqual({ label: "Start steering…", route: "overview", mode: "steering" });
@@ -779,7 +793,7 @@ describe("room status line", () => {
       detail: "all zones in band",
     });
     const both = status(fixture([entity("input_boolean.f2_control_enabled", "off"), ...retired]));
-    expect(both.detail).toMatch(/^The room is Watching only:/);
+    expect(both.detail).toMatch(/^The room is Watching only\./);
   });
   it("says a setup change waits for watering off in plain words, with the way to it", () => {
     // GT4, 2026-10-19: "Setup changed; disarm current and requested engine flags and verify

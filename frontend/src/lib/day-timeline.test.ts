@@ -1271,12 +1271,12 @@ describe("how today is tracking", () => {
   it("a controller not reporting gets no projection, only when it last reported", () => {
     const now = at("03:00:00");
     expect(unprojected(NOT_REPORTING, now - 12 * 60_000, now)).toBe(
-      "no projection: last report 12 min ago",
+      "no projection (last report 12 min ago)",
     );
     expect(unprojected(NOT_REPORTING, null, now)).toBe(
-      "no projection: no report from the controller",
+      "no projection (no report from the controller)",
     );
-    expect(unprojected("the room is off", null, now)).toBe("not watering: the room is off");
+    expect(unprojected("the room is off", null, now)).toBe("not watering (the room is off)");
     expect(unprojected(null, now, now)).toBeNull();
   });
   it("joins a week of day-sized requests into one history per entity", () => {

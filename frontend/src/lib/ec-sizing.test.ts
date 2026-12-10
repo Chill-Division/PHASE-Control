@@ -20,22 +20,22 @@ describe("how pore EC sizes a zone's shots", () => {
   });
   it("puts beside each shot size the size it goes in at", () => {
     expect(ecSizedWords("p1_initial_shot_size", 5, gr1, n, "≈ 80 mL a plant, 1 min 12 s")).toBe(
-      "Root-zone EC reads 0.62, under half its P1 target of 5, so ramp shots go in halved: the first at 2.5%, ≈ 80 mL a plant, 1 min 12 s.",
+      "Root-zone EC reads 0.62, under half its P1 target of 5, so ramp shots go in halved (the first at 2.5%, ≈ 80 mL a plant, 1 min 12 s).",
     );
     expect(ecSizedWords("p1_shot_size_increment", 0.5, gr1, n)).toBe(
       "Ramp shots go in halved while root-zone EC reads under half its P1 target, so each adds 0.25%.",
     );
     expect(ecSizedWords("p2_shot_size", 5, gr1, n)).toBe(
-      "Root-zone EC reads 0.62, under half its P2 target of 6, so maintenance shots go in halved: 2.5%.",
+      "Root-zone EC reads 0.62, under half its P2 target of 6, so maintenance shots go in halved (2.5%).",
     );
   });
   it("says a shot made bigger to dilute too", () => {
     const salty: EcSizing = { ec: 8, P1: { target: 5, scale: 2 }, P2: { target: 6, scale: 1.2 } };
     expect(ecSizedWords("p1_initial_shot_size", 5, salty, n)).toBe(
-      "Root-zone EC reads 8, over 1.5 times its P1 target of 5, so ramp shots go in doubled, to dilute: the first at 10%.",
+      "Root-zone EC reads 8, over 1.5 times its P1 target of 5, so ramp shots go in doubled, to dilute (the first at 10%).",
     );
     expect(ecSizedWords("p2_shot_size", 5, salty, n)).toBe(
-      "Root-zone EC reads 8, over its P2 target of 6, so maintenance shots go in 1.2 times bigger, to dilute: 6%.",
+      "Root-zone EC reads 8, over its P2 target of 6, so maintenance shots go in 1.2 times bigger, to dilute (6%).",
     );
   });
   it("leaves every other setting, and a size not set, alone", () => {

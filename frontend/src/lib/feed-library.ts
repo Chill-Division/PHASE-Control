@@ -316,7 +316,7 @@ export function importRecipe(raw: string): PortableRecipe {
   const perLitre = strength * doses.reduce((sum, d) => sum + d.parts, 0);
   if (perLitre > MAX_ML_PER_L)
     throw new Error(
-      `${name} comes to ${perLitre.toFixed(1)} mL per litre; more than ${MAX_ML_PER_L} is refused as a likely typo.`,
+      `${name} comes to ${perLitre.toFixed(1)} mL per litre. More than ${MAX_ML_PER_L} is refused as a likely typo.`,
     );
   // A file from before recipes gave their feed EC has none.
   if (r.ec === undefined || r.ec === null) return { name, strength, doses };

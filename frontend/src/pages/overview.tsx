@@ -17,7 +17,7 @@ import {
   ZoneCard,
 } from "@/components/overview-parts";
 import type { Controller, Notice } from "@/lib/types";
-import { leadingNotices, oneValveRoom, roomStatus } from "@/lib/model";
+import { leadingNotices, oneValveRoom, RESCUES_ONLY, roomStatus } from "@/lib/model";
 import { onHold, roomMode } from "@/lib/room-mode";
 import { useDrybackTrends } from "@/lib/use-recent-moisture";
 import { coreWaterValue, waterParameters } from "@/lib/water-delivery";
@@ -62,10 +62,28 @@ export function Overview({
       .filter((notice) => notice.zoneId === id)
       .sort((a, b) => RANK[a.severity] - RANK[b.severity])[0];
   const on = room.zones.filter((item) => item.enabled === true && item.override !== true).length;
-  // Zones switched on water only while the room is Steering, and not on hold.
+  // Zones switched on water only while the room is Steering, and not on hold. With one valve for
+  // every zone, one zone paused or on manual override holds them all (the controller's _blocked).
   const mode = roomMode(controller.states, room.room).mode;
   const watching = mode === "watching",
     held = onHold(mode, status.tone);
+  const stopper = oneValveRoom(controller.states, room.room)
+    ? room.zones.find((item) => item.enabled === false || item.override === true)
+    : undefined;
+  const watering =
+    mode === "off"
+      ? "none watering (the room is off)"
+      : mode === null
+        ? "none watering (the watering switch is unavailable)"
+        : watching
+          ? "none watering (the room is Watching only)"
+          : held
+            ? status.text === RESCUES_ONLY
+              ? "rescue shots only (the irrigation strategy is held)"
+              : "none watering (the room is on hold)"
+            : stopper
+              ? `none watering (${stopper.name} is ${stopper.enabled === false ? "paused" : "on manual override"}, and one valve waters every zone)`
+              : `${on} of ${room.zones.length} watering`;
   return (
     <div className="overview" data-overview>
       <header className="room-header">
@@ -122,13 +140,7 @@ export function Overview({
                   <h2 id="zones-title">Zones</h2>
                   <span className="zones-note">
                     {room.zones.length
-                      ? `each with its own day and its band from trigger to peak · ${
-                          watching
-                            ? "none watering: the room is Watching only"
-                            : held
-                              ? "none watering: the room is on hold"
-                              : `${on} of ${room.zones.length} watering`
-                        }`
+                      ? `each with its own day and its band from trigger to peak · ${watering}`
                       : ""}
                   </span>
                   {room.zones.length > 0 && <AllZonesSwitch controller={controller} />}

@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before irrigation", was skipped every morning unless Auto setpoints was on. Now P0 waits for its
   additional dryback or the latest first shot, and only a zone under its rescue level is watered at
   once.
+- **Explanations that say what happens.** Every help text, card, alert and Repairs card was checked
+  against what the controller does, and the ones that said something else, or left out when they
+  apply, now say it. P1 has no time limit, for example. Dilution shots wait 45 minutes for a settled
+  EC reading. Auto setpoints never moves the rescue level, and Watching only and Room off stop refills
+  too. A setting's "?" also gives the narrower range the controller keeps to, where it has one.
 
 ### 🔧 Technical notes
 
@@ -72,6 +77,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lowers the trigger after its planned stop and overnight, and its comment no longer says that keeps
   P0. `test_p0_start.py` (engine and controller) covers the default settings, the latest first shot,
   a zone under its rescue level or drying under it in P0, and a one-valve room.
+- Words: the dashboard's explanations, Help, the tour, the error catalogue (`docs/error-codes.json`,
+  so Help and `docs/ERROR_CODES.md` too), the controller's notifications, the Home Assistant cards
+  and the Repairs cards were each checked against the engine, controller and integration, and
+  corrected where they disagreed. Among them: Insights no longer gives P1 a 120-minute ceiling, EC
+  corrections wait `EC_SETTLE_MIN` (45 minutes) once a zone has a settled reading, a move to P1
+  restarts Shots today, CS-301 clears only with watering off in every room sharing the hardware, and
+  a zone with no moisture probe gets its timer shots day and night, through a schedule hold, until
+  the daily limit. CS-702 and CS-701 say a switch is off only once it reads back OFF, CS-404 says when
+  Auto setpoints is off that nothing is paused, and CS-704 is a warning in Help as everywhere else.
+  The text changed has no semicolons, dashes or mid-sentence colons.
+- Engine, controller, integration and dashboard: no em or en dash and no semicolon is left in what
+  reaches the screen. The engine's reasons separate their parts with commas (`BLOCK high EC 8.7,
+  slab saturated (self-clears)`, `(budget, emergencies exempt)`, the P1 exits and the EC-unknown
+  note), and the log's words and the dashboard still read the older form, which a controller not yet
+  updated writes. The decision line reads `Holding, all zones in band`. Ranges in messages read
+  "1 to 366", the zone's log line and the vitals say "no EC reading", "no VWC" and "no EC", and a
+  value not known yet shows as a plain hyphen.
+- Dashboard: a setting's "?" adds the controller's own range where it is narrower than the field's
+  (`CONTROLLER_RANGE` in `lib/setting-words.ts`, held equal to the engine's `_PARAM_BOUNDS` by a
+  test). The read-only schedule card on Today lists only what a schedule sets
+  (`strategy_runtime.ALLOWED`) and says the rest keep Today's values. Coming up and the Home
+  Assistant card no longer promise a first ramp-up shot to a zone still at its peak target.
+- Integration: the CS-601 Repairs card names the switch it can't find (`{switch}`), so its advice
+  fits a room made by the wizard and an older one (`tests/test_health.py`,
+  `tests_ha/test_kill_switch_repair.py`). The feed plan's and the strategy store's messages lose
+  their semicolons and colons.
 
 ## [1.11.1] - 2026-12-06
 
