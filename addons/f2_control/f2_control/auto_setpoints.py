@@ -167,7 +167,9 @@ def ramp_outcome(learn, phase, vwc=None):
     """pending | reached | short | plateau | suspect. Decided once per day; learning happens here.
 
     `vwc` is the reading now. When the engine has just ended the ramp, its last shot has not settled
-    yet, and the reading that met the target is where the ramp really ended.
+    yet, and the reading that met the target is where the ramp really ended. A zone with no peak to
+    keep (a new zone, or one relearning its peak) is judged only once that shot has settled, because
+    the peak it learns is the ramp's highest settled reading.
     """
     if learn["outcome"] != "pending" or not learn["ramp"]:
         return learn["outcome"]
@@ -184,6 +186,12 @@ def ramp_outcome(learn, phase, vwc=None):
             learn.update(prev_peak=learn["peak"], prev_hold=learn["hold_days"])
             learn.update(outcome="plateau", peak=top, hold_days=HOLD_DAYS)
     elif phase in ("P2", "P3"):  # the engine ended the ramp itself
+        if learn["peak"] is None and (learn["pending"] or {}).get("ramp"):
+            # GT3, 9 Dec 2026: Relearn Peak was pressed as the ramp ended at 87.3%, and the ramp was
+            # judged at once on its settled shots. Its last shot, which had lifted the zone from 65.5%
+            # to 87%, was 14 minutes old and did not count, so the zone learned 65.5% and its Peak
+            # target went down to 66.5%. With no peak to keep (max(top, peak) below), wait for it.
+            return learn["outcome"]
         end = top if vwc is None else max(top, vwc)
         if _far_under(learn, end) or (learn["peak"] is None and end - start < MIN_CLIMB_PTS):
             learn.update(outcome="suspect", stalled_at=end)

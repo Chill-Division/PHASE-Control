@@ -71,6 +71,38 @@ def test_a_press_mid_ramp_hands_over_to_p2_at_once_where_the_zone_stopped_taking
     assert _writes(fake)[TARGET] == round(vwc - 0.1, 1)  # met, so the engine hands over to P2
 
 
+GT3 = {  # its targets on the morning of 9 Dec 2026
+    "number.crop_steering_zone_1_p1_target_vwc": ("82.8", {}),
+    "number.crop_steering_zone_1_field_capacity": ("84.8", {}),
+    "number.crop_steering_zone_1_p2_vwc_threshold": ("53", {}),
+    "number.crop_steering_zone_1_p3_emergency_vwc_threshold": ("50", {}),
+    "number.crop_steering_zone_1_p2_shot_size": ("2.5", {}),
+}
+
+
+def test_a_press_as_the_ramp_ends_learns_where_its_last_shot_took_the_zone(monkeypatch, capsys):
+    """GT3, 9 Dec 2026: pressed as the ramp ended at 87.3%, it learned 65.5% from the shots that had
+    settled, the reading before the last one, and the Peak target went down to 66.5% with it."""
+    c, fake, room = _rig(numbers=GT3)
+    monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: None)
+    _stale(room, peak=81.8)
+    _, now = _flat_ramp(c, fake, room, rises=(0.0, 1.0, 2.0, 3.5), start=59.0)  # settled 59, 60, 62, 65.5
+    c._advance_shot_counters(room, 1, 4.0)  # the last ramp shot, from 65.5%
+    _Clock.current = now + timedelta(minutes=14)
+    room.state[1]["phase"] = "P2"  # 87.3% met the 82.8% target, so the engine ended the ramp
+    _press(fake, ago_s=60)
+    _tick(c, fake, room, 87.3, _Clock.current)
+    learn = room.state[1]["learn"]
+    assert learn["peak"] is None and learn["outcome"] == "pending"  # its last shot has not settled
+    assert TARGET not in _writes(fake)
+    for minute in range(15, 22):  # it settles 20 minutes after it fired, and the targets follow
+        _Clock.current = now + timedelta(minutes=minute)
+        _tick(c, fake, room, 86.7, _Clock.current)
+    assert (learn["peak"], learn["outcome"]) == (86.7, "reached")
+    assert _writes(fake)[TARGET] == 87.7
+    assert "today's ramp outcome reached (peak 86.7%)" in capsys.readouterr().out
+
+
 def test_each_press_is_dealt_with_once_and_a_restart_does_not_take_it_for_new(monkeypatch, capsys, tmp_path):
     c, fake, room = _rig()
     monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: None)
