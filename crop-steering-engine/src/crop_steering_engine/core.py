@@ -46,6 +46,7 @@ CAP_EXEMPT = {
     "p2_topup": False,
     "p3_emergency": True,
     "p3_hold": False,  # holds the overnight dryback at its target: steering, not a rescue
+    "p2_hold": False,  # the same line, by day, on one valve (dryback_zone): steering, not a rescue
     "watchdog": True,
 }
 
@@ -469,6 +470,18 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
         why = (f"P3 hold dryback VWC {dried:.1f}<{hold:.1f} ({p.dryback_target:g}% of peak {s.peak_vwc:.1f})"
                f"{_zone_tag(s)}")
         fire, size, ir, kind = True, p.p3_emergency_shot, why, "p3_hold"
+    # On one valve (dryback_zone) the same line holds by day. P2's trigger goes by the room's reading and
+    # its peak, so a zone that dries back faster than the others passed its own line in the afternoon,
+    # and P3 then watered it back up at lights-off: GT1-AT, peaking at 97.1% while the room's reading
+    # peaked at 80.9%, came into the night at 56.7%, 11 points under its own 68% line (9 Dec 2026). Now
+    # the first zone to reach its own line waters them all in P2 too, as in P3 and P0, so none dries
+    # back further than asked. A zone on its own valve is measured from one peak day and night already.
+    if (not fire and phase == "P2" and s.dryback_zone is not None and not s.steering_held
+            and hold is not None and dried < hold and s.minutes_since_shot >= hold_gap
+            and not s.hold_unshown):
+        why = (f"P2 hold dryback VWC {dried:.1f}<{hold:.1f} ({p.dryback_target:g}% of peak {s.peak_vwc:.1f})"
+               f"{_zone_tag(s)}")
+        fire, size, ir, kind = True, p.p3_emergency_shot, why, "p2_hold"
 
     # PRIORITY 3 — LIGHTS-ON WATERING WATCHDOG: backstop so no enabled zone ever starves. Never in P0: at
     # lights-on the whole night counts as "no water", and P0 is the dryback the day is meant to start with.
@@ -527,7 +540,8 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
     as decide() uses. In P1 with additional runoff on, `p1_done` also carries what is left of it
     (`runoff_left`) and whether the peak is reached: the ramp then ends only once both hold, and past
     the peak the next shot is `p1_runoff`. In P3, `p3_hold` carries `unshown` while the last hold shot
-    hasn't shown on its probe (hold_unshown): the next one waits for it. A held plan (steering_held)
+    hasn't shown on its probe (hold_unshown): the next one waits for it. In P2 on one valve
+    (dryback_zone), `p2_hold` is the same line by day. A held plan (steering_held)
     leaves out the routine shots it stops. It says what the engine checks, not what will happen: the controller's gates (switches,
     feed water, the daily water limit), the EC flush and rescue rules, the watchdog and P2's early move
     to P3 in the last three hours before lights-off are not in it, and nothing is forecast.
@@ -585,6 +599,14 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
                         if p.p2_time_between_min > 0 else None))
             if ec_known and p.ec_target_p2 > 0:
                 add("p2_dilute", shot=True, metric="ec", op=">", value=p.ec_target_p2 * 1.2, now=ec)
+            # On one valve, each zone's own dryback line by day too, as decide() holds it.
+            hold = p3_hold_level(s, p)
+            if s.dryback_zone is not None and hold is not None:
+                hold_gap, _rescue_gap = p3_gaps(p)
+                add("p2_hold", shot=True, metric="vwc", op="<", value=hold, now=dryback_reading(s),
+                    in_min=hold_gap - s.minutes_since_shot if hold_gap > 0 else None,
+                    dryback=round(p.dryback_target, 2), peak=round(s.peak_vwc, 1), zone=s.dryback_zone,
+                    **({"unshown": True} if s.hold_unshown else {}))
         add("lights_off", to="P3", in_min=s.hours_to_lights_off * 60.0)
     elif s.phase == "P3":
         hold_gap, rescue_gap = p3_gaps(p)
@@ -762,7 +784,7 @@ def zone_status_label(phase, fire, blocked, blind, reason=""):
             return "Blocked by the daily water limit"
         return "Blocked by high EC" if "high EC" in reason else "Blocked"
     if fire:
-        if "P3 hold" in (reason or ""):
+        if "P3 hold" in (reason or "") or "P2 hold" in (reason or ""):
             return "Holding dryback"
         return {"P0": "Flushing", "P1": "Refilling", "P2": "Topping up", "P3": "Emergency"}.get(phase, "Watering")
     return {"P0": "Drying back", "P1": "Ramping", "P2": "Optimal", "P3": "Overnight dryback"}.get(phase, "Idle")
