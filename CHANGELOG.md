@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
   the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
   It used to be under More.
+- **A notification when the integration and the app don't match.** The integration and the controller
+  app are released as a pair. When they report different versions for 30 minutes, Home Assistant now
+  gets a notification (CS-406) saying which one is behind and how to update it, so it shows before
+  anyone opens the dashboard. It comes once for each pair of versions and goes by itself once they
+  match. The dashboard and the Home Assistant card already said so, and now give the code too.
 - **Overhauled tech debt and improved the accuracy of tooltips.** Every help text, tooltip, card,
   alert and Repairs card was checked against what the controller really does, and each one that
   said something else now says what happens and when. The status line under each room's name says
@@ -217,6 +222,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `log_words`, `next_text`, the Home Assistant card's next event, the dashboard's Next, the room's
   status line and Coming up say the day's line. `test_one_valve_day_line.py` and
   `tests_ha/test_one_valve_room.py`.
+- Controller: CS-406. `_versions_alert`, from `_publish_needs_you` each pass, compares the room
+  descriptor's `integration_version` with `CONTROLLER_VERSION` (`cards.version_item`). It is said
+  once for each pair of versions once they have been apart `VERSIONS_APART_MIN` (30) minutes, not
+  every half hour, and dismissed once they match, one raised before the app's restart included.
+  Nothing is compared while either is unknown, and it is kept in memory only. The card's item, the
+  dashboard's notice and the notification carry the code, and the card and the notification use the
+  dashboard's words on what to update. CS-406 in `docs/error-codes.json`, `docs/ERROR_CODES.md` and
+  the dashboard's Help. `test_versions.py` and `tests_ha/test_versions.py`.
 
 ## [1.11.1] - 2026-12-06
 
