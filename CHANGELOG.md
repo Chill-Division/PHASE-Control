@@ -49,6 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with it the reservoir's minimum, so nothing held watering above it. Saving now refuses it and
   says which dose and why. Settings saved before still load, and the Reservoir page says what to
   change, while the minimum keeps holding.
+- **A room switched off is quiet about its reservoir.** A room with nothing growing raised a
+  notification whenever a refill was asked for or its level sensor read nothing, again and again
+  while it stayed off. It now raises none until it is switched back on. A hardware fault still says
+  so.
 
 ### 🔧 Technical notes
 
@@ -142,6 +146,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   problem. `draftErrors` refuses it before saving, and the Dosers card's help says the limit.
   `feed.MAX_DOSE_S` is held equal to the controller's and the dashboard's by tests
   (`test_feed.py`, `test_nutrient_batch.py`, `feed.test.ts`, `tests_ha/test_dose_limit.py`).
+- Controller: `_alert` raises no CS-7xx for a room whose Room Active switch is off. It used to raise
+  CS-703 and CS-705 from `_batch_tick`, which runs for every room, after `_room_switched_off` had
+  taken them down. CS-301 still comes (`test_room_off_reservoir.py`).
 
 ## [1.11.1] - 2026-12-06
 

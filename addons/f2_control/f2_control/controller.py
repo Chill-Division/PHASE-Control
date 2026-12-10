@@ -4444,6 +4444,11 @@ class Controller:
         Help lists the same catalog). The key, and so the notification id, never changes
         with the wording: an update replaces an old notification instead of adding a second one.
         Returns whether Home Assistant has it now."""
+        # A room with nothing growing raises no reservoir notification (CS-7xx): its level, refills and
+        # leak check concern no one until it is switched back on, and _room_switched_off took down
+        # those it had. A hardware hold (CS-301) still comes.
+        if room is not None and code.startswith("CS-7") and not self._room_active(room):
+            return False
         if not self._alert_due(key, code):
             return False
         where = self._where(room, zone) if room is not None else ""
