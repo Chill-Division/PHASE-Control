@@ -303,6 +303,9 @@ export function PlanningCurve({
         {shotCount("P1")
           ? `P1 fires ${shotCount("P1")} shots, ${parameters.p1_time_between_shots} minutes apart, to ${trim(parameters.p1_target_vwc)}%.`
           : `P1 climbs to ${trim(parameters.p1_target_vwc)}% (shot count or spacing not set, so no steps are drawn).`}{" "}
+        {parameters.p1_additional_runoff > 0
+          ? `With additional runoff set, the ramp then keeps firing past the peak until another ${trim(parameters.p1_additional_runoff)}% of the substrate has gone through. Those shots are not drawn, and Maximum P1 shots still caps them. `
+          : ""}
         P2 fires a {trim(parameters.p2_shot_size)}% shot each time VWC falls below{" "}
         {trim(parameters.p2_vwc_threshold)}%: {shotCount("P2") || "none"} projected.{" "}
         {nightShots(false) && drybackVwc !== null

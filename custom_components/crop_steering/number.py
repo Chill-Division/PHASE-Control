@@ -235,6 +235,19 @@ NUMBER_DESCRIPTIONS = [
         native_step=1.0,
         mode="box",
     ),
+    # Athena's P1 runoff: once moisture reaches the peak target, P1 keeps firing ramp-sized shots until
+    # this much more water, % of the substrate, has gone through, then hands over to P2. 0 = off, as
+    # before: the ramp ends at the peak. Maximum P1 shots and the daily water limit still bound it.
+    NumberEntityDescription(
+        key="p1_additional_runoff",
+        name="P1 Additional Runoff",
+        icon="mdi:water-percent",
+        native_min_value=0.0,
+        native_max_value=25.0,
+        native_step=0.5,
+        native_unit_of_measurement=PERCENTAGE,
+        mode="box",
+    ),
     # P2 Phase Parameters
     NumberEntityDescription(
         key="p2_shot_size",
@@ -401,6 +414,7 @@ DEFAULT_VALUES = {
     "p1_time_between_shots": 15.0,
     "p1_maximum_shots": 6.0,
     "p1_minimum_shots": 3.0,
+    "p1_additional_runoff": 0.0,
     "p2_shot_size": 5.0,
     "p2_time_between_shots": 5.0,
     "p3_emergency_vwc_threshold": 40.0,
@@ -433,6 +447,7 @@ PER_ZONE_STEERING_KEYS = [
     "p1_time_between_shots",
     "p1_maximum_shots",
     "p1_minimum_shots",
+    "p1_additional_runoff",
     "p2_vwc_threshold",
     "p2_shot_size",
     "p2_time_between_shots",
@@ -478,6 +493,7 @@ PARAM_TO_ENTITY_KEY: dict[str, str] = {
     "p1_target_vwc": "p1_target_vwc",
     "p1_max_shots": "p1_maximum_shots",
     "p1_min_shots": "p1_minimum_shots",
+    "p1_additional_runoff": "p1_additional_runoff",
     # P2
     "p2_shot_size": "p2_shot_size",
     "p2_time_between_shots": "p2_time_between_shots",

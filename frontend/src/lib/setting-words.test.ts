@@ -21,13 +21,14 @@ describe("setting words", () => {
     const percent = [
       ...source.matchAll(/key="(\w+)",[^)]*?native_unit_of_measurement=PERCENTAGE/g),
     ].map((m) => m[1]);
-    expect(percent).toHaveLength(11);
+    expect(percent).toHaveLength(12);
     const relativeTo: Record<string, string> = {
       vegetative_dryback_target: "the day’s peak",
       generative_dryback_target: "the day’s peak",
       p0_dryback_drop_percent: "its lights-on reading",
       p1_initial_shot_size: "each plant’s substrate",
       p1_shot_size_increment: "each plant’s substrate",
+      p1_additional_runoff: "each plant’s substrate",
       p2_shot_size: "each plant’s substrate",
       p3_emergency_shot_size: "each plant’s substrate",
     };

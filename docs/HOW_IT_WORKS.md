@@ -37,7 +37,7 @@ Where the [Athena Handbook](https://athenaag.com) gives guidance, its page numbe
 | Phase                  | What happens                                                                 | What ends it                                                                                                                    |
 | ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **P0** morning dryback | No routine watering. The plants start drinking before the first shot.        | The first of: moisture down by the **Additional dryback**; the **Latest first shot** time; moisture at the maintenance trigger. |
-| **P1** ramp            | A shot every **Time between P1 shots**, up to the **Peak VWC target**.       | The peak target reached (with substrate EC back near its target), or **Maximum P1 shots** fired. Lights-off.                    |
+| **P1** ramp            | A shot every **Time between P1 shots**, up to the **Peak VWC target**.       | The peak target reached (with substrate EC back near its target, and any **Additional runoff** through), or **Maximum P1 shots** fired. Lights-off. |
 | **P2** maintenance     | A shot each time moisture falls below the maintenance trigger.               | Lights-off, or a little earlier when the overnight dryback needs the time.                                                      |
 | **P3** overnight       | No routine watering. The zone dries back, and is held at its dryback target. | Lights-on: the next day's P0.                                                                                                   |
 
@@ -66,6 +66,18 @@ target (with no EC reading, once at least one shot is in), or when **Maximum P1 
 There is deliberately no time limit: a ramp that is held up (a refill in progress, say) waits and
 carries on. Lights-off is the only other way out. The peak target is capped at **Full saturation**,
 the most the substrate can hold: a target above it could never be reached.
+
+**Additional runoff (%)** (0 unless set) keeps the ramp going past its peak. Nothing changes while the
+ramp climbs. Once moisture reaches the peak target, the ramp keeps firing shots, spaced by **Time
+between P1 shots** like the rest of the ramp, each the size its next shot would have been and never
+more than is still to go, until that much more water, as a percentage of each plant's substrate, has
+gone through. The substrate is full by then, so that water runs off and carries salt out with it.
+Each shot counts what it delivered, worked out from the zone's pot size, plants and drippers, and a
+shot cut short counts what it gave. Moisture dropping back under the peak between these shots does
+not start the ramp again. **Maximum P1 shots** still ends the ramp, and once the daily water limit is spent the
+runoff stops where it is. Athena's P1 page says "Use 2-6% shots every 15-30 minutes until 2-7% runoff
+is achieved" (p. 36), and for the day as a whole it gives 8 to 16% in vegetative steering and 1 to 7%
+in generative (p. 40).
 
 ### P2: maintenance
 
@@ -324,7 +336,8 @@ take.
 
 **Why did P1 stop short of the peak target, or keep going?**
 It stops at **Maximum P1 shots** even below the target. It keeps going at the target while substrate
-EC is still more than 15% over the P1 EC target. With Auto setpoints on, a ramp whose last two shots
+EC is still more than 15% over the P1 EC target, and with **Additional runoff** set it keeps going
+past the peak until that much has gone through. With Auto setpoints on, a ramp whose last two shots
 stop lifting moisture has found the zone's peak, and the target drops to it.
 
 **Why did it water at night?**

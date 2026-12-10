@@ -91,6 +91,9 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
     ramp = find("p1_ramp")
     if ramp and _under(ramp):
         events.append((due(ramp), f"Ramp-up shot {int(ramp_shots or 0) + 1}", False, "P1"))
+    runoff = find("p1_runoff")  # past the peak, P1's additional runoff: no reading to wait for
+    if runoff:
+        events.append((due(runoff), "Runoff shot", False, "P1"))
     topup = find("p2_topup")
     if topup:
         if _under(topup):

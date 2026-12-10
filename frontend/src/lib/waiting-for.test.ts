@@ -113,6 +113,76 @@ describe("saying what a zone waits for", () => {
       /^ramp shot when VWC < 85% \(now 86%\) · P2 at VWC ≥ 85% after 1 more shot, /,
     );
   });
+  it("P1 with additional runoff: still to come, past the peak, and through", () => {
+    // The same conditions and words as the controller's next_text (test_additional_runoff.py).
+    const before = waiting(
+      { rule: "p1_ramp", shot: true, metric: "vwc", op: "<", value: 80, now: 72, in_min: 5 },
+      {
+        rule: "p1_done",
+        to: "P2",
+        metric: "vwc",
+        op: ">=",
+        value: 80,
+        now: 72,
+        shots_left: 0,
+        ec_max: 3.45,
+        ec_now: 2.8,
+        runoff: 5,
+        runoff_left: 5,
+        peak_reached: false,
+      },
+      { rule: "p1_max_shots", to: "P2", shots_left: 6 },
+    );
+    expect(waitingText(before, format)).toBe(
+      `ramp shot at ${format.clock(AT + 5 * 60_000)} (VWC 72% under 80%) · P2 once VWC ≥ 80% and then 5% has run off with pwEC ≤ 3.45 (now 2.8), or after 6 more P1 shots`,
+    );
+    const past = waiting(
+      {
+        rule: "p1_runoff",
+        shot: true,
+        in_min: 10,
+        runoff: 5,
+        runoff_done: 1,
+        runoff_left: 4,
+      },
+      {
+        rule: "p1_done",
+        to: "P2",
+        metric: "vwc",
+        op: ">=",
+        value: 80,
+        now: 80.2,
+        shots_left: 0,
+        ec_max: 3.45,
+        ec_now: 2.8,
+        runoff: 5,
+        runoff_left: 4,
+        peak_reached: true,
+      },
+      { rule: "p1_max_shots", to: "P2", shots_left: 8 },
+    );
+    expect(waitingText(past, format)).toBe(
+      `runoff shot at ${format.clock(AT + 10 * 60_000)} (1% of 5% through) · P2 after 4% more runoff with pwEC ≤ 3.45 (now 2.8), or after 8 more P1 shots`,
+    );
+    const through = waiting(
+      { rule: "p1_ramp", shot: true, metric: "vwc", op: "<", value: 80, now: 79, in_min: 0 },
+      {
+        rule: "p1_done",
+        to: "P2",
+        metric: "vwc",
+        op: ">=",
+        value: 80,
+        now: 79,
+        shots_left: 2,
+        runoff: 5,
+        runoff_left: 0,
+        peak_reached: true,
+      },
+    );
+    expect(waitingText(through, format)).toBe(
+      "ramp shot due (VWC 79% under 80%) · P2 after 2 more shots",
+    );
+  });
   it("P2: the maintenance trigger, the dilution limit, and lights-off", () => {
     const p2 = waiting(
       { rule: "p2_topup", shot: true, metric: "vwc", op: "<", value: 70, now: 84.1 },

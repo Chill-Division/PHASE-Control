@@ -46,7 +46,7 @@ const glossary = [
   ],
   [
     "P1 · Ramp-up",
-    "Progressive shots bring substrate moisture to the peak VWC target, subject to the maximum P1 shots, timing and safety limits.",
+    "Progressive shots bring substrate moisture to the peak VWC target, subject to the maximum P1 shots, timing and safety limits. With additional runoff set, the ramp then keeps firing past the peak until that much more water has gone through.",
   ],
   [
     "P2 · Maintenance",

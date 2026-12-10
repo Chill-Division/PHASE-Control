@@ -240,6 +240,28 @@ describe("room model", () => {
     const minimum = view.settings.find((s) => s.entityId.endsWith("zone_1_p1_minimum_shots"));
     expect(minimum).toMatchObject({ label: "Minimum P1 shots", group: "P1 · Ramp-up", zoneId: 1 });
   });
+  it("offers the additional runoff on the P1 card, a share of each plant's substrate", () => {
+    const states = fixture();
+    states["number.crop_steering_zone_1_p1_additional_runoff"] = entity(
+      "number.crop_steering_zone_1_p1_additional_runoff",
+      "5",
+      { min: 0, max: 25, step: 0.5, unit_of_measurement: "%" },
+    );
+    const room = discoverRooms(states).find((r) => r.prefix === "")!;
+    const runoff = buildRoom(states, room).settings.find((s) =>
+      s.entityId.endsWith("zone_1_p1_additional_runoff"),
+    );
+    expect(runoff).toMatchObject({
+      label: "Additional runoff (%)",
+      group: "P1 · Ramp-up",
+      zoneId: 1,
+      value: 5,
+      min: 0,
+      max: 25,
+      step: 0.5,
+      unit: "%",
+    });
+  });
   it("offers EC shot sizing, which the controller reads, and hides it without the switch", () => {
     // GR1, 2 Nov 2026: probes reading bulk EC halved every shot; off, they go in as set.
     const states = fixture();

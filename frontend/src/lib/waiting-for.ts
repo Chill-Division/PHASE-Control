@@ -26,6 +26,13 @@ export interface WaitingCondition {
   zone_name?: string;
   /** blind_timer: a zone without a moisture reading, watered on a timer: how often its shots come. */
   every_min?: number;
+  /** P1's additional runoff, % of the substrate (p1_runoff, and p1_done with it on): the setting,
+   * how much has gone through since the peak and how much is left. */
+  runoff?: number;
+  runoff_done?: number;
+  runoff_left?: number;
+  /** p1_done with additional runoff on: whether this P1 has reached its peak yet. */
+  peak_reached?: boolean;
 }
 export interface Waiting {
   /** When the controller worked it out: a wait ends `in_min` after this. */
@@ -118,8 +125,15 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
   const done = find("p1_done");
   if (done) {
     const ramp = find("p1_ramp");
+    const runoff = find("p1_runoff");
     const parts: string[] = [];
-    if (ramp) {
+    if (runoff) {
+      // Past the peak: P1's additional runoff, a shot each time between P1 shots.
+      const at = when(runoff);
+      parts.push(
+        `runoff shot ${at ? `at ${at}` : "due"} (${n(runoff.runoff_done ?? NaN)}% of ${n(runoff.runoff ?? NaN)}% through)`,
+      );
+    } else if (ramp) {
       const below = ramp.now !== null && ramp.now !== undefined && ramp.now < (ramp.value ?? 0);
       const at = when(ramp);
       parts.push(
@@ -134,9 +148,20 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
         ? ""
         : ` with pwEC ≤ ${n(done.ec_max)}${done.ec_now === null || done.ec_now === undefined ? "" : ` (now ${n(done.ec_now)})`}`;
     const most = find("p1_max_shots")?.shots_left;
-    parts.push(
-      `P2 at ${test(done, "%", "VWC")}${shots}${ec}${most ? `, or after ${plural(most, "ramp shot")}` : ""}`,
-    );
+    // With additional runoff on, P2 waits for it too: still to come after the peak, what is left of
+    // it past the peak, or nothing more once it is through.
+    const left = done.runoff_left;
+    const off = left === undefined || left === null;
+    const first = off
+      ? `P2 at ${test(done, "%", "VWC")}`
+      : !done.peak_reached
+        ? `P2 once ${test(done, "%", "VWC")} and then ${n(left)}% has run off`
+        : left
+          ? `P2 after ${n(left)}% more runoff`
+          : "P2";
+    // Maximum P1 shots counts every P1 shot, the runoff's too.
+    const shot = off ? "ramp shot" : "P1 shot";
+    parts.push(`${first}${shots}${ec}${most ? `, or after ${plural(most, shot)}` : ""}`);
     return parts.join(" · ");
   }
 

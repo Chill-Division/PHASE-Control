@@ -673,6 +673,15 @@ describe("next shot", () => {
     });
     expect(nextShot({ ...p1, vwc: 36.5 }, day, now).basis).toBe("ramp-done");
   });
+  it("keeps P1 going at its ceiling while additional runoff is still to go through", () => {
+    const p1 = { ...zone, phase: "P1", ceiling: 36, lastShot: shot(at("02:50:00", "2026-09-23")) };
+    // At the peak, a runoff shot the time between P1 shots after the last, not a ramp that is done.
+    expect(nextShot({ ...p1, vwc: 36.5, runoff: true }, day, now)).toEqual({
+      at: at("03:10:00", "2026-09-23"),
+      basis: "p1-interval",
+    });
+    expect(nextShot({ ...p1, vwc: 36.5, runoff: false }, day, now).basis).toBe("ramp-done");
+  });
   it("estimates nothing while a shot runs, a hold is open, or after lights-off", () => {
     expect(nextShot({ ...zone, lastShot: shot(now, true) }, day, now).basis).toBe("firing");
     const held: Block = { kind: "cap", text: "BLOCK daily-cap", start: 0, end: now, open: true };

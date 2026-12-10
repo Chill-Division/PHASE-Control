@@ -10,6 +10,46 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **Additional runoff in P1.** Today's P1 card has an **Additional runoff (%)** setting, 0 to 25% of
+  each plant's substrate. Once moisture reaches the peak VWC target, the ramp keeps going until that much
+  more water has gone through, so it runs off and carries salt out with it. Athena puts P1's runoff
+  at 2 to 7%. Each shot counts what it really delivered, worked out from the zone's pot size, plants
+  and drippers. Maximum P1 shots and the daily water limit still bound it. It is 0 on every room until
+  it is set, and the ramp then ends at its peak as it always has.
+
+### 🔧 Technical notes
+
+- Engine: `ZoneParams.p1_additional_runoff` (% of the substrate, 0 = off) and
+  `ZoneSnapshot.p1_at_peak` and `p1_runoff_pct`, which the caller keeps. Past the peak
+  (`p1_peak_reached()`, the reading at `p1_ceiling()` now, or earlier this P1 with it on),
+  `decide()` fires `p1_runoff` shots every `p1_time_between_min`, each the ramp's next size (EC
+  sized) and never more than is left (`p1_runoff_left()`), and P1 hands over only once it is through
+  (within `RUNOFF_DONE_PCT`, 0.25). `p1_runoff` is not cap exempt, so a spent daily budget ends the
+  runoff where it is (`P1 runoff 2.0/5% cut at daily budget`). Maximum P1 shots still ends P1. Off,
+  `decide()`, `waiting_for()` and `next_shot_size()` give what they always did, whatever the new
+  snapshot fields hold. `waiting_for()` adds `p1_runoff`, and `runoff`, `runoff_left` and
+  `peak_reached` on `p1_done`. `validate_params` keeps it to 0-25. The app's vendored copy matches.
+- Integration: `number.crop_steering_p1_additional_runoff` and a per-zone
+  `number.crop_steering_zone_N_p1_additional_runoff`, 0-25% in steps of 0.5, 0 by default. A new
+  room and an upgraded one have both at 0 (`tests_ha/test_p1_additional_runoff.py`, on a fresh
+  install, the seeded 2.17 room and a room recorded from 1.11.1's own wizard and controller,
+  `tests_ha/fixtures/entry_1_11_1_wizard.json`).
+- Controller: `_params` reads it as an optional setting (the zone's, the room's, then 0), so under an
+  older integration P1 ends at its peak as before and nothing is held for a missing setting. Each
+  zone's state keeps `p1_at_peak`, set at the first reading at the ramp's ceiling in P1 (or as P1
+  starts there), and `p1_runoff_pct`, what each steering shot delivered since as a % of the zone's
+  substrate, from its delivered litres, so a shot cut short counts what it gave. Both start again
+  whenever P0 or P1 does (the engine's move, one set by hand, a zone without a probe starting its
+  day), are saved in `/data/state.json`, load as nothing from an older or damaged file, and zones on
+  one valve follow the first zone's. The log, the vitals' Next line, the cards' next event and the
+  engine twin say runoff shots and the hand-over.
+- Dashboard: Additional runoff (%) on Today's P1 card, with its "?" (what it does, Athena's figures and
+  what still bounds it) and what it works out to a plant. The zone's Next line, Coming up, the
+  next-shot estimate and the projected day carry on through runoff shots past the peak instead of
+  calling the ramp done.
+
 ## [1.11.1] - 2026-12-06
 
 Integration and controller **1.11.1**.

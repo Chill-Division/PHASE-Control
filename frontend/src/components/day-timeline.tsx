@@ -152,7 +152,14 @@ interface Change extends SetpointChange {
 }
 interface Projection {
   points: (Reading & { phase: string })[];
-  shots: { time: number; phase: string; size: number | null; emergency: boolean }[];
+  shots: {
+    time: number;
+    phase: string;
+    size: number | null;
+    emergency: boolean;
+    /** A shot of P1's additional runoff, past the peak. */
+    runoff?: boolean;
+  }[];
 }
 export interface Lane {
   zone: Zone;
@@ -614,6 +621,11 @@ export function useLanes(
                 : null;
     const ramp = phase === "P1" ? phaseTarget("p1_target_vwc") : null;
     const ceiling = ramp === null ? null : Math.min(ramp, read(zone, "field_capacity") ?? Infinity);
+    // P1's additional runoff, as the controller says it: a runoff shot still to come past the peak, and
+    // how much of it is left (none, or nothing said, without it).
+    const said = phase === "P1" && zone.waiting?.conditions ? zone.waiting.conditions : [];
+    const runoffShot = said.find((item) => item.rule === "p1_runoff");
+    const runoffLeft = runoffShot?.runoff_left ?? null;
     const held = blocks.at(-1)?.open ? blocks.at(-1)! : null;
     const p1Shots = shots.filter(
       (shot) => (shot.phase ?? phaseAt(bands, shot.start)) === "P1",
@@ -630,6 +642,7 @@ export function useLanes(
             vwc: zone.vwc.value,
             threshold: target,
             ceiling,
+            runoff: runoffShot !== undefined,
             interval: planned ? null : water.p1_time_between_shots,
             maxWait: planned ? null : read(zone, "p0_maximum_wait_time"),
           },
@@ -682,6 +695,7 @@ export function useLanes(
               lastShot: shots.length ? hourOf(shots.at(-1)!.end) : null,
               peak: phase === "P0" && peak?.length ? Math.max(...peak) : null,
               dayPeak,
+              runoffLeft,
             },
             {
               rates: dryRates(
@@ -700,6 +714,7 @@ export function useLanes(
         phase: shot.phase,
         size: shot.size,
         emergency: !!shot.emergency,
+        runoff: !!shot.runoff,
       })),
     };
     // Past targets follow the recorded phases, later ones the projected.
@@ -1527,7 +1542,7 @@ function LaneChart({
         below + 24,
         0,
         () =>
-          `≈${clock(shot.time)} · ${name} · expected ${shot.emergency ? "P3 emergency" : shot.phase} shot${shot.size === null ? "" : ` of ${number(shot.size, 2)} % of the substrate`}, an estimate`,
+          `≈${clock(shot.time)} · ${name} · expected ${shot.emergency ? "P3 emergency" : shot.runoff ? "P1 runoff" : shot.phase} shot${shot.size === null ? "" : ` of ${number(shot.size, 2)} % of the substrate`}, an estimate`,
       ),
     ),
     ...earlierShots.map((shot) =>

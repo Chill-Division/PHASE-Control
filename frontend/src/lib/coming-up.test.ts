@@ -54,6 +54,64 @@ describe("Coming up", () => {
       ["01:00", "Room", "Lights off"],
     ]);
   });
+  it("lists the next runoff shot of a zone past its peak, as the controller says it", () => {
+    const runoff = lane("GT1", {
+      phase: "P1",
+      zone: {
+        name: "GT1",
+        phase: "P1",
+        waiting: {
+          at: NOW - 5 * 60_000,
+          conditions: [
+            {
+              rule: "p1_runoff",
+              shot: true,
+              to: null,
+              in_min: 15,
+              runoff: 5,
+              runoff_done: 1.5,
+              runoff_left: 3.5,
+            },
+            {
+              rule: "p1_done",
+              shot: false,
+              to: "P2",
+              metric: "vwc",
+              op: ">=",
+              value: 80,
+              now: 79.6,
+            },
+          ],
+          ecSizing: null,
+          peak: null,
+        },
+      },
+      next: { at: NOW + 10 * 60_000, basis: "p1-interval" },
+      projection: { points: [], shots: [] },
+    });
+    expect(rows([runoff])).toEqual([
+      ["18:02", "GT1", "Runoff shot, 1.5% of 5% through"],
+      ["01:00", "Room", "Lights off"],
+    ]);
+  });
+  it("names a predicted runoff shot as one, and counts only ramp shots as ramp-up shots", () => {
+    const shots = [
+      { time: at(11.3), phase: "P1", size: 2, emergency: false },
+      { time: at(11.6), phase: "P1", size: 2.5, emergency: false, runoff: true },
+      { time: at(11.9), phase: "P1", size: 0.5, emergency: false, runoff: true },
+    ];
+    const ramping = lane("GT1", {
+      phase: "P1",
+      p1Shots: 4,
+      next: { at: null, basis: "unknown" },
+      projection: { points: [{ time: NOW, value: 60, phase: "P1" }], shots },
+    });
+    expect(rows([ramping]).filter((row) => row[1] === "GT1")).toEqual([
+      ["18:18", "GT1", "Ramp-up shot 5 (predicted)"],
+      ["18:36", "GT1", "Runoff shot (predicted)"],
+      ["18:54", "GT1", "Runoff shot (predicted)"],
+    ]);
+  });
   it("lists the next timer shot of a zone without a moisture reading", () => {
     // GT1, 4 Nov 2026: with no reading the room is watered on a timer, and Coming up said nothing
     // more was expected before lights-on.

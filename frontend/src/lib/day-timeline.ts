@@ -926,6 +926,9 @@ export function nextShot(
     vwc: number | null;
     threshold: number | null;
     ceiling: number | null;
+    /** P1's additional runoff still to go through past the peak (the controller's p1_runoff): the
+     * ramp is not done at its ceiling, it fires every interval until the runoff is through. */
+    runoff?: boolean;
     /** Minutes between P1 shots, and the P0 maximum wait. */
     interval: number | null;
     maxWait: number | null;
@@ -943,7 +946,8 @@ export function nextShot(
       : { at: null, basis: "unknown" };
   if (zone.vwc === null) return { at: null, basis: "no-reading" };
   if (phase === "P1") {
-    if (zone.ceiling !== null && zone.vwc >= zone.ceiling) return { at: null, basis: "ramp-done" };
+    if (zone.ceiling !== null && zone.vwc >= zone.ceiling && !zone.runoff)
+      return { at: null, basis: "ramp-done" };
     if (zone.interval === null) return { at: null, basis: "unknown" };
     const at = lastShot ? lastShot.end + zone.interval * 60_000 : now;
     return { at: Math.max(now, at), basis: "p1-interval" };

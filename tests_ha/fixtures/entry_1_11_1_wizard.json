@@ -1,0 +1,163 @@
+{
+  "_about": "A one-zone room exactly as release 1.11.1 (33bbc6d4) saved it: recorded by running that release's own wizard in a real Home Assistant (2026.9.3), with settings tuned on Today, not written by hand. 'controller_saved' is what that release's controller wrote to /data/state.json, its zone part way up its P1 ramp.",
+  "entry_id": "01M9C6PDGJAEXV099D2Q28S0QZ",
+  "unique_id": "default",
+  "title": "Tent",
+  "data": {
+    "name": "Tent",
+    "room_name": "Tent",
+    "room_prefix": "",
+    "room_slug": "default",
+    "num_zones": 1,
+    "zones": {
+      "1": {
+        "zone_number": 1,
+        "active": true,
+        "name": "Zone 1",
+        "zone_switch": "switch.gt1_irrigation_switch",
+        "vwc_sensors": [
+          "sensor.gt1_vwc"
+        ],
+        "ec_sensors": [
+          "sensor.gt1_ec"
+        ],
+        "vwc_front": "sensor.gt1_vwc",
+        "vwc_back": "",
+        "ec_front": "sensor.gt1_ec",
+        "ec_back": "",
+        "plant_count": 4,
+        "max_daily_volume": 20.0
+      }
+    },
+    "hardware": {
+      "pump_switch": "",
+      "main_line_switch": ""
+    },
+    "parameters": {
+      "lights_on_hour": 12,
+      "lights_off_hour": 0
+    },
+    "enable_flag": "switch.crop_steering_engine_enabled",
+    "plumbing": "valves_only",
+    "active": true,
+    "setup_revision": 1
+  },
+  "options": {},
+  "states": {
+    "switch.gt1_irrigation_switch": [
+      "off",
+      {}
+    ],
+    "sensor.gt1_vwc": [
+      "41",
+      {
+        "unit_of_measurement": "%"
+      }
+    ],
+    "sensor.gt1_ec": [
+      "3100",
+      {
+        "unit_of_measurement": "µS/cm"
+      }
+    ]
+  },
+  "operator_tuned_numbers": {
+    "number.crop_steering_p1_target_vwc": "82.0",
+    "number.crop_steering_zone_1_p1_target_vwc": "81.0",
+    "number.crop_steering_field_capacity": "88.0",
+    "number.crop_steering_zone_1_field_capacity": "87.0",
+    "number.crop_steering_p1_minimum_shots": "4.0",
+    "number.crop_steering_zone_1_p1_maximum_shots": "14.0",
+    "number.crop_steering_zone_1_p1_time_between_shots": "20.0",
+    "number.crop_steering_zone_1_p2_shot_size": "3.5",
+    "number.crop_steering_zone_1_p3_time_between_shots": "12.0",
+    "number.crop_steering_lights_on_hour": "7.0",
+    "number.crop_steering_lights_off_hour": "19.0"
+  },
+  "controller_saved": {
+    "default": {
+      "1": {
+        "phase": "P1",
+        "peak": 41.0,
+        "own_peak": null,
+        "shots": 5,
+        "daily_vol": 4.2,
+        "water_history": [
+          {
+            "grow_day": "2026-12-09",
+            "litres": 0.0,
+            "complete": false
+          }
+        ],
+        "water_history_legacy_excluded_l": 0.0,
+        "learn": {
+          "peak": null,
+          "gain": null,
+          "day_rate": null,
+          "night_rate": null,
+          "day_n": 0,
+          "night_n": 0,
+          "day_acc": [
+            0.0,
+            0
+          ],
+          "night_acc": [
+            0.0,
+            0
+          ],
+          "hold_days": 0,
+          "day": "2026-12-09",
+          "ramp_start": 41.0,
+          "ramp": [],
+          "pending": null,
+          "outcome": "pending",
+          "stalled_at": null,
+          "last_change": "",
+          "prev_peak": null,
+          "prev_hold": 0,
+          "relearned": null
+        },
+        "ec_smooth": 3.1,
+        "ec_settled": 3.1,
+        "ec_settled_at": "2026-12-09T14:29:11.109535",
+        "ec_offset": 0.0,
+        "last_shot": "2026-12-09T14:09:11.109535",
+        "last_shot_is_anchor": false,
+        "last_phase_change": "2026-12-09T14:29:11.108809",
+        "last_ec_steer": null,
+        "last_daily_reset": null
+      },
+      "_batch": {
+        "step": "idle",
+        "started": null,
+        "until": null,
+        "index": 0,
+        "on_at": null,
+        "plan": null,
+        "dosed": {},
+        "last_request": null,
+        "last": null,
+        "low_seen": 0,
+        "armed": true,
+        "litres_per_pct": null,
+        "start_pct": null,
+        "fill_end": null,
+        "interrupted": null,
+        "switches": null,
+        "reminded_at": null,
+        "away": null,
+        "app_stopped": null,
+        "draw_pct_per_l": null,
+        "draw_n": 0,
+        "leaky": 0,
+        "leak_hold": null
+      },
+      "_setup": {
+        "revision": 1,
+        "fingerprint": "{\"active\": true, \"enable_flag\": \"switch.crop_steering_engine_enabled\", \"mainline\": \"\", \"plumbing\": \"valves_only\", \"pump\": \"\", \"valves\": {\"1\": \"switch.gt1_irrigation_switch\"}, \"zones\": [1]}",
+        "entry_id": "01M9C6PDGJAEXV099D2Q28S0QZ"
+      },
+      "_room_active": true
+    }
+  }
+}
