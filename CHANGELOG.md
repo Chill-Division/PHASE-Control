@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the zone copying another, whatever was happening. It now says the zone is waiting its first 15
   minutes, watered with another zone's shots, watered on a timer, or at its daily water limit. A
   zone held by its daily water limit or by high EC says which.
+- **The Overview no longer promises shots that won't come.** While the controller held a room for a
+  hardware fault, a setup change, its watering switch, a held schedule or a suspected leak, or held
+  a zone on manual override, Coming up, the clock and the zone's line still gave a next shot. They
+  now say the zone isn't watered and why, or that only rescue and watchdog shots run.
 
 ### 🔧 Technical notes
 
@@ -121,6 +125,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the dashboard's `noReadingLabel` (`lib/controller-health.ts`) reads the same from the reason,
   which older controllers give too. `cards.needs_you` names the block, and still reads an older
   controller's single label (`test_no_reading_label.py`, `controller-health.test.ts`).
+- Dashboard: `roomStatus` gives each hold a `cause`, and the Overview's lanes take a zone's stop from
+  it (`laneStop` in `lib/day-timeline.ts`) before the zone's own: paused, on manual override, or on
+  one valve with a zone that is. A held schedule and a suspected leak read "only rescue and watchdog
+  shots" (`stoppedText`). Coming up, the clock and the zone's Next line then project nothing for the
+  zone (`day-timeline.test.ts`, `controller-health.test.ts`).
 
 ## [1.11.1] - 2026-12-06
 

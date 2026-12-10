@@ -5,6 +5,8 @@ import {
   leadingNotices,
   oneValveRoom,
   reservoirHold,
+  LEAK_CAUSE,
+  PLAN_CAUSE,
   roomStatus,
   setupWait,
 } from "./model";
@@ -669,6 +671,29 @@ describe("room status line", () => {
         text: "Holding",
         detail: "all zones in band",
       });
+  });
+  it("gives each hold of the room the cause its zones' lines say", () => {
+    const cause = (extra: EntityState[]) => status(fixture(extra)).cause;
+    const flag = { enable_flag: "input_boolean.f2_control_enabled" };
+    expect(cause([])).toBeUndefined();
+    expect(
+      cause([entity(HEARTBEAT, "healthy", { ...flag, hardware_fault: "Valve 2 did not close" })]),
+    ).toBe("a hardware fault is latched");
+    expect(
+      cause([entity(HEARTBEAT, "healthy", { ...flag, setup_pending: "Setup change waiting" })]),
+    ).toBe("a setup change is waiting");
+    expect(cause([entity("input_boolean.f2_control_enabled", "off")])).toBe(
+      "the room is Watching only",
+    );
+    expect(cause([entity("input_boolean.f2_control_enabled", "unavailable")])).toBe(
+      "the watering switch is unavailable",
+    );
+    expect(cause([entity(HEARTBEAT, "healthy", { ...flag, strategy_error: "stale" })])).toBe(
+      PLAN_CAUSE,
+    );
+    expect(
+      cause([entity("sensor.crop_steering_batch_status", "idle", { leak_hold: { took: 20 } })]),
+    ).toBe(LEAK_CAUSE);
   });
   it("says Not watering while the recirculation is on, whatever else holds", () => {
     // GR1, 10 Nov 2026: left on, the recirculation took every shot back into the reservoir (CS-707).

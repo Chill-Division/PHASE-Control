@@ -1099,6 +1099,12 @@ export function reservoirHoldWords(hold: { why: string; cannot: string }): strin
 /** A held, stale or missing irrigation strategy holds the routine steering, never the rescues. The P3
  * rescue and the lights-on watchdog still fire (the controller's PLAN_HOLD_EXEMPT). */
 export const RESCUES_ONLY = "Rescue shots only";
+/** The causes a room's status gives a zone's line (RoomStatus.cause). A held schedule and a suspected
+ * leak stop the routine shots but not the rescue and watchdog shots (the controller's
+ * PLAN_HOLD_EXEMPT and _leak_block). */
+const SETUP_CAUSE = "a setup change is waiting";
+export const PLAN_CAUSE = "the irrigation strategy is held";
+export const LEAK_CAUSE = "a leak is suspected";
 
 /** One line per room from what the controller publishes: watering, holding and why, not watering
  * and what to do, or how old the data is once the controller has stopped reporting. */
@@ -1109,6 +1115,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
     text: string,
     detail: string,
     action?: RoomStatus["action"],
+    cause?: string,
   ): RoomStatus => ({
     room,
     tone,
@@ -1116,6 +1123,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
     detail,
     reportedAt: beat.at,
     ...(action ? { action } : {}),
+    ...(cause ? { cause } : {}),
   });
   const note = (key: string) => {
     const value = beat.attributes[key];
@@ -1127,26 +1135,40 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       "stopped",
       "Not watering",
       `Hardware fault (CS-301): ${hardwareFaultWords(fault)}. Switch watering off here and in every room that shares this hardware, and check it. The hold clears once every pump and valve reads off.`,
+      undefined,
+      "a hardware fault is latched",
     );
   if (!roomIsActive(states, room))
-    return say("off", "Room off", "Nothing growing, so no irrigation and no alerts.");
+    return say(
+      "off",
+      "Room off",
+      "Nothing growing, so no irrigation and no alerts.",
+      undefined,
+      "the room is off",
+    );
   if (beat.health === "stopped")
     return say(
       "stopped",
       "Not watering",
       `${stoppedText(beat, now)} After an update or a restart it starts again by itself, which can take a few minutes. If it doesn't, start the controller app and check its log.`,
+      undefined,
+      "the controller is not running",
     );
   if (beat.health === "missing")
     return say(
       "stopped",
       "Not watering",
       `No word from the controller. ${JUST_STARTED} If it lasts longer, start the controller app and check its log.`,
+      undefined,
+      "the controller is not running",
     );
   if (beat.health === "unreadable")
     return say(
       "stopped",
       "Not watering",
       "The controller is not running. Start the controller app and check its log.",
+      undefined,
+      "the controller is not running",
     );
   const shot = beat.health === "stale" ? shotRunning(states, room, now) : null;
   if (shot)
@@ -1175,6 +1197,8 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
             "stopped",
             "Not watering",
             "A setup change is waiting for every pump and valve in the room to read off. Once they do, the controller takes it on within a minute, and the room carries on as before.",
+            undefined,
+            SETUP_CAUSE,
           )
         : engine === "on"
           ? say(
@@ -1182,16 +1206,21 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
               "Not watering",
               "A setup change is waiting for the controller, which takes it on only while watering is off. Switch watering off. Within a minute it takes the change on, and watering can go back on.",
               { label: "Switch watering off…", route: "overview", mode: "watching" },
+              SETUP_CAUSE,
             )
           : say(
               "stopped",
               "Not watering",
               "A setup change is waiting for the controller. Watering is off, so it takes the change on within a minute. Then watering can go back on.",
+              undefined,
+              SETUP_CAUSE,
             )
       : say(
           "stopped",
           "Not watering",
           `${pending}. Correct the room in Settings → Rooms & hardware.`,
+          undefined,
+          SETUP_CAUSE,
         );
   const wait = engine === "off" ? setupWait(states, room, now) : null;
   if (engine === "off")
@@ -1202,12 +1231,15 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
         ? `The room is Watching only while the controller takes on a saved setup change, which it does ${wait}. Steering can start once it has.`
         : "The room is Watching only. The controller reads the probes and follows the phases, but opens no valve. A new room starts this way, so nothing is watered before its hardware has been checked.",
       { label: "Start steering…", route: "overview", mode: "steering" },
+      "the room is Watching only",
     );
   if (engine !== "on")
     return say(
       "stopped",
       "Not watering",
       `This room's engine switch${flagId ? `, ${flagId},` : ""} is missing or unavailable in Home Assistant. The controller treats that as off, so nothing is watered until it reads on.`,
+      undefined,
+      "the watering switch is unavailable",
     );
   const plan = note("strategy_error");
   if (plan)
@@ -1215,6 +1247,8 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       "stopped",
       RESCUES_ONLY,
       `Irrigation strategy hold: ${plan}. Routine shots wait, and only rescue and watchdog shots run. Re-activate or disarm it in Irrigation strategy → Schedule.`,
+      undefined,
+      PLAN_CAUSE,
     );
   const decision = resolve(states, room, "sensor", "current_decision");
   const entries = (key: string) => {
@@ -1236,24 +1270,32 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       "stopped",
       "Not watering",
       blocked.join(" · ") || "The controller reports an error. Check its log.",
+      undefined,
+      "the controller holds it after a fault",
     );
   // GR1, 21 Nov 2026: a lateral off its clip. Watering held for a leak (CS-709) stays held until
   // someone switches watering off, so the line says so between shots too, with the way out.
   if (readBatchStatus(states, room.prefix)?.leakHold || blocked.some(leakHeld))
-    return say("stopped", "Not watering", LEAK_WORDS, {
-      label: "Switch watering off…",
-      route: "overview",
-      mode: "watching",
-    });
+    return say(
+      "stopped",
+      "Not watering",
+      LEAK_WORDS,
+      { label: "Switch watering off…", route: "overview", mode: "watching" },
+      LEAK_CAUSE,
+    );
   // GT1, 4 Nov 2026: at 4% with automatic refills off, its line said "Holding" all evening.
   const hold = reservoirHold(states, room);
   if (hold)
-    return say("stopped", "Not watering", reservoirHoldWords(hold), {
-      label: "Feed",
-      route: "reservoir",
-    });
+    return say(
+      "stopped",
+      "Not watering",
+      reservoirHoldWords(hold),
+      { label: "Feed", route: "reservoir" },
+      "the reservoir is too low",
+    );
   // The recirculation left on holds every shot in the room (CS-707), not the routine holding.
-  if (blocked.some(recircHeld)) return say("stopped", "Not watering", RECIRC_WORDS);
+  if (blocked.some(recircHeld))
+    return say("stopped", "Not watering", RECIRC_WORDS, undefined, "the recirculation is on");
   if (blocked.length) return say("holding", "Holding", blocked.join(" · "));
   // GT1, 4 Nov 2026: renamed probes read nothing for hours, and between its timer shots the room said
   // "all zones in band". A zone without a reading is never in band.
