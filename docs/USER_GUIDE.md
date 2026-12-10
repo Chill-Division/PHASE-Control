@@ -41,7 +41,7 @@ A zone's name or chart opens its details. **<Zone> today** charts its grow day, 
 
 | Indicator                     | Meaning                                                                                                                                                             |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Room status line              | On the Overview, and at the top of every page for a room not watering, with no moisture reading or not reporting: watering, holding and why, or what to do.         |
+| Room status line              | On the Overview, and at the top of every page for a room not watering, with no moisture reading or not reporting: watering, between shots and when the next comes, holding and why, or what to do. |
 | Zone scheduling               | Whether this zone is eligible for scheduling; it does not mean its valve is currently open.                                                                         |
 | Controller status and phase   | The controller's reported operating state and P0/P1/P2/P3 phase. Inspect any hold or unavailable status before making changes.                                      |
 | Next                          | What the controller waits for next, by its own numbers: e.g. shot when VWC < 61% (now 58%). Shown while it waters the zone and reports; not a forecast.             |
