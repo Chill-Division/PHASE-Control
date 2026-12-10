@@ -13,7 +13,7 @@ import type {
   Zone,
 } from "./types";
 import { parseAutoSetpoints } from "./auto-setpoints";
-import { readWaiting } from "./waiting-for";
+import { readWaiting, type WaitingCondition } from "./waiting-for";
 import { DRYBACK_UNIT, PHASE_GROUPS, settingWords } from "./setting-words";
 import {
   ageText,
@@ -1272,6 +1272,11 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   const fired = once(entries("fired")),
     blocked = once(entries("blocked").map(holdWords));
   const app = resolve(states, room, "sensor", "app_status")?.state;
+  // A shot runs inside the controller's pass, which reports once the pass is done: until then its
+  // decision is the one from before the shot, and so is its app status. An open valve says it is
+  // watering (GT1, 6 Dec 2026: "Holding" while the pump ran, "Watering" the minute after it stopped).
+  const open = shotRunning(states, room, now);
+  if (open) return say("watering", "Watering", `${valveOpen(states, room, open)}.`);
   if (fired.length) return say("watering", "Watering", fired.join(" · "));
   if (app === "irrigating") return say("watering", "Watering", "A shot is running.");
   // "error": a fail-closed hold; its block names what failed.
@@ -1312,6 +1317,10 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   const blind = entries("blind");
   if (blind.length)
     return say("warning", "No moisture reading", noReadingWords(states, room, blind, now));
+  // The controller says "all zones in band" whenever nothing fired, held or went blind this pass,
+  // which is also every pass a zone under its level waits out the time between shots.
+  const under = underLevels(states, room, now);
+  if (under) return say("holding", under.timed ? "Between shots" : "Holding", under.text);
   return say(
     "holding",
     "Holding",
@@ -1319,6 +1328,93 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       ? decision!.state.replace(/^Holding\s*[—,-]\s*/, "")
       : "No decision reported yet.",
   );
+}
+
+/** A reading or level in words: 61.11 is "61.1%". */
+const pct = (value: number | undefined) =>
+  `${(value ?? NaN).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+
+/** The moisture rules a shot fires under, in the order decide() takes them, and the level each one
+ * is in words. A zone is in one phase, so only its own phase's rules are there to find. */
+const SHOT_LEVELS: [string, (item: WaitingCondition, n: (value: number) => string) => string][] = [
+  ["p3_emergency", (item) => `the ${pct(item.value)} rescue level`],
+  [
+    "p3_hold",
+    (item, n) =>
+      item.dryback !== undefined && item.peak
+        ? `${pct(item.value)}, the ${n(item.dryback)}% dryback from ${item.zone_name ? "its own" : "the"} ${pct(item.peak)} peak`
+        : `${pct(item.value)}, where the P3 dryback ends`,
+  ],
+  ["p1_ramp", (item) => `the ${pct(item.value)} peak target`],
+  ["p2_topup", (item) => `the ${pct(item.value)} maintenance trigger`],
+];
+
+/** Each zone under the moisture level a shot fires at: who, its reading and the level, and when the
+ * next shot comes, once the time between shots has passed (`timed`: one does). Null when no zone is
+ * under one. GT1, 6 Dec 2026: 13 points under its dryback line, a shot every 30 minutes, and between
+ * them the room said "all zones in band". A one-valve room has one reading and one next shot, said
+ * once. Under a level with no wait left and no shot, something the controller checks beyond these
+ * rules holds it, so no shot is promised. */
+function underLevels(
+  states: States,
+  room: Room,
+  now: number,
+): { text: string; timed: boolean } | null {
+  const config = descriptor(states, room);
+  const names = config?.attributes.zone_names as Record<string, unknown> | undefined;
+  const name = (id: number) => {
+    const value = names?.[String(id)];
+    return typeof value === "string" && value.trim() ? value.trim() : `Zone ${id}`;
+  };
+  const count = Number(config?.attributes.num_zones);
+  const configured = Array.from({ length: Number.isFinite(count) ? count : 0 }, (_, i) => i + 1);
+  const listed = config?.attributes.active_zone_ids;
+  const active = Array.isArray(listed)
+    ? configured.filter((id) => (listed as unknown[]).includes(id))
+    : configured;
+  const one = oneValveRoom(states, room);
+  const n = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const clock = (at: number) =>
+    new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const said = (one ? active.slice(0, 1) : active).flatMap((id) => {
+    const waiting = readWaiting(resolve(states, room, "sensor", `zone_${id}_waiting_for_app`), now);
+    if (!waiting) return [];
+    for (const [rule, level] of SHOT_LEVELS) {
+      const item = waiting.conditions.find((condition) => condition.rule === rule);
+      if (
+        !item?.shot ||
+        item.metric !== "vwc" ||
+        typeof item.now !== "number" ||
+        typeof item.value !== "number" ||
+        !(item.now < item.value)
+      )
+        continue;
+      // In a one-valve room the reading is the room's, but a dryback goes by one zone's own.
+      const who = item.zone_name ?? (one ? "The room" : name(id));
+      const shot =
+        rule === "p3_emergency" ? "rescue shot" : rule === "p1_ramp" ? "ramp shot" : "shot";
+      const at = item.in_min ? waiting.at + item.in_min * 60_000 : null;
+      return [
+        {
+          at: at ?? waiting.at,
+          timed: at !== null,
+          text:
+            `${who} reads ${pct(item.now)}, under ${level(item, n)}.` +
+            (at === null ? "" : ` The next ${shot} is at ${clock(at)}.`),
+        },
+      ];
+    }
+    return [];
+  });
+  return said.length
+    ? {
+        text: said
+          .sort((a, b) => a.at - b.at)
+          .map((item) => item.text)
+          .join(" "),
+        timed: said.some((item) => item.timed),
+      }
+    : null;
 }
 
 /** The room's zones without a moisture reading, from the controller's decision ("Z<zone> <phase> no

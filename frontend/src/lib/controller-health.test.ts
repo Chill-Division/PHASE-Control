@@ -750,6 +750,121 @@ describe("room status line", () => {
     ]);
     expect(status(rescue)).toMatchObject({ text: "Watering" });
   });
+  describe("between shots, and during one", () => {
+    // GT1, 6 Dec 2026: GT1-AT read 48.5%, 13 points under its dryback line, with a shot every 30
+    // minutes. Between them the room said "Holding: all zones in band", and so it did while the pump
+    // ran: the controller reports once the shot is over.
+    const VALVE = "switch.fertigation";
+    const at = (minutes: number) =>
+      new Date(NOW + minutes * 60_000).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    const waiting = (zone: number, phase: string, conditions: Record<string, unknown>[]) =>
+      entity(`sensor.crop_steering_zone_${zone}_waiting_for_app`, phase, {
+        at: ago(0),
+        conditions,
+      });
+    const vwc = (
+      rule: string,
+      value: number,
+      now: number,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      rule,
+      shot: true,
+      to: null,
+      metric: "vwc",
+      op: "<",
+      value,
+      now,
+      ...extra,
+    });
+    const night = (rescueNow: number, extra: Record<string, unknown> = {}) => [
+      vwc("p3_emergency", 48, rescueNow, extra),
+      vwc("p3_hold", 61.11, 48.5, {
+        ...extra,
+        dryback: 30,
+        peak: 87.3,
+        zone: 1,
+        zone_name: "GT1-AT",
+      }),
+      { rule: "lights_on", shot: false, to: "P0", in_min: 500 },
+    ];
+    const gt1 = (conditions = night(48.5, { in_min: 28 }), extra: EntityState[] = []) =>
+      fixture([
+        entity("sensor.crop_steering_engine_config", "ready", {
+          prefix: "",
+          slug: "",
+          num_zones: 2,
+          enable_flag: "input_boolean.f2_control_enabled",
+          plumbing: "pump_one_valve",
+          valves: { "1": VALVE, "2": VALVE },
+          zone_names: { "1": "GT1-AT", "2": "GT1-BP" },
+        }),
+        entity(VALVE, "off"),
+        waiting(1, "P3", conditions),
+        waiting(2, "P3", conditions),
+        ...extra,
+      ]);
+    it("says which zone waits under which level, and when the next shot comes", () => {
+      expect(status(gt1())).toMatchObject({
+        tone: "holding",
+        text: "Between shots",
+        detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot is at ${at(28)}.`,
+      });
+    });
+    it("says Watering while the valve is open, before the controller reports the shot", () => {
+      const open = { ...entity(VALVE, "on", {}, ago(70_000)), last_changed: ago(70_000) };
+      expect(status(gt1(undefined, [open]))).toMatchObject({
+        tone: "watering",
+        text: "Watering",
+        detail: "The valve for every zone is open.",
+      });
+    });
+    it("puts a rescue first, as the controller does", () => {
+      expect(status(gt1(night(47.9, { in_min: 12 })))).toMatchObject({
+        text: "Between shots",
+        detail: `The room reads 47.9%, under the 48% rescue level. The next rescue shot is at ${at(12)}.`,
+      });
+    });
+    it("promises no shot for a zone under its level with no wait left and none fired", () => {
+      // Something the controller checks beyond these rules held it: the line says only the reading.
+      expect(status(gt1(night(47.9)))).toMatchObject({
+        tone: "holding",
+        text: "Holding",
+        detail: "The room reads 47.9%, under the 48% rescue level.",
+      });
+    });
+    it("names each zone on its own valve, the soonest first", () => {
+      const states = fixture([
+        waiting(1, "P2", [vwc("p2_topup", 58, 57.2, { in_min: 4 })]),
+        waiting(2, "P1", [vwc("p1_ramp", 85.1, 76, { in_min: 3 })]),
+      ]);
+      expect(status(states).detail).toBe(
+        `Zone 2 reads 76%, under the 85.1% peak target. The next ramp shot is at ${at(3)}. ` +
+          `Zone 1 reads 57.2%, under the 58% maintenance trigger. The next shot is at ${at(4)}.`,
+      );
+    });
+    it("says all zones in band only when none is under its level", () => {
+      const above = night(52, { in_min: 28 }).map((item) =>
+        item.rule === "p3_hold" ? { ...item, now: 62 } : item,
+      );
+      expect(status(gt1(above))).toMatchObject({
+        tone: "holding",
+        text: "Holding",
+        detail: "all zones in band",
+      });
+      // Nor from a controller that stopped saying what it waits for, five minutes on.
+      const old = gt1(undefined, [
+        entity("sensor.crop_steering_zone_1_waiting_for_app", "P3", {
+          at: ago(6 * 60_000),
+          conditions: night(48.5, { in_min: 28 }),
+        }),
+      ]);
+      expect(status(old)).toMatchObject({ text: "Holding", detail: "all zones in band" });
+    });
+  });
   it("says a zone without a moisture reading, and whose shots it takes", () => {
     const blind = ["Z2 P2 no moisture reading: watered with Z1's shots"];
     expect(
