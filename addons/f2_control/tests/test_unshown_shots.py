@@ -1,4 +1,6 @@
-"""A zone whose own probe doesn't show its lights-off shots is said (CS-105). Watering is unchanged.
+"""A zone whose own probe doesn't show its lights-off shots is said (CS-105). The notification changes no
+watering. The dryback hold waits for its probe now (test_hold_waits_for_its_probe), so one hold shot the
+next waits on is a run to say, as UNSHOWN_SHOTS rescues are.
 
 GT1, 30 Nov to 6 Dec 2026: GT1-AT, under its overnight dryback line, kept falling through its dryback hold
 shots, one every 30 minutes, and its reading rose only 3 to 5 hours after the first, after 7 to 11 of
@@ -60,21 +62,20 @@ def test_gt1_a_zone_falling_through_its_shots_is_said_once_with_its_valve_mates(
         _pass(c, fake, room, minute, (52.6 - 0.02 * minute, 70.0 + minute * 0.05, 70.0))
         if _shot(fake, before):
             shots.append(minute)
-    # A dryback hold shot every 30 minutes, none of them shown.
-    assert shots[:4] == [0, 30, 60, 90]
+    # One dryback hold shot: zone 1's probe never shows it, and the next waits for it to.
+    assert shots == [0]
     said = _created(fake)
     assert len(said) == 1  # once, not every pass or every shot
     note = said[0]
     assert note["title"] == "Zone 1: moisture not rising after shots (CS-105)"
     assert note["message"].startswith(
-        "Zone 1 has had 4 shots since 23:00, and its moisture has kept falling, from 52.6% to 50.8%.")
+        "Zone 1 has had 1 shot since 23:00, and its moisture has kept falling, from 52.6% to 51.4%.")
+    assert "the next dryback hold shot waits for it, but rescue shots don't." in note["message"]
     assert "and every zone on its valve gets them too." in note["message"]
     assert "Code CS-105." in note["message"]
-    # Said the pass after the 4th shot: 4 shots and 91 minutes on, 1.8 points down.
+    # Said an hour on: one shot, the next waiting on it, and 1.2 points down.
     # Zones 2 and 3 started at 70%, 24 points under their 94% peak, but rose: no run for them.
     assert _created(fake, "f2_unshown_default_z2") == [] and _created(fake, "f2_unshown_default_z3") == []
-    # Watering is unchanged: the hold shots carry on.
-    assert len(shots) >= 6
     out = capsys.readouterr().out
     assert "ALERT" in out and "moisture not rising after shots (CS-105)" in out
 
@@ -99,8 +100,11 @@ def test_the_log_says_when_the_reading_rose_after_it_was_said(monkeypatch, capsy
     capsys.readouterr()
     _pass(c, fake, room, 100, (52.6 - 0.02 * 100 + 2.5, 70.0, 70.0))  # 2.5 off its lowest
     out = capsys.readouterr().out
-    assert "moisture rising again, at 53.1%, 1.7 h and 4 shots after the first it didn't show (CS-105)" in out
-    assert 1 not in room._unshown  # zones 2 and 3 read a flat 70%: still a run each, never said
+    assert "moisture rising again, at 53.1%, 1.7 h after the shot it didn't show (CS-105)" in out
+    assert "its probe shows the 23:00 dryback hold shot, at 53.1% after 1.7 h, so the next may come" in out
+    # Shown, its run ended, and the next hold shot came in the same pass: a new run starts from it.
+    assert room._unshown[1]["first"] == Clock(2026, 10, 23, 0, 40) and not room._unshown[1]["said"]
+    assert room._unshown[1]["shots"] == 1  # zones 2 and 3 read a flat 70%: a run each, never said
     assert not any(svc == "dismiss" and data.get("notification_id") == NOTE for _d, svc, data in fake.calls)
 
 

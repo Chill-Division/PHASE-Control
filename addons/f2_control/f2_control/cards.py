@@ -110,6 +110,10 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
         # decide() checks the rescue first: under its level, or with it at or over where the dryback
         # ends, the next P3 shot is the rescue, never the hold.
         hold = None
+    if hold and hold.get("unshown"):
+        # The last hold shot hasn't shown on its probe, and the next waits for it: no time to give it, and
+        # the rescue, which never waits, may come first.
+        hold = None
     on = _minutes(find("lights_on"))
     for item, what in ((hold, "Dryback hold shot"), (rescue, "Rescue shot")):
         if item is None:
