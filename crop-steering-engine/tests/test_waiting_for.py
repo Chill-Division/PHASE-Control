@@ -146,6 +146,16 @@ def test_p3_hold_waits_out_the_time_between_p2_shots_as_decide_does():
     assert "in_min" not in by_rule(waiting_for(s, P(p3_emergency_floor=40)), "p3_hold")
 
 
+def test_a_hold_that_waits_for_its_probe_says_so_as_decide_holds_it():
+    p = P(p3_emergency_floor=40, dryback_target=30)
+    s = S(phase="P3", vwc=52.9, peak_vwc=97.1, lights_on=False, minutes_since_shot=32, hold_unshown=True)
+    hold = by_rule(waiting_for(s, p), "p3_hold")
+    assert hold["unshown"] is True and holds(hold)  # under the line, and still no shot
+    assert decide(s, p)[2] is False
+    # Shown, the flag goes and the shot comes.
+    s = S(phase="P3", vwc=52.9, peak_vwc=97.1, lights_on=False, minutes_since_shot=32)
+    assert "unshown" not in by_rule(waiting_for(s, p), "p3_hold") and decide(s, p)[2] is True
+
 def test_p3_shots_wait_out_the_time_between_p3_shots_as_decide_does():
     p = P(p3_emergency_floor=40, p2_time_between_min=5, p3_time_between_min=10)
     s = S(phase="P3", vwc=35, lights_on=False, minutes_since_shot=4)

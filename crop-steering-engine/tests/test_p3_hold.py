@@ -83,6 +83,20 @@ def test_the_daily_water_limit_holds_it_but_never_the_rescue():
     assert result[2] is True and result[4].kind == "p3_emergency"
 
 
+def test_a_hold_shot_its_probe_has_not_shown_holds_the_next_one_back():
+    """GT1, 9 Dec 2026: GT1-AT's probe showed none of the night's hold shots for over 4 hours, and one
+    went in every 32 minutes, 11 in all, before it rose from 52.9% to 87%. The next waits for it now."""
+    waiting = decide(night(vwc=52.9, minutes_since_shot=32, hold_unshown=True), params())
+    assert waiting[2] is False and waiting[4].kind == "idle"
+    # Once the probe shows it, the next hold shot comes as it always did.
+    shown = decide(night(vwc=52.9, minutes_since_shot=32), params())
+    assert shown[2] is True and shown[4].kind == "p3_hold"
+
+
+def test_the_rescue_never_waits_for_a_hold_shot_to_show():
+    result = decide(night(vwc=49, hold_unshown=True), params())
+    assert result[2] is True and result[4].kind == "p3_emergency"
+
 def test_a_held_plan_stops_it_but_never_the_rescue():
     assert decide(night(vwc=60, steering_held=True), params())[2] is False
     result = decide(night(vwc=49, steering_held=True), params())

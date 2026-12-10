@@ -144,6 +144,10 @@ class ZoneSnapshot:
     #                               the ceiling between its shots does not start the ramp again.
     p1_runoff_pct: float = 0.0    # the water put through this P1 since that reading, % of the substrate: the
     #                               additional runoff so far, from what each shot delivered.
+    hold_unshown: bool = False    # the last dryback hold shot hasn't shown on the probe it went by (on one
+    #                               valve, that zone's own): its reading hasn't risen since. The next hold
+    #                               waits for it, so shots a slow probe can't see yet don't stack up. The
+    #                               caller watches the reading and forgets the shot at the next ramp.
 
 
 def p0_dryback(p: ZoneParams) -> float:
@@ -456,10 +460,12 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
     # level: a rescue-sized shot each time the zone dries to the hold level, the P3 time between shots
     # apart. The P2 early move to P3 only ever starts the dryback sooner; this is what stops it. It
     # steers, so a held plan stops it and the daily budget holds it (CAP_EXEMPT); the rescue stays the
-    # floor beneath it.
+    # floor beneath it. A hold shot the probe hasn't shown yet holds the next one back (hold_unshown):
+    # GT1-AT's probe showed none of a night's hold shots for over 4 hours, and 11 went in, one every 32
+    # minutes, before it rose from 52.9% to 87% (9 Dec 2026). The rescue never waits for it.
     hold, dried = p3_hold_level(s, p), dryback_reading(s)
     if (not fire and phase == "P3" and not s.steering_held and hold is not None and dried < hold
-            and s.minutes_since_shot >= hold_gap):
+            and s.minutes_since_shot >= hold_gap and not s.hold_unshown):
         why = (f"P3 hold dryback VWC {dried:.1f}<{hold:.1f} ({p.dryback_target:g}% of peak {s.peak_vwc:.1f})"
                f"{_zone_tag(s)}")
         fire, size, ir, kind = True, p.p3_emergency_shot, why, "p3_hold"
@@ -520,8 +526,9 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
     {"in_min"}, or both when a shot needs both. The EC reading is the settled one when there is one,
     as decide() uses. In P1 with additional runoff on, `p1_done` also carries what is left of it
     (`runoff_left`) and whether the peak is reached: the ramp then ends only once both hold, and past
-    the peak the next shot is `p1_runoff`. A held plan (steering_held) leaves out the routine shots it
-    stops. It says what the engine checks, not what will happen: the controller's gates (switches,
+    the peak the next shot is `p1_runoff`. In P3, `p3_hold` carries `unshown` while the last hold shot
+    hasn't shown on its probe (hold_unshown): the next one waits for it. A held plan (steering_held)
+    leaves out the routine shots it stops. It says what the engine checks, not what will happen: the controller's gates (switches,
     feed water, the daily water limit), the EC flush and rescue rules, the watchdog and P2's early move
     to P3 in the last three hours before lights-off are not in it, and nothing is forecast.
     """
@@ -585,10 +592,12 @@ def waiting_for(s: ZoneSnapshot, p: ZoneParams) -> list:
             in_min=rescue_gap - s.minutes_since_shot if rescue_gap > 0 else None)
         hold = p3_hold_level(s, p)
         if hold is not None and not s.steering_held:
+            # `unshown`: the last hold shot hasn't shown on its probe yet, and the next waits for it.
             add("p3_hold", shot=True, metric="vwc", op="<", value=hold, now=dryback_reading(s),
                 in_min=hold_gap - s.minutes_since_shot if hold_gap > 0 else None,
                 dryback=round(p.dryback_target, 2), peak=round(s.peak_vwc, 1),
-                **({} if s.dryback_zone is None else {"zone": s.dryback_zone}))
+                **({} if s.dryback_zone is None else {"zone": s.dryback_zone}),
+                **({"unshown": True} if s.hold_unshown else {}))
         add("lights_on", to="P0", in_min=s.hours_to_lights_on * 60.0)
     return items
 
