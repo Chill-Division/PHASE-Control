@@ -12,75 +12,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **We found a bug in the relearn calculations.** Relearn peak, pressed as a ramp ended, could learn
+  a peak far under the real one and lower the Peak target with it. Auto setpoints counts a shot only
+  once it has settled, 20 minutes after it, and the shot that ended the ramp hadn't, so the peak it
+  learned was the reading from before that shot. On one zone, a ramp that ended at 87% gave a peak
+  of 65.5%. A zone with no peak to keep now waits for that shot. Relearn peak also learns from the
+  next whole ramp now, today's if it hasn't ended. With Auto setpoints on, that ramp's Peak target and
+  Full saturation go up to 100% so the old target can't stop it, and it ends where two shots in a row
+  don't lift the moisture, or at Maximum P1 shots. Until then the zone's learned peak reads
+  "relearning, from the next ramp".
 - **Additional runoff in P1.** Today's P1 card has an **Additional runoff (%)** setting, 0 to 25% of
   each plant's substrate. Once moisture reaches the peak VWC target, the ramp keeps going until that much
   more water has gone through, so it runs off and carries salt out with it. Athena puts P1's runoff
   at 2 to 7%. Each shot counts what it really delivered, worked out from the zone's pot size, plants
   and drippers. Maximum P1 shots and the daily water limit still bound it. It is 0 on every room until
   it is set, and the ramp then ends at its peak as it always has.
-- **Home Assistant’s menu at the top left on a phone.** A ☰ button at the top left of every page
-  opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
-  the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
-  It used to be under More.
 - **The morning dryback runs on every plan.** P0 used to start the ramp at lights-on whenever
   moisture was at or under the maintenance trigger. The night's dryback ends well under the daytime
   trigger on most plans, and on the default settings, so the morning dryback, Athena's "transpiration
   before irrigation", was skipped every morning unless Auto setpoints was on. Now P0 waits for its
-  additional dryback or the latest first shot, and only a zone under its rescue level is watered at
-  once.
-- **Explanations that say what happens.** Every help text, card, alert and Repairs card was checked
-  against what the controller does, and the ones that said something else, or left out when they
-  apply, now say it. P1 has no time limit, for example. Dilution shots wait 45 minutes for a settled
-  EC reading. Auto setpoints never moves the rescue level, and Watching only and Room off stop refills
-  too. A setting's "?" also gives the narrower range the controller keeps to, where it has one.
-- **A rescue shot is named as one.** Overnight, with moisture under both the dryback line and the
-  rescue level, Coming up and the Home Assistant card called the next shot a dryback hold shot. The
-  controller fires the rescue first, and both now say so, with its time.
-- **A zone with no moisture reading says how it is watered.** Its label said the probe was dead and
-  the zone copying another, whatever was happening. It now says the zone is waiting its first 15
-  minutes, watered with another zone's shots, watered on a timer, or at its daily water limit. A
-  zone held by its daily water limit or by high EC says which.
-- **The Overview no longer promises shots that won't come.** While the controller held a room for a
-  hardware fault, a setup change, its watering switch, a held schedule or a suspected leak, or held
-  a zone on manual override, Coming up, the clock and the zone's line still gave a next shot. They
-  now say the zone isn't watered and why, or that only rescue and watchdog shots run.
-- **A dose too long for its doser is refused when it is saved.** A doser runs at most 30 minutes a
-  dose. One recipe, fill size or doser flow that asked for longer used to stop every refill, and
-  with it the reservoir's minimum, so nothing held watering above it. Saving now refuses it and
-  says which dose and why. Settings saved before still load, and the Reservoir page says what to
-  change, while the minimum keeps holding.
-- **A room switched off is quiet about its reservoir.** A room with nothing growing raised a
-  notification whenever a refill was asked for or its level sensor read nothing, again and again
-  while it stayed off. It now raises none until it is switched back on. A hardware fault still says
-  so.
-- **No EC probe, no EC notification.** EC probes are optional, but a zone set up without one got an
-  EC notification every 30 minutes for as long as it had none, and the Overview listed it as missing
-  a reading. A zone with no EC probe is now steered by moisture alone without a word. One whose EC
-  probe stops reading is still reported.
-
-- **A bug in the relearn calculations, found and fixed.** Relearn peak, pressed as a ramp ended,
-  could learn a peak far under the real one and lower the Peak target with it. Auto setpoints counts
-  a shot only once it has settled, 20 minutes after it, and the shot that ended the ramp hadn't. So
-  the peak it learned was the reading from before that shot, which can be 20 points lower. A zone
-  with no peak to keep, one relearning its peak or a new zone, now waits for that shot to settle.
-
-- **Relearn peak learns from the next whole ramp.** It said the zone's next ramp would stop where
-  the substrate stops taking water, but that ramp still stopped at the old Peak target, so it could
-  not find a higher peak. Pressed after a ramp, it also judged that ramp again, though its readings
-  may be from before the change. Now the next ramp gives the new peak, today's if it hasn't ended,
-  and Auto setpoints raises its Peak target and Full saturation to 100% for it. It ends where two
-  shots in a row don't lift the moisture, or at Maximum P1 shots, and until then the zone's learned
-  peak reads "relearning, from the next ramp".
-- **The room's status line says when it is between shots.** It said all zones were in band
-  whenever no shot went in that minute, even with a zone under its level and waiting for the time
-  between shots to pass, and it said the same while a shot ran. It now says "Between shots", which
-  zone is under which level, and when the next shot comes. It says "Watering" while a valve is open.
+  additional dryback or the latest first shot. It ends sooner only when moisture is under the rescue
+  level, at lights-on or at any time during P0, and the ramp then starts at once.
 - **A probe that doesn't show the night's shots is said.** With the lights off, a zone whose own
   moisture keeps falling through 4 shots over an hour or more gets a notification, once a night.
   The water isn't reaching its probe, or is taking hours to, and until it shows, each shot is
-  followed by another. GT1's dryback hold gave 7 to 11 shots a night from 30 Nov to 6 Dec 2026
-  before its probe showed them, and its valve watered the room's other zone with every one.
-  Watering is unchanged.
+  followed by another. In one room the dryback hold gave 7 to 11 shots a night before its probe
+  showed them, and its one valve watered the room's other zone with every one. Watering is
+  unchanged.
+- **Home Assistant’s menu at the top left on a phone.** A ☰ button at the top left of every page
+  opens Home Assistant’s menu, where Home Assistant keeps its own on a phone. It sits in the row with
+  the rooms, so it takes no room of its own, and with one room it sits beside the PHASE Control name.
+  It used to be under More.
+- **Overhauled tech debt and improved the accuracy of tooltips.** Every help text, tooltip, card,
+  alert and Repairs card was checked against what the controller really does, and each one that
+  said something else now says what happens and when. The status line under each room's name says
+  when it is between shots and when the next one comes. A round of smaller fixes came with it, and
+  rooms switched off and zones without an EC probe no longer send notifications they don't need.
+  The technical notes list them all.
 
 ### 🔧 Technical notes
 

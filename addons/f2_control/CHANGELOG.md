@@ -1,18 +1,11 @@
 # Unreleased
 
+- Found and fixed a bug in the relearn calculations. Relearn peak, pressed as a ramp ended, could learn a peak far under the real one, because the shot that ended the ramp hadn't settled and didn't count. A zone with no peak to keep now waits for that shot to settle, 20 minutes after it. Relearn peak also learns from the next whole ramp now. With Auto setpoints on, that ramp's Peak target and Full saturation go up to 100%, so it ends where the substrate stops taking water, or at Maximum P1 shots, and a ramp already over when it is pressed is not judged again.
 - Once a zone reaches its peak VWC target, P1 can put additional runoff through. It fires ramp-sized shots until the zone's Additional runoff (%) has gone through, counting what each shot delivered. The setting is 0 to 25% of the substrate, and 0 unless set. Maximum P1 shots and the daily water limit still bound it.
-- On a phone, Home Assistant’s menu is the ☰ button at the top left of every page of the dashboard, not under More.
-- P0’s morning dryback now runs whenever the zone is over its rescue level at lights-on. It used to be skipped whenever moisture was at or under the maintenance trigger, which on most plans was every morning.
-- The controller’s notifications say what it does. A refill that stops part-way says a switch is off only once it reads back off, the hardware hold (CS-301) says every room sharing the hardware needs watering off, and a zone without a moisture probe is said to get its timer shots day and night until the daily water limit.
-- The Home Assistant card's next event names a rescue shot as one when moisture is under both the dryback line and the rescue level.
-- A zone with no moisture reading says how it is watered meanwhile: waiting its first 15 minutes, with another zone's shots, or on a timer. A zone held by its daily water limit or by high EC says which.
-- A feed plan with a dose longer than 30 minutes is no longer read as no plan at all. The batch is refused with the reason, and the reservoir's level and minimum still hold watering.
-- A room switched off raises no reservoir notification until it is switched back on. A hardware fault still says so.
-- A zone with no EC probe mapped raises no EC notification (CS-104). EC probes are optional, and it is steered by moisture alone. One whose EC probe stops reading is still reported. Pair with an integration that lists each zone's probes, or CS-104 comes as before.
-- Found and fixed a bug in the relearn calculations. Relearn peak, pressed as a ramp ended, could learn a peak far under the real one, because the shot that ended the ramp hadn't settled and didn't count. A zone with no peak to keep now waits for that shot to settle, 20 minutes after it.
-- Relearn peak learns from the next whole ramp. That ramp's Peak target and Full saturation go up to 100%, so it ends where the substrate stops taking water, or at Maximum P1 shots, not at a target from before the press. A ramp already over when it is pressed is not judged again, because its readings may be from before the change.
-- The dashboard's status line under each room's name says Between shots, with the zone, the level it is under and when the next shot comes, where it said all zones in band. It says Watering while a valve is open.
+- P0’s morning dryback now runs every day. It used to be skipped whenever moisture was at or under the maintenance trigger, which on most plans was every morning. Now it ends early only when moisture is under the rescue level, at lights-on or at any time during P0, and the ramp then starts at once.
 - With the lights off, a zone whose own moisture keeps falling through 4 shots over an hour or more is said in a notification (CS-105), once a night. The water isn't reaching its probe, or is taking hours to, and the shots add up until it shows them. Watering is unchanged.
+- On a phone, Home Assistant’s menu is the ☰ button at the top left of every page of the dashboard, not under More.
+- Overhauled tech debt and improved the accuracy of tooltips and notifications. Each notification and card now says what the controller does and when, the dashboard's status line says when a room is between shots, a round of smaller fixes came with it, and rooms switched off and zones without an EC probe no longer raise notifications they don't need.
 
 # 1.11.1
 
