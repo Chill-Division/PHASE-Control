@@ -10,6 +10,7 @@ import {
   autoHoldText,
   autoStateLabel,
   autoStatusText,
+  learnedPeakText,
   type AutoSetpointStatus,
 } from "@/lib/auto-setpoints";
 import { setupWait } from "@/lib/model";
@@ -393,8 +394,7 @@ export function AutoZoneChip({
         </span>
       )}
       <span>
-        Learned peak{" "}
-        <b>{status.learnedPeak === null ? "not yet known" : `${status.learnedPeak.toFixed(1)}%`}</b>
+        Learned peak <b>{learnedPeakText(status)}</b>
         {hold ? ` (${hold})` : ""}
       </span>
       {relearn && <RelearnPeak {...relearn} status={status} />}

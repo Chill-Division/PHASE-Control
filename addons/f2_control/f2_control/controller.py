@@ -2643,9 +2643,12 @@ class Controller:
 
     def _relearn_if_asked(self, room, zone, learn, now):
         """A new press of the zone's Relearn Peak button: Auto setpoints forgets the zone's peak
-        (auto_setpoints.relearn), its CS-404 goes, and the log says who asked. The press is kept with
-        what the zone learned (`relearned`), so a restart never takes an old one for new; one older
-        than RELEARN_REQUEST_S when first seen is noted, not acted on. It waters nothing."""
+        (auto_setpoints.relearn), its CS-404 goes, and the log says who asked and which ramp finds the
+        new peak: today's from P0, the one going now in P1, the next one after the ramp is over. While
+        Auto setpoints writes (on, and no schedule running), that ramp's targets are lifted out of its
+        way (auto_setpoints.seeking). The press is kept with what the zone learned (`relearned`), so a
+        restart never takes an old one for new, and one older than RELEARN_REQUEST_S when first seen
+        is noted, not acted on. It waters nothing."""
         entity = f"button.crop_steering_{room.prefix}zone_{zone}_relearn_peak"
         pressed = ha_get(entity)[0]
         if pressed in (None, "", "unknown", "unavailable") or pressed == learn.get("relearned"):
@@ -2656,14 +2659,21 @@ class Controller:
             self._say(room, zone, f"Relearn Peak pressed at {pressed[:16]} was not acted on: too long ago")
             self._save_state()
             return
-        was = learn["peak"]
-        auto_setpoints.relearn(learn)
+        was, phase = learn["peak"], room.state[zone].get("phase")
+        auto_setpoints.relearn(learn, phase)
         self._save_state()
         self._resolve_alert(f"auto_{room.slug}_z{zone}")  # CS-404: what it judged by is gone
         who = self._who_changed(entity, pressed, at - timedelta(minutes=1))
-        forgot = f"forgot {was:g}%" if was is not None else "it had none learned yet"
-        self._say(room, zone, f"{who or 'Someone'} asked Auto setpoints to relearn this zone's peak: {forgot}; "
-                  "its next ramp stops where the substrate stops taking water, and that is its peak")
+        forgot = f"it forgot {was:g}%" if was is not None else "it had none learned yet"
+        ramp = {"P0": "Today's ramp", "P1": "This ramp"}.get(phase, "The next ramp")
+        if not self._on(f"switch.crop_steering_{room.prefix}auto_setpoints", False):
+            ends = "keeps to the Peak target as set while Auto setpoints is off, and gives the new peak"
+        elif getattr(room, "strategy_required", False):
+            ends = "keeps to the schedule's Peak target, and gives the new peak"
+        else:
+            ends = "runs until the substrate stops taking water, and that is its new peak"
+        self._say(room, zone, f"{who or 'Someone'} asked Auto setpoints to relearn this zone's peak, and "
+                  f"{forgot}. {ramp} {ends}")
 
     def _auto_write(self, room, zone, suffix, old, value, learn, now):
         entity = f"number.crop_steering_{room.prefix}zone_{zone}_{suffix}"

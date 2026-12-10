@@ -54,6 +54,7 @@ describe("auto setpoint status", () => {
       frozenReason: null,
       drybackNote: null,
       p2Stop: null,
+      relearning: false,
     });
   });
   it.each(["pending", "reached", "plateau", "suspect", "short"])(
@@ -137,6 +138,17 @@ describe("auto setpoint status", () => {
     expect(autoStatusText(parseAutoSetpoints(entity("off"))!)).toBe(
       "Off · learned peak not yet known · no changes yet",
     );
+  });
+  it("says a zone is relearning its peak, from the next ramp, until that ramp gives one", () => {
+    const relearning = parseAutoSetpoints(entity("learning", { relearning: true }))!;
+    expect(relearning.relearning).toBe(true);
+    expect(autoStatusText(relearning)).toBe(
+      "Learning · learned peak relearning, from the next ramp · no changes yet",
+    );
+    // Only a true from the controller counts, and a peak once learned is shown instead.
+    expect(parseAutoSetpoints(entity("learning", { relearning: "yes" }))!.relearning).toBe(false);
+    const found = parseAutoSetpoints(entity("tracking", { relearning: true, learned_peak: 87.3 }))!;
+    expect(autoStatusText(found)).toBe("Tracking · learned peak 87.3% · no changes yet");
   });
   it("says nothing of a judge an older controller still reports", () => {
     const older = parseAutoSetpoints(

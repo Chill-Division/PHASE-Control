@@ -27,6 +27,9 @@ export interface AutoSetpointStatus {
   drybackNote: string | null;
   /** When today's plan stops maintenance shots for the dryback, local "HH:MM". */
   p2Stop: string | null;
+  /** A Relearn peak press forgot the learned peak, and the zone's next ramp is finding the new one.
+   * While Auto setpoints writes, that ramp's Peak target and Full saturation are at 100%. */
+  relearning: boolean;
 }
 const finite = (value: unknown): number | null => {
   const parsed =
@@ -69,6 +72,7 @@ export function parseAutoSetpoints(entity: EntityState | undefined): AutoSetpoin
       typeof attributes.p2_stop === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(attributes.p2_stop)
         ? attributes.p2_stop
         : null,
+    relearning: attributes.relearning === true,
   };
 }
 export const autoStateLabel = (state: AutoSetpointState) => state[0].toUpperCase() + state.slice(1);
@@ -100,14 +104,19 @@ export const autoHoldText = (status: AutoSetpointStatus): string | null =>
 /** A reason left over from an earlier freeze is not shown once the supervisor runs again. */
 export const autoFrozenReason = (status: AutoSetpointStatus): string | null =>
   status.state === "frozen" ? status.frozenReason : null;
+/** The learned peak as the zone's Auto line gives it: "35.9%", or why there is none. */
+export const learnedPeakText = (status: AutoSetpointStatus): string =>
+  status.learnedPeak !== null
+    ? `${status.learnedPeak.toFixed(1)}%`
+    : status.relearning
+      ? "relearning, from the next ramp"
+      : "not yet known";
 export function autoStatusText(status: AutoSetpointStatus): string {
   const hold = autoHoldText(status),
     reason = autoFrozenReason(status);
   return [
     autoStateLabel(status.state) + (reason ? `: ${reason}` : ""),
-    status.learnedPeak === null
-      ? "learned peak not yet known"
-      : `learned peak ${status.learnedPeak.toFixed(1)}%${hold ? `, ${hold}` : ""}`,
+    `learned peak ${learnedPeakText(status)}${hold ? `, ${hold}` : ""}`,
     status.lastChange ? `last change: ${status.lastChange}` : "no changes yet",
   ].join(" · ");
 }
