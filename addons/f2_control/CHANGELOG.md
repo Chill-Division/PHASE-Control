@@ -12,6 +12,7 @@
 - Found and fixed a bug in the relearn calculations. Relearn peak, pressed as a ramp ended, could learn a peak far under the real one, because the shot that ended the ramp hadn't settled and didn't count. A zone with no peak to keep now waits for that shot to settle, 20 minutes after it.
 - Relearn peak learns from the next whole ramp. That ramp's Peak target and Full saturation go up to 100%, so it ends where the substrate stops taking water, or at Maximum P1 shots, not at a target from before the press. A ramp already over when it is pressed is not judged again, because its readings may be from before the change.
 - The dashboard's status line under each room's name says Between shots, with the zone, the level it is under and when the next shot comes, where it said all zones in band. It says Watering while a valve is open.
+- With the lights off, a zone whose own moisture keeps falling through 4 shots over an hour or more is said in a notification (CS-105), once a night. The water isn't reaching its probe, or is taking hours to, and the shots add up until it shows them. Watering is unchanged.
 
 # 1.11.1
 

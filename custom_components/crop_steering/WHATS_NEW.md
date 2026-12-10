@@ -29,6 +29,7 @@ version being released.
 - Help texts, alerts and cards now say exactly what the controller does, and when.
 - We found and fixed a bug that could make Relearn peak, pressed as a ramp ended, learn a peak far below the real one. It now learns from the next whole ramp.
 - The status line under each room's name now says when it is waiting between shots and when the next one comes, and Watering while a shot runs.
+- A new alert says when a zone's moisture keeps falling through its overnight shots, so a probe or dripper out of place shows up the first night.
 - Bug fixes and improvements.
 
 ## 1.11.1 - 2026-12-06
