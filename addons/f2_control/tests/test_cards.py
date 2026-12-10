@@ -66,6 +66,18 @@ def test_overnight_the_dryback_hold_comes_before_the_rescue():
     assert (AT + timedelta(minutes=5), "Rescue shot", False, "P3") in cards.zone_events([under, hold, on], AT, 1.0, 0)
 
 
+def test_under_both_levels_the_next_shot_is_the_rescue_as_decide_fires_it():
+    # decide() checks the rescue level before the dryback's hold, so under both the next P3 shot is a
+    # rescue, with the rescue's own time, never a hold shot.
+    on = _cond("lights_on", in_min=480.0)
+    hold, rescue = _cond("p3_hold", 50, 38.0, 10.0), _cond("p3_emergency", 40, 38.0, 10.0)
+    assert cards.zone_events([hold, rescue, on], AT, 1.0, 0) == [(AT + timedelta(minutes=10), "Rescue shot", False, "P3")]
+    # Under the hold's line only, it is a hold shot, and the rescue is not listed.
+    hold, rescue = _cond("p3_hold", 50, 45.0, 10.0), _cond("p3_emergency", 40, 45.0, 10.0)
+    assert cards.zone_events([hold, rescue, on], AT, 1.0, 0) == [
+        (AT + timedelta(minutes=10), "Dryback hold shot", False, "P3")]
+
+
 def test_a_zone_without_a_reading_has_its_timer_shot():
     assert cards.zone_events([_cond("blind_timer", in_min=20.0, every_min=60)], AT, None, 0) == [
         (AT + timedelta(minutes=20), "Timer shot", False, None)]

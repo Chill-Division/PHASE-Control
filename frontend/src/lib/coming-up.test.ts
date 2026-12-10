@@ -94,6 +94,63 @@ describe("Coming up", () => {
       ["01:00", "Room", "Lights off"],
     ]);
   });
+  it("names the next P3 shot as the controller fires it, the rescue first", () => {
+    // decide() checks the rescue level before the dryback's hold, so under both it is a rescue shot.
+    const p3 = (reading: number, hold: number, rescue: number) =>
+      lane("GT1", {
+        phase: "P3",
+        zone: {
+          name: "GT1",
+          phase: "P3",
+          waiting: {
+            at: NOW - 5 * 60_000,
+            conditions: [
+              {
+                rule: "p3_hold",
+                shot: true,
+                to: null,
+                metric: "vwc",
+                op: "<",
+                value: hold,
+                now: reading,
+                in_min: 10,
+              },
+              {
+                rule: "p3_emergency",
+                shot: true,
+                to: null,
+                metric: "vwc",
+                op: "<",
+                value: rescue,
+                now: reading,
+                in_min: 10,
+              },
+            ],
+            ecSizing: null,
+            peak: null,
+          },
+        },
+        next: { at: null, basis: "night" },
+        projection: { points: [], shots: [] },
+      });
+    const first = (item: Lane) => rows([item])[0];
+    expect(first(p3(38, 55, 40))).toEqual([
+      "17:57",
+      "GT1",
+      "Rescue shot (VWC 38% is under its 40% rescue level)",
+    ]);
+    expect(first(p3(50, 55, 40))).toEqual([
+      "17:57",
+      "GT1",
+      "Dryback hold shot (VWC 50% is under the dryback's 55%)",
+    ]);
+    // A rescue level at or over where the dryback ends comes first every time.
+    expect(first(p3(39, 38, 40))).toEqual([
+      "17:57",
+      "GT1",
+      "Rescue shot (VWC 39% is under its 40% rescue level)",
+    ]);
+  });
   it("names a predicted runoff shot as one, and counts only ramp shots as ramp-up shots", () => {
     const shots = [
       { time: at(11.3), phase: "P1", size: 2, emergency: false },

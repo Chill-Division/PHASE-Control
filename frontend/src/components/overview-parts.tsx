@@ -44,6 +44,7 @@ import {
   type RoomMode,
 } from "@/lib/room-mode";
 import type { Controller, Notice, Zone } from "@/lib/types";
+import type { WaitingCondition } from "@/lib/waiting-for";
 import { dailyWater } from "@/lib/water-delivery";
 import { mlPerPlant, plantText, roomPerPlant, useWaterView } from "@/lib/water-view";
 import "./overview-parts.css";
@@ -693,6 +694,17 @@ function predictedShot(
           : "Dryback hold shot";
   return `${what} (predicted)`;
 }
+/** P3's next shot as decide() fires them: the rescue first, under its level or whenever the rescue
+ * level is at or over where the dryback ends, else the shot holding the dryback. */
+function p3Rule(
+  hold: WaitingCondition | undefined,
+  rescue: WaitingCondition | undefined,
+): WaitingCondition | undefined {
+  if (!hold || !rescue) return hold ?? rescue;
+  const under =
+    typeof rescue.now === "number" && typeof rescue.value === "number" && rescue.now < rescue.value;
+  return under || (hold.value ?? 0) <= (rescue.value ?? 0) ? rescue : hold;
+}
 /** The zone's next shot as the controller has said it, in its waiting-for conditions: the trigger
  * it compares with (which can differ from the setting: it moves P2's for EC), and the wait between
  * shots it still has to serve. `time` is null while the reading is above that trigger. */
@@ -726,7 +738,7 @@ export function controllerShot(
       : lane.phase === "P2"
         ? find("p2_topup")
         : lane.phase === "P3"
-          ? (find("p3_hold") ?? find("p3_emergency"))
+          ? p3Rule(find("p3_hold"), find("p3_emergency"))
           : undefined;
   if (!rule || typeof rule.value !== "number") return null;
   const reading = typeof rule.now === "number" ? rule.now : null;

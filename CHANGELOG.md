@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   apply, now say it. P1 has no time limit, for example. Dilution shots wait 45 minutes for a settled
   EC reading. Auto setpoints never moves the rescue level, and Watching only and Room off stop refills
   too. A setting's "?" also gives the narrower range the controller keeps to, where it has one.
+- **A rescue shot is named as one.** Overnight, with moisture under both the dryback line and the
+  rescue level, Coming up and the Home Assistant card called the next shot a dryback hold shot. The
+  controller fires the rescue first, and both now say so, with its time.
 
 ### 🔧 Technical notes
 
@@ -103,6 +106,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fits a room made by the wizard and an older one (`tests/test_health.py`,
   `tests_ha/test_kill_switch_repair.py`). The feed plan's and the strategy store's messages lose
   their semicolons and colons.
+- Dashboard and controller: Coming up (`controllerShot` in `components/overview-parts.tsx`) and the
+  card's next event (`cards.zone_events`) take the next P3 shot as `decide()` fires it, the rescue
+  first when the reading is under its level or the rescue level is at or over where the dryback
+  ends, and the hold otherwise (`lib/coming-up.test.ts`, `test_cards.py`).
 
 ## [1.11.1] - 2026-12-06
 
