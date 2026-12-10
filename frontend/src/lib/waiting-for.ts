@@ -16,7 +16,8 @@ export interface WaitingCondition {
   shots_left?: number;
   ec_max?: number | null;
   ec_now?: number | null;
-  /** p3_hold: the P3 dryback target its level is worked out from, % of the day's peak. */
+  /** p3_hold, and p2_hold on one valve: the P3 dryback target its level is worked out from, % of the
+   * day's peak. */
   dryback?: number;
   /** p3_hold: that peak, the day's highest reading. */
   peak?: number;
@@ -24,7 +25,7 @@ export interface WaitingCondition {
    * dryback, whose reading and own peak they go by (each zone dries back from its own), and its name. */
   zone?: number;
   zone_name?: string;
-  /** p3_hold: the last hold shot hasn't shown on the probe it went by, and the next waits for it,
+  /** p2_hold and p3_hold: the last hold shot hasn't shown on the probe it went by, and the next waits for it,
    * however long that takes: when that shot went in, and what the probe read then. */
   unshown?: boolean;
   unshown_at?: string;
@@ -105,6 +106,30 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
     item.now === null || item.now === undefined ? "" : `now ${n(item.now)}${unit}`;
   // A one-valve room's dryback goes by the zone furthest into its own: that zone's reading.
   const whose = (item: WaitingCondition) => (item.zone_name ? `${item.zone_name}'s VWC` : "VWC");
+  // A dryback hold's next shot (`shot`: what to call it): its level, which dryback from which peak,
+  // and what it waits for, the time between shots or the probe showing the last one, however long.
+  const holdWords = (hold: WaitingCondition | undefined, shot: string): string | null => {
+    if (!hold) return null;
+    // Which dryback, from which peak: never a dryback from the reading beside it.
+    const dryback =
+      `the ${n(hold.dryback ?? NaN)}% dryback` +
+      (hold.peak ? ` from ${hold.zone_name ? "its own" : "the"} ${n(hold.peak)}% peak` : "");
+    const under = hold.now !== null && hold.now !== undefined && hold.now < (hold.value ?? 0);
+    const level = `(${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`;
+    if (hold.unshown) {
+      const since = Date.parse(hold.unshown_at ?? "");
+      const shown = `once ${hold.zone_name ? `${hold.zone_name}'s` : "its"} probe shows the ${
+        Number.isFinite(since) ? clock(since) : "last"
+      } one`;
+      return under
+        ? `${shot} ${shown} ${level}`
+        : `${shot} when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${shown}, ${dryback}`;
+    }
+    const wait = when(hold); // under its level, it may still wait out the time between shots
+    return under && wait !== null
+      ? `${shot} at ${wait} ${level}`
+      : `${shot} when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${dryback}`;
+  };
 
   // No moisture reading: watered on a timer (the controller's next_text says the same).
   const timer = find("blind_timer");
@@ -200,6 +225,8 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
           ? `shot at ${wait} (VWC ${n(topup.now ?? NaN)}% under ${n(topup.value ?? NaN)}%)`
           : `shot when ${test(topup, "%", "VWC")} (${now(topup, "%")}${estimate})`
         : null,
+      // On one valve, each zone's own dryback line by day too.
+      holdWords(find("p2_hold"), "dryback hold shot"),
       dilute ? `dilution if ${test(dilute, "", "pwEC")} (${now(dilute, "")})` : null,
       // By, not at: in its last three hours P2 moves early when the night is too short to dry back.
       off ? `P3 by ${when(off) ?? "lights-off"}` : null,
@@ -214,42 +241,15 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
   if (rescue && hold && (hold.value ?? 0) <= (rescue.value ?? 0)) hold = undefined;
   if (rescue || hold) {
     const on = find("lights_on");
-    // Under the dryback's end, a hold shot may still wait out the time between P3 shots.
-    const wait = hold ? when(hold) : null;
-    const below =
-      wait !== null &&
-      hold?.now !== null &&
-      hold?.now !== undefined &&
-      hold.now < (hold.value ?? 0);
-    // So may a rescue, under the rescue level.
+    // Under its level, a rescue may still wait out the time between P3 shots, as a hold may.
     const due = rescue ? when(rescue) : null;
     const rescuing =
       due !== null &&
       rescue?.now !== null &&
       rescue?.now !== undefined &&
       rescue.now < (rescue.value ?? 0);
-    // Which dryback, from which peak: never a dryback from the reading beside it.
-    const dryback =
-      `the ${n(hold?.dryback ?? NaN)}% dryback` +
-      (hold?.peak ? ` from ${hold.zone_name ? "its own" : "the"} ${n(hold.peak)}% peak` : "");
-    let held: string | null = null;
-    if (hold?.unshown) {
-      // A hold shot its probe hasn't shown yet holds the next one back, however long that takes.
-      const since = Date.parse(hold.unshown_at ?? "");
-      const shown = `once ${hold.zone_name ? `${hold.zone_name}'s` : "its"} probe shows the ${
-        Number.isFinite(since) ? clock(since) : "last"
-      } one`;
-      const under = hold.now !== null && hold.now !== undefined && hold.now < (hold.value ?? 0);
-      held = under
-        ? `shot ${shown} (${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`
-        : `shot when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${shown}, ${dryback}`;
-    } else if (hold) {
-      held = below
-        ? `shot at ${wait} (${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`
-        : `shot when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${dryback}`;
-    }
     return [
-      held,
+      holdWords(hold, "shot"),
       // The reading is said once: with the hold, beside it.
       rescue
         ? rescuing

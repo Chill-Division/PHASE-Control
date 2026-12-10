@@ -1347,6 +1347,12 @@ const SHOT_LEVELS: [string, (item: WaitingCondition, n: (value: number) => strin
   ],
   ["p1_ramp", (item) => `the ${pct(item.value)} peak target`],
   ["p2_topup", (item) => `the ${pct(item.value)} maintenance trigger`],
+  // On one valve, a zone's own dryback line holds by day too: decide() checks it after the trigger.
+  [
+    "p2_hold",
+    (item, n) =>
+      `${pct(item.value)}, the ${n(item.dryback ?? NaN)}% dryback from its own ${pct(item.peak)} peak`,
+  ],
 ];
 
 /** Each zone under the moisture level a shot fires at: who, its reading and the level, and when the
@@ -1395,7 +1401,10 @@ function underLevels(
         rule === "p3_emergency" ? "rescue shot" : rule === "p1_ramp" ? "ramp shot" : "shot";
       const at = item.in_min ? waiting.at + item.in_min * 60_000 : null;
       // A dryback hold shot its probe hasn't shown yet holds the next one back, with no time to give.
-      const since = rule === "p3_hold" && item.unshown ? Date.parse(item.unshown_at ?? "") : null;
+      const since =
+        (rule === "p3_hold" || rule === "p2_hold") && item.unshown
+          ? Date.parse(item.unshown_at ?? "")
+          : null;
       return [
         {
           at: at ?? waiting.at,
