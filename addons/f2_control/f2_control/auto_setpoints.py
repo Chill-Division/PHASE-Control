@@ -21,6 +21,9 @@ should be, from how the probe actually behaved:
     take half an hour to reach a probe, and a ramp can sit flat for a couple of shots before it
     climbs again. Only a ramp that ENDS far under that peak, or never climbed, is a delivery or probe
     problem: nothing is learned, nothing is rewritten, and the reason is published.
+  * A Relearn Peak press forgets the peak, and the zone's next ramp finds a new one. Until it has,
+    the zone's Peak target and Full saturation are lifted out of that ramp's way (SEEK_PCT), so it
+    ends where the substrate stops taking water, or at its Maximum P1 shots.
   * The rescue level is the operator's emergency floor and never one of these setpoints. The other
     targets keep clear of it: the maintenance trigger stays the engine's ladder above it, and a
     dryback that would end under it is planned only as deep as it lets the zone go.
@@ -59,6 +62,11 @@ RESCUE_ROOM_PTS = 2.0 + LADDER_PTS
 # What Auto setpoints writes. Never the rescue level (p3_emergency_vwc_threshold): that is the
 # operator's emergency floor.
 MANAGED = ("p1_target_vwc", "field_capacity", "p2_vwc_threshold")
+# A relearning zone's Peak target and Full saturation, while its ramp finds the new peak: the most
+# either can be, so the ramp ends only where its shots stop lifting the moisture (a plateau) or at its
+# Maximum P1 shots, never at a target from before the press. GT3, 9 Dec 2026: Relearn Peak pressed
+# with the target at 82.8% could only learn where that target stopped the ramp.
+SEEK_PCT = 100.0
 
 _NUMBERS = ("peak", "gain", "day_rate", "night_rate")
 
@@ -218,14 +226,25 @@ def _seed_gain(learn):
         learn["gain"] = GAIN_MAX
 
 
-def relearn(learn):
+def relearn(learn, phase=None):
     """Forget the zone's peak, as a person asked (its Relearn Peak button): the plants or the probe
-    changed, and the substrate no longer fills where it did. With no peak to measure today's ramp
-    against, a ramp that stops taking water is a plateau wherever it stops, and that is the peak from
-    then on (ramp_outcome): one going now hands over to P2 at its next flat shots, and one already
-    over is judged again. How much a shot lifts the zone (`gain`) and how fast it dries stay: they
-    still hold."""
+    changed, and the substrate no longer fills where it did. The zone's next ramp finds the new peak.
+    With no peak to measure it against, a ramp that stops taking water is a plateau wherever it stops,
+    and that is the peak from then on (ramp_outcome). A ramp going now (P0, P1) is that ramp. One
+    already over (`phase` P2 or P3) is not judged again, because its readings may be from before the
+    change, so today's ramp record goes and the next lights-on starts a new one. Until a ramp gives the
+    peak the zone is relearning (seeking), and its targets stay out of that ramp's way (p1_target).
+    How much a shot lifts the zone (`gain`) and how fast it dries stay: they still hold."""
     learn.update(peak=None, hold_days=0, prev_peak=None, prev_hold=0, outcome="pending", stalled_at=None)
+    if phase in ("P2", "P3"):
+        learn.update(ramp=[], pending=None)
+
+
+def seeking(learn):
+    """Relearning: a Relearn Peak press forgot the zone's peak, and no ramp has given it a new one yet.
+    A zone that never learned one and was never pressed is not: its first ramp keeps to the operator's
+    targets."""
+    return learn["peak"] is None and learn["relearned"] is not None
 
 
 def frozen_reason(learn):
@@ -242,7 +261,11 @@ def p1_target(learn, vwc, phase):
     if phase == "P1":
         if learn["outcome"] == "plateau":  # fail over NOW: a target the zone has already met
             return round(min(learn["peak"], vwc) - 0.1, 1)
+        if seeking(learn):  # out of the way of the ramp finding the new peak
+            return SEEK_PCT
         return None  # never move the target under a ramp that is still climbing
+    if seeking(learn):  # lifted for the ramp from lights-on, and left as it is after one that gave no peak
+        return SEEK_PCT if phase == "P0" else None
     if learn["peak"] is None or learn["outcome"] == "suspect":
         return None
     return round(working_peak(learn) + (PROBE_STEP_PTS if learn["hold_days"] == 0 else 0.0), 1)
@@ -306,6 +329,8 @@ def wanted(learn, current, vwc, phase, plan_ctx):
     target = p1_target(learn, vwc, phase)
     if target is None:
         return {}
+    if seeking(learn):  # the ramp's ceiling is all it sets until that ramp gives the new peak
+        return {"p1_target_vwc": target, "field_capacity": SEEK_PCT}
     want = {"p1_target_vwc": target, "field_capacity": max(40.0, round(target + 2.0, 1))}
     m = model(learn)
     planned = day_plan(learn, current, plan_ctx)
@@ -338,7 +363,7 @@ def status(learn, enabled, dryback_note=None, p2_stop=None):
     return state, {
         "learned_peak": learn["peak"], "gain": learn["gain"], "day_rate": learn["day_rate"],
         "night_rate": learn["night_rate"], "p1_outcome": learn["outcome"], "hold_days": learn["hold_days"],
-        "frozen_reason": reason, "last_change": learn["last_change"],
+        "frozen_reason": reason, "last_change": learn["last_change"], "relearning": seeking(learn),
         "dryback_note": dryback_note or None,
         "p2_stop": p2_stop or None,
     }
