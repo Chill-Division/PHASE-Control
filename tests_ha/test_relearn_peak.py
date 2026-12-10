@@ -3,9 +3,11 @@
 Each zone has a Relearn Peak button on its own device, named for its room. The dashboard presses it
 through the integration's relearn_peak service, as the signed-in user, and at its next pass the
 controller's Auto setpoints forgets the peak it learned for the zone, its log naming who asked, from
-Home Assistant's logbook."""
+Home Assistant's logbook. The ramp that finds the new peak has its Peak target and Full saturation at
+100%, which the zone's own numbers take."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -21,6 +23,8 @@ from test_setup_entry import _install
 from test_setup_save_plumbing import _service
 
 BUTTON = "button.crop_steering_zone_1_relearn_peak"
+ZONE = "number.crop_steering_zone_1_"
+STATUS = "sensor.crop_steering_zone_1_auto_setpoints"
 
 
 async def test_each_zone_has_a_relearn_peak_button_on_its_own_device_named_for_its_room(
@@ -86,6 +90,63 @@ async def test_the_dashboards_relearn_reaches_the_real_controller_which_forgets_
     assert learn["peak"] is None and learn["gain"] == 0.6
     assert learn["relearned"] == hass.states.get(BUTTON).state
     assert not [call for call in fake.calls if call[0] == "switch"]  # it waters nothing
+
+
+async def test_the_ramp_that_finds_the_new_peak_has_its_targets_at_100_in_home_assistant(
+    hass, hass_admin_user, controller_for
+):
+    """A press in P0, with Auto setpoints on: the morning's ramp finds the new peak, so its Peak
+    target and Full saturation go up to 100%, 6 and 20 points a pass. Each write goes to Home
+    Assistant's own numbers, as the controller's REST call would, and they take it."""
+    await _install(hass)
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": "switch.crop_steering_auto_setpoints"},
+        blocking=True,
+    )
+    for key, value in (
+        ("p1_target_vwc", 88),
+        ("field_capacity", 90),
+        ("p2_vwc_threshold", 53),
+        ("p3_emergency_vwc_threshold", 50),
+    ):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": f"{ZONE}{key}", "value": value},
+            blocking=True,
+        )
+    await _service(hass, hass_admin_user, "relearn_peak", {"room_id": "room:", "zone": 1})
+    c, fake, _clock = controller_for()
+    c._who_changed = lambda entity, value, since: None
+    room = c.rooms[0]
+    room.state[1]["learn"] = {**auto_setpoints.fresh(), "peak": 86.4, "gain": 0.6}
+    room.state[1]["phase"] = "P0"
+    for _ in range(2):  # 88, 94, then 100
+        fake.calls.clear()
+        c._auto_tick(
+            room,
+            1,
+            SimpleNamespace(vwc=60.0, ec=2.0, dryback_rate=0.0),
+            c._params(room, 1),
+            True,
+            datetime.now(),
+        )
+        for domain, service, data in fake.calls:
+            if (domain, service) == ("number", "set_value"):
+                await hass.services.async_call(
+                    domain,
+                    service,
+                    {"entity_id": data["entity_id"], "value": data["value"]},
+                    blocking=True,
+                )
+        _seen(hass, fake, f"{ZONE}p1_target_vwc", f"{ZONE}field_capacity")
+
+    assert room.state[1]["learn"]["peak"] is None
+    assert float(hass.states.get(f"{ZONE}p1_target_vwc").state) == 100.0
+    assert float(hass.states.get(f"{ZONE}field_capacity").state) == 100.0
+    assert fake.sets[STATUS][1]["relearning"] is True
 
 
 @pytest.fixture
