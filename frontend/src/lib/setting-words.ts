@@ -195,7 +195,7 @@ const WORDS: Record<string, SettingWords> = {
   p3_time_between_shots: {
     label: "Time between P3 shots",
     short: "Time between P3 shots",
-    help: "Every P3 shot, a rescue or one holding the P3 dryback target, waits at least this long after the last shot, so its water can reach the probes before moisture is read again. Shorter than a shot takes to show on the probes, and extra shots fire before the first one registers. 0 turns it off.",
+    help: "Every P3 shot, a rescue or one holding the P3 dryback target, waits at least this long after the last shot, so its water can reach the probes before moisture is read again. A shot holding the dryback also waits until the probe shows the last one. Rescue shots don't, so set this longer than a shot takes to show on the probes. 0 turns it off.",
   },
   field_capacity: {
     label: "Full saturation (most it holds)",
@@ -401,7 +401,7 @@ const DETAILS: Record<string, SettingDetail> = {
   },
   p3_time_between_shots: {
     what: "The least time from the last shot to a P3 shot, a rescue or a shot holding the P3 dryback target.",
-    when: "In P3, under the rescue level or under where the P3 dryback target ends, a shot fires only once this long has passed since the last shot of any kind, so its water can reach the probes before moisture is read again. Read sooner, moisture has not moved yet. The controller checks every minute, and shots stack a minute apart until the water arrives. 0 turns it off, and a shot then fires every time the controller checks and moisture reads below the level.",
+    when: "In P3, under the rescue level or under where the P3 dryback target ends, a shot fires only once this long has passed since the last shot of any kind, so its water can reach the probes before moisture is read again. Read sooner, moisture has not moved yet. A shot holding the dryback also waits until the probe shows the last one, by rising 2 points from its lowest reading since or a point over where it was, however long that takes. Rescue shots never wait for that. The controller checks every minute, so at 0 a rescue shot fires every time it checks and moisture reads below the rescue level.",
     affects:
       "How far one dip below a level overshoots it, and how fast a zone below its rescue level is brought back up, with one shot each time this passes until moisture reads at the level. Set it longer than a shot takes to show on your probes. A slow probe, or a deep pot, needs more. 10 minutes unless changed.",
     athena:
@@ -451,7 +451,7 @@ const EC_DETAILS: Record<string, SettingDetail> = {
 };
 const DRYBACK_DETAIL: SettingDetail = {
   what: "How far the substrate should dry back overnight, as a percentage of the day’s peak, a relative change. A 30% dryback from a 65% peak ends at 45.5%. The zone’s steering mode picks the vegetative or generative one.",
-  when: "Overnight the substrate dries to it and is held there. Each time the controller checks in P3 and moisture reads below where it ends, a shot the size of a rescue shot fires, once the time between P3 shots has passed since the last shot. The daily water limit holds these shots. In the last 3 hours before lights-off, maintenance shots stop early if drying this far by lights-on needs the rest of the night (and no more than 12 hours). The drying after lights-on, before the first shot, is P0’s own additional dryback. In a room whose zones share one valve, each zone dries back from its own peak, and the first zone to reach its own line waters them all.",
+  when: "Overnight the substrate dries to it and is held there. Each time the controller checks in P3 and moisture reads below where it ends, a shot the size of a rescue shot fires, once the time between P3 shots has passed since the last shot and the probe has shown the last of these shots. The daily water limit holds these shots. In the last 3 hours before lights-off, maintenance shots stop early if drying this far by lights-on needs the rest of the night (and no more than 12 hours). The drying after lights-on, before the first shot, is P0’s own additional dryback. In a room whose zones share one valve, each zone dries back from its own peak, and the first zone to reach its own line waters them all.",
   affects: "When P2 ends, and so substrate EC. A bigger dryback raises it.",
   athena:
     "P3 dryback targets: vegetative 30 to 40% (less stress), generative 40 to 50% (more stress), “based on a relative change” (p. 39). By growth stage, the veg stage dries back 50% the first time, then 25% (p. 40). “The grower can control the amount of dryback by adding or subtracting P2 shots at the end of the day” (p. 37). Stopping maintenance shots early is how the controller does that. Holding the dryback with shots overnight is this controller’s own, not Athena’s.",

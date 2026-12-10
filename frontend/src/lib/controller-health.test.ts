@@ -814,6 +814,20 @@ describe("room status line", () => {
         detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot is at ${at(28)}.`,
       });
     });
+    it("says the next shot waits for the probe while it hasn't shown the last one", () => {
+      // GT1, 9 Dec 2026: 11 hold shots before GT1-AT's probe showed the first. Now the next waits.
+      const shot = new Date(NOW - 120 * 60_000);
+      const waits = night(48.5, { in_min: 0 }).map((item) =>
+        item.rule === "p3_hold"
+          ? { ...item, unshown: true, unshown_at: shot.toISOString(), unshown_from: 56.7 }
+          : item,
+      );
+      expect(status(gt1(waits))).toMatchObject({
+        tone: "holding",
+        text: "Holding",
+        detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${shot.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} one.`,
+      });
+    });
     it("says Watering while the valve is open, before the controller reports the shot", () => {
       const open = { ...entity(VALVE, "on", {}, ago(70_000)), last_changed: ago(70_000) };
       expect(status(gt1(undefined, [open]))).toMatchObject({

@@ -398,6 +398,14 @@ def _num(value):
         return "?"
 
 
+def _local_clock(stamp):
+    """An ISO time as the controller published it, as a local HH:MM, or None when it isn't one."""
+    try:
+        return datetime.fromisoformat(str(stamp)).astimezone().strftime("%H:%M")
+    except (TypeError, ValueError):
+        return None
+
+
 def next_text(conditions, at):
     """What would move a zone next, in one line: the engine's own conditions (waiting_for, as
     published on sensor.crop_steering_<prefix>zone_N_waiting_for_app) in the words the dashboard's
@@ -510,10 +518,19 @@ def next_text(conditions, at):
         dryback = (f"the {_num(hold.get('dryback'))}% dryback"
                    + (f" from {'its own' if mine else 'the'} {_num(hold['peak'])}% peak" if hold.get("peak") else "")
                    ) if hold else ""
+        held = None
+        if hold and hold.get("unshown"):
+            # A hold shot its probe hasn't shown yet holds the next one back, however long that takes.
+            probe = f"{hold['zone_name']}'s probe" if mine else "its probe"
+            shown = f"once {probe} shows the {_local_clock(hold.get('unshown_at')) or 'last'} one"
+            under = hold.get("now") is not None and hold["now"] < (hold.get("value") or 0)
+            held = (f"shot {shown} ({whose(hold)} {_num(hold['now'])}% under {_num(hold.get('value'))}%, {dryback})"
+                    if under else f"shot when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {shown}, {dryback}")
+        elif hold:
+            held = (f"shot at {wait} ({whose(hold)} {_num(hold['now'])}% under {_num(hold.get('value'))}%, {dryback})"
+                    if below else f"shot when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {dryback}")
         parts = [
-            (f"shot at {wait} ({whose(hold)} {_num(hold['now'])}% under {_num(hold.get('value'))}%, {dryback})"
-             if below
-             else f"shot when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {dryback}") if hold else None,
+            held,
             # The reading is said once: with the hold, beside it.
             (f"rescue shot at {due} (VWC {_num(rescue['now'])}% under {_num(rescue.get('value'))}%)" if rescuing
              else f"rescue shot if {test(rescue, '%', 'VWC')}{'' if hold else reading(rescue, '%')}") if rescue else None,
@@ -561,12 +578,21 @@ EC_STILL_KEEP_MIN = 360
 # before its reading rose, 3 to 5 hours after the first (30 Nov to 6 Dec 2026), and its valve watered
 # GT1-BP with every one. Only a shot into a zone at least UNSHOWN_ROOM_PTS under its peak of the day
 # starts a run: near full, water runs through and a reading rightly stays put. It changes no watering.
+# Since a dryback hold shot the probe hasn't shown holds the next one back (_hold_watch), a run of one
+# such shot is said as well, as a run of UNSHOWN_SHOTS rescues is: rescue shots never wait.
 UNSHOWN_SHOTS = 4  # shots in the run before it is said
 UNSHOWN_MIN = 60  # minutes from the run's first shot before it is said
 UNSHOWN_FALL_PTS = 1.0  # how far under its reading at the first shot the zone has fallen
 UNSHOWN_RISE_PTS = 2.0  # a rise this far off the run's lowest reading answers it, as one over its first does
 UNSHOWN_GAP_MIN = 120  # a longer wait for the next shot ends the run
 UNSHOWN_ROOM_PTS = 10.0  # how far under its peak of the day a zone has room for a shot to show
+
+
+def _shows(start, low, reading):
+    """Whether a zone's probe has shown the shots that went in since it read `start`: its reading has
+    risen UNSHOWN_RISE_PTS off its lowest since (`low`), or a point over where it was. CS-105's run and
+    the dryback hold's wait (_hold_watch) end on it."""
+    return reading >= low + UNSHOWN_RISE_PTS or reading >= start + 1.0
 
 
 def combine_readings(values, method="Average"):
@@ -2473,6 +2499,8 @@ class Controller:
             )
         if vwc is None:
             return None, self._params(room, zone)
+        if readings is None:  # a one-valve room's zones are watched on their own readings (_loop_room)
+            self._hold_watch(room, zone, vwc, now)
         if vwc > st["peak"]:
             st["peak"] = vwc
         st["win"] = (st["win"] + [(now, vwc)])[-30:]
@@ -2519,6 +2547,8 @@ class Controller:
             steering_held=bool(strategy_block(getattr(room, "strategy_snapshot", None), zone)),
             p1_at_peak=bool(st.get("p1_at_peak")),
             p1_runoff_pct=float(st.get("p1_runoff_pct") or 0.0),
+            # the last dryback hold shot hasn't shown on the probe it went by: the next waits (_hold_shot)
+            hold_unshown=(zone if dryback is None else dryback[0]) in (getattr(room, "_hold_wait", None) or {}),
             **({"feed_ec": feed_ec} if feed_ec is not None else {}),
         )
         return snap, self._params(room, zone, ec_known=ec is not None)
@@ -4241,9 +4271,14 @@ class Controller:
         else:
             conditions = []
         names = getattr(room, "zone_names", {}) or {}
+        waits = getattr(room, "_hold_wait", None) or {}
         for item in conditions:
             if item.get("zone") is not None:
                 item["zone_name"] = names.get(item["zone"]) or f"Zone {item['zone']}"
+            wait = waits.get(item.get("zone", zone)) if item.get("unshown") else None
+            if wait is not None:  # the hold shot its probe has yet to show: when, and from what reading
+                item["unshown_at"] = wait["at"].astimezone().isoformat(timespec="seconds")
+                item["unshown_from"] = round(wait["start"], 1)
         # Kept for the vitals notification's "Next:" lines (_maybe_notify).
         if getattr(room, "_waiting", None) is None:
             room._waiting = {}
@@ -4679,6 +4714,36 @@ class Controller:
             except Exception as e:
                 log("unshown shots check error", room.slug, e)
 
+    def _hold_shot(self, room, zone, snap, now):
+        """A dryback hold shot went in: the probe it went by has to show it before the next one comes
+        (ZoneSnapshot.hold_unshown). On one valve that is the zone furthest into its own dryback, by its
+        own reading (snap.dryback_zone), else the zone's own. GT1, 9 Dec 2026: GT1-AT's probe showed none
+        of the night's hold shots for over 4 hours, and 11 went in before it rose. Kept in memory only:
+        after a restart the next hold shot comes as it always did."""
+        who = zone if snap.dryback_zone is None else snap.dryback_zone
+        reading = snap.vwc if snap.dryback_vwc is None else snap.dryback_vwc
+        room.__dict__.setdefault("_hold_wait", {})[who] = {"at": now, "start": reading, "low": reading}
+
+    def _hold_watch(self, room, zone, reading, now):
+        """Whether `zone`'s own moisture (`reading`, this pass's) has shown the dryback hold shot that
+        waits on it (_hold_shot), by the rise _shows looks for. Then the next hold shot may come, and the
+        log says when and after how long. A new day's morning dryback or ramp forgets the shot."""
+        waits = getattr(room, "_hold_wait", None) or {}
+        wait = waits.get(zone)
+        if wait is None:
+            return
+        if room.state[zone].get("phase") in ("P0", "P1"):
+            waits.pop(zone, None)
+            return
+        if reading is None:
+            return
+        wait["low"] = min(wait["low"], reading)
+        if _shows(wait["start"], wait["low"], reading):
+            waits.pop(zone, None)
+            hours = (now - wait["at"]).total_seconds() / 3600.0
+            self._say(room, zone, f"its probe shows the {wait['at']:%H:%M} dryback hold shot, at "
+                                  f"{round(reading, 1):g}% after {hours:.1f} h, so the next may come")
+
     def _unshown_shot(self, room, zone, now):
         """A lights-off shot into `zone`, for the run of them its own probe hasn't shown (CS-105,
         _unshown_check). The first starts the run from the zone's own reading before it, if the zone has
@@ -4701,11 +4766,11 @@ class Controller:
 
     def _unshown_check(self, room, zone, reading, now):
         """Whether the zone's own moisture (`reading`, this pass's) has shown its run of lights-off shots
-        (CS-105). Said once, when the run has had UNSHOWN_SHOTS shots over UNSHOWN_MIN minutes or more and
-        the reading has fallen UNSHOWN_FALL_PTS under where it started, without ever rising
-        UNSHOWN_RISE_PTS off its lowest. A rise that far, or one point over where it started, answers
-        it, and the log says when, after how long and how many shots. Lights-on ends a run. The reading
-        is kept for the next shot's run (_unshown_shot)."""
+        (CS-105). Said once, when the run has had UNSHOWN_SHOTS shots, or one dryback hold shot the next
+        waits on (_hold_watch), over UNSHOWN_MIN minutes or more, and the reading has fallen
+        UNSHOWN_FALL_PTS under where it started without showing them (_shows). Showing them answers it,
+        and the log says when, after how long and how many shots. Lights-on ends a run. The reading is
+        kept for the next shot's run (_unshown_shot)."""
         try:
             self._unshown_run(room, zone, reading, now)
         except Exception as e:  # a check of what the probe shows never stops the pass
@@ -4724,14 +4789,17 @@ class Controller:
         if reading is None:
             return
         run["low"] = min(run["low"], reading)
-        if reading >= run["low"] + UNSHOWN_RISE_PTS or reading >= run["start"] + 1.0:
+        if _shows(run["start"], run["low"], reading):
             runs.pop(zone, None)
             if run["said"]:
                 hours = (now - run["first"]).total_seconds() / 3600.0
-                self._say(room, zone, f"moisture rising again, at {round(reading, 1):g}%, {hours:.1f} h and "
-                                      f"{run['shots']} shots after the first it didn't show (CS-105)")
+                self._say(room, zone, f"moisture rising again, at {round(reading, 1):g}%, {hours:.1f} h "
+                                      + ("after the shot it didn't show" if run["shots"] == 1 else
+                                         f"and {run['shots']} shots after the first it didn't show")
+                                      + " (CS-105)")
             return
-        if (not run["said"] and run["shots"] >= UNSHOWN_SHOTS
+        waiting = zone in (getattr(room, "_hold_wait", None) or {})  # its dryback hold waits on this run
+        if (not run["said"] and (run["shots"] >= UNSHOWN_SHOTS or waiting)
                 and (now - run["first"]).total_seconds() / 60.0 >= UNSHOWN_MIN
                 and reading <= run["start"] - UNSHOWN_FALL_PTS):
             run["said"] = self._alert(
@@ -4744,20 +4812,21 @@ class Controller:
             )
 
     def _unshown_words(self, room, zone, run, reading):
-        """CS-105 in words: the zone's run of shots, what its moisture did, why the shots add up, and what
-        to check. In a room on one valve every zone has had them."""
+        """CS-105 in words: the zone's run of shots, what its moisture did, what waits for the reading and
+        what doesn't, and what to check. In a room on one valve every zone has had them."""
         group = self._valve_group(room)
         shared = bool(group) and zone in group and len(group) > 1
+        count = "1 shot" if run["shots"] == 1 else f"{run['shots']} shots"
         return (
-            f"{self._log_names(room)[zone]} has had {run['shots']} shots since {run['first']:%H:%M}, and "
+            f"{self._log_names(room)[zone]} has had {count} since {run['first']:%H:%M}, and "
             f"its moisture has kept falling, from {round(run['start'], 1):g}% to "
             f"{round(reading, 1):g}%. With the lights off, plants drink little, so the water isn't "
-            "reaching its probe, or is taking hours to. Until the reading rises, each shot is followed by "
-            "another once the time between P3 shots has passed, so they add up"
+            "reaching its probe, or is taking hours to. Until the reading rises, the next dryback hold shot "
+            "waits for it, but rescue shots don't. Under the rescue level, one follows another once the "
+            "time between P3 shots has passed, so they add up"
             + (", and every zone on its valve gets them too." if shared else ".")
             + " Check the probe is pushed firmly into the substrate, a few centimetres from a dripper, and "
-            "that the dripper on that plant runs. Watering carries on as set. This notification stays "
-            "until you dismiss it."
+            "that the dripper on that plant runs. This notification stays until you dismiss it."
         )
 
     # ---------- hardware (sync; this process does one thing) ----------
@@ -6051,6 +6120,8 @@ class Controller:
             readings = (vwc, ec)
             self._group_peak(room, group, own)
             dryback = self._group_dryback(room, group, own)
+            for zone in group:  # whether each zone's own probe has shown the hold shot it waits on
+                self._hold_watch(room, zone, own.get(zone, (None, None))[0], now)
             self._report_unread_zones(room, own, still, now)
         for zone in room.zones:
             st = room.state[zone]
@@ -6119,6 +6190,8 @@ class Controller:
                     st["daily_vol"], st["shots"], st["peak"] = 0.0, 0, snap.vwc
                     if group:
                         self._restart_own_peaks(room, own)
+                    for mate in group or (zone,):  # a hold shot still waiting to show is the night's
+                        (getattr(room, "_hold_wait", None) or {}).pop(mate, None)
                     st["ec_offset"], st["last_ec_steer"] = 0.0, None
                     st["last_daily_reset"] = self._grow_day_start(room, now)
                     room._vmax_wetup[zone] = []  # fresh wet-up curve for today's ramp
@@ -6283,6 +6356,7 @@ class Controller:
                     decisions[zone] = (fire, size, reason)
                 else:
                     block = self._reservoir_block(room, zone, size)
+            shot_before = room.state[zone].get("last_shot")
             acted = self._act_zone(
                 room,
                 zone,
@@ -6295,6 +6369,9 @@ class Controller:
             )
             if acted is not None:  # held back at the daily budget after all: publish what happened
                 fire, size, reason = decisions[zone] = acted
+            if (fire and not block and getattr(reason, "kind", None) == "p3_hold" and zone in snaps
+                    and room.state[zone].get("last_shot") != shot_before):  # delivered, so counted
+                self._hold_shot(room, zone, snaps[zone], now)
             if fire and not block:
                 room._drawn_l += self._shot_litres(room, zone, size)
             snap = snaps.get(zone)

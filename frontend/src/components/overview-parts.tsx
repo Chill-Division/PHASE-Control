@@ -695,11 +695,14 @@ function predictedShot(
   return `${what} (predicted)`;
 }
 /** P3's next shot as decide() fires them: the rescue first, under its level or whenever the rescue
- * level is at or over where the dryback ends, else the shot holding the dryback. */
+ * level is at or over where the dryback ends, else the shot holding the dryback. A hold shot whose
+ * last one hasn't shown on its probe yet waits for it, with no time to give: the rescue, which never
+ * waits, is the one to say. */
 function p3Rule(
   hold: WaitingCondition | undefined,
   rescue: WaitingCondition | undefined,
 ): WaitingCondition | undefined {
+  if (hold?.unshown) return rescue;
   if (!hold || !rescue) return hold ?? rescue;
   const under =
     typeof rescue.now === "number" && typeof rescue.value === "number" && rescue.now < rescue.value;
@@ -834,8 +837,16 @@ export function comingUp(lanes: Lane[], day: GrowDay, now: number, shared = fals
     // stopped or held. A next shot timed from today's readings stands for the projection's first,
     // and a top-up it draws as shots minutes apart (the controller waits between them) is one.
     if (!lane.stopped && next.basis !== "held") {
+      // The projection holds the dryback as if each hold shot showed at once. While the controller
+      // says the last one hasn't, the next waits for it: no hold shots to predict.
+      const unshown = lane.zone.waiting?.conditions.some(
+        (item) => item.rule === "p3_hold" && item.unshown,
+      );
       const ahead = (lane.projection?.shots ?? []).filter(
-        (shot) => shot.time > now && shot.time < day.end,
+        (shot) =>
+          shot.time > now &&
+          shot.time < day.end &&
+          !(unshown && shot.phase === "P3" && !shot.emergency),
       );
       let ramp = lane.p1Shots,
         previous: number | null = live;

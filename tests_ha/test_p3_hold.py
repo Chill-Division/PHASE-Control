@@ -7,7 +7,7 @@ mode's dryback target, the rescue shot size and P2's time between shots, read fr
 numbers, and what it publishes (the zone's next condition and its label) lands in Home Assistant.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from conftest import switch_calls
 from test_real_flow import VALVE
@@ -19,6 +19,7 @@ ARMED = (
     "switch.crop_steering_zone_1_enabled",
 )
 WAITING = "sensor.crop_steering_zone_1_waiting_for_app"
+VWC = "sensor.crop_steering_vwc_zone_1"
 STATUS = "sensor.crop_steering_zone_1_status_app"
 
 
@@ -81,3 +82,44 @@ async def test_a_zone_above_its_dryback_target_is_left_to_dry(hass, controller_f
     fake.calls.clear()
     c.loop_once(datetime.now())
     assert switch_calls(fake) == []
+
+
+async def test_the_next_hold_shot_waits_until_the_probe_shows_the_last(hass, controller_for):
+    """GT1, 9 Dec 2026: GT1-AT's probe showed none of the night's hold shots for over 4 hours, and 11 went
+    in before it rose. The next hold shot waits for the probe now, and what it waits for lands in Home
+    Assistant beside the condition."""
+    await _install(hass)
+    await _night(hass)
+    for mode in ("vegetative", "generative"):
+        await _set(hass, f"number.crop_steering_zone_1_{mode}_dryback_target", 30)
+    c, fake, _clock = controller_for({"enable_flag": KILL})
+    room = c.rooms[0]
+    for switch in ARMED:
+        fake.set_state(switch, "on")
+    c.loop_once(datetime.now())
+    room.state[1].update(phase="P3", peak=70.0, last_shot=None)
+    fake.calls.clear()
+    c.loop_once(datetime.now())
+    assert switch_calls(fake) == [("turn_on", VALVE), ("turn_off", VALVE)]
+
+    def reads(vwc):
+        stamp = datetime.now(timezone.utc).isoformat()
+        fake.set_state(VWC, str(vwc), {"unit_of_measurement": "%"}, last_updated=stamp)
+
+    # Long past the time between shots, still under the line and the probe has shown nothing.
+    room.state[1]["last_shot"] -= timedelta(hours=2)
+    reads(40.5)
+    fake.calls.clear()
+    c.loop_once(datetime.now())
+    assert switch_calls(fake) == []
+    for entity_id, (state, attributes) in fake.sets.items():
+        hass.states.async_set(entity_id, state, attributes)
+    await hass.async_block_till_done()
+    hold = next(item for item in hass.states.get(WAITING).attributes["conditions"] if item["rule"] == "p3_hold")
+    assert hold["unshown"] is True and hold["unshown_from"] == 41
+    assert datetime.fromisoformat(hold["unshown_at"])  # when that shot went in, a real time
+    # 2 points off its lowest: shown, and the next hold shot comes.
+    reads(42.5)
+    fake.calls.clear()
+    c.loop_once(datetime.now())
+    assert switch_calls(fake) == [("turn_on", VALVE), ("turn_off", VALVE)]

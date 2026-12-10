@@ -24,6 +24,11 @@ export interface WaitingCondition {
    * dryback, whose reading and own peak they go by (each zone dries back from its own), and its name. */
   zone?: number;
   zone_name?: string;
+  /** p3_hold: the last hold shot hasn't shown on the probe it went by, and the next waits for it,
+   * however long that takes: when that shot went in, and what the probe read then. */
+  unshown?: boolean;
+  unshown_at?: string;
+  unshown_from?: number;
   /** blind_timer: a zone without a moisture reading, watered on a timer: how often its shots come. */
   every_min?: number;
   /** P1's additional runoff, % of the substrate (p1_runoff, and p1_done with it on): the setting,
@@ -227,12 +232,24 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
     const dryback =
       `the ${n(hold?.dryback ?? NaN)}% dryback` +
       (hold?.peak ? ` from ${hold.zone_name ? "its own" : "the"} ${n(hold.peak)}% peak` : "");
+    let held: string | null = null;
+    if (hold?.unshown) {
+      // A hold shot its probe hasn't shown yet holds the next one back, however long that takes.
+      const since = Date.parse(hold.unshown_at ?? "");
+      const shown = `once ${hold.zone_name ? `${hold.zone_name}'s` : "its"} probe shows the ${
+        Number.isFinite(since) ? clock(since) : "last"
+      } one`;
+      const under = hold.now !== null && hold.now !== undefined && hold.now < (hold.value ?? 0);
+      held = under
+        ? `shot ${shown} (${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`
+        : `shot when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${shown}, ${dryback}`;
+    } else if (hold) {
+      held = below
+        ? `shot at ${wait} (${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`
+        : `shot when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${dryback}`;
+    }
     return [
-      hold
-        ? below
-          ? `shot at ${wait} (${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`
-          : `shot when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${dryback}`
-        : null,
+      held,
       // The reading is said once: with the hold, beside it.
       rescue
         ? rescuing

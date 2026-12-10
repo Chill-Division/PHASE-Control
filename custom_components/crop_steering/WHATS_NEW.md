@@ -26,7 +26,7 @@ version being released.
 - We found and fixed a bug in the relearn calculations that could set a zone's Peak target far too low. Relearn peak now learns from the next whole ramp.
 - Additional runoff (%) on the P1 card keeps the morning ramp going past its peak until that much more water, as a share of the pot, has run through.
 - The morning dryback now runs every day, not only with Auto setpoints on. It ends early, and the ramp starts, the moment a zone is under its rescue level.
-- A new alert says when a zone's moisture keeps falling through its overnight shots, so a probe or dripper out of place shows up the first night.
+- Dryback hold shots now wait until the probe shows the last one, and a new alert says when a zone's moisture keeps falling after its overnight shots.
 - Overhauled tech debt and improved the accuracy of tooltips, alerts and status lines. On a phone, Home Assistant’s menu is now the ☰ button at the top left.
 
 ## 1.11.1 - 2026-12-06
