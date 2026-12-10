@@ -6,6 +6,7 @@
 - Overnight, a dryback hold shot now waits until the probe shows the last one, however long that takes, so shots a slow probe can't see yet don't add up. In one room up to 11 went in before its probe showed the first. Rescue shots never wait. With the lights off, a zone whose own moisture keeps falling for an hour after a hold shot, or through 4 shots, is said in a notification (CS-105), once a night.
 - In a room whose zones share one valve, each zone's own dryback line now holds by day as well as overnight, so a zone that dries back faster than the others no longer starts the night under its line and gets watered back up.
 - On a phone, Home Assistant’s menu is the ☰ button at the top left of every page of the dashboard, not under More.
+- When the integration and this app report different versions for 30 minutes, Home Assistant gets a notification (CS-406) saying which one to update, once for each pair of versions. It goes by itself once they match.
 - Overhauled tech debt and improved the accuracy of tooltips and notifications. Each notification and card now says what the controller does and when, the dashboard's status line says when a room is between shots, a round of smaller fixes came with it, and rooms switched off and zones without an EC probe no longer raise notifications they don't need.
 
 # 1.11.1

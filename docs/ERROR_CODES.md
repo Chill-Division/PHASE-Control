@@ -58,6 +58,7 @@ reported.
 | [CS-403](#cs-403) | Lights hours now come from the integration | Information | Notification |
 | [CS-404](#cs-404) | Automatic targets paused | Warning | Notification |
 | [CS-405](#cs-405) | Timezone mismatch, the day may be shifted | Warning | Notification |
+| [CS-406](#cs-406) | Integration and controller app versions don't match | Warning | Notification |
 | [CS-501](#cs-501) | Much less water than the other zones | Information | Notification |
 | [CS-601](#cs-601) | Kill switch helper missing | Critical | Repairs card |
 | [CS-602](#cs-602) | Engine not running | Warning | Repairs card |
@@ -654,6 +655,26 @@ reported.
 
 - Update, or rebuild, the controller app, then restart it.
 - Check Home Assistant's time zone under Settings → System → General, then restart the controller app so it checks again.
+
+<a id="cs-406"></a>
+
+### CS-406: Integration and controller app versions don't match
+
+*Warning · Notification*
+
+**What it means.** The PHASE Control integration and the PHASE Controller app report different versions. They're released as a pair, one version number for both. Until they match, a setting the newer half added may do nothing, and the dashboard may describe the controller wrongly. The notification comes once they have differed for 30 minutes, so updating one and then the other doesn't raise it. It names the half that's behind and both version numbers, and it goes by itself once they match.
+
+**Watering meanwhile.** Carries on as set. A setting only the newer half knows is read with a built-in value, or not at all.
+
+**Likely causes**
+
+- One half was updated and the other wasn't.
+- The integration was updated, but Home Assistant hasn't been restarted since, so the old integration still runs.
+
+**Suggested fixes**
+
+- Update the half that's behind in Settings → Updates. The integration is PHASE Control, and the app is PHASE Controller.
+- Restart Home Assistant after updating the integration.
 
 ## Checks across zones (CS-5xx)
 

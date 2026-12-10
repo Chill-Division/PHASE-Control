@@ -313,7 +313,8 @@ def zone_items(zones, reservoir_held=False):
 
 def version_item(integration, controller):
     """The integration and the controller report different versions: a Warning (the dashboard's
-    versionNotice), None while they match or either reports none."""
+    versionNotice), None while they match or either reports none. The words of the card's item and
+    of CS-406, the notification the controller raises once they have stayed apart, without its code."""
     if not integration or not controller or integration == controller:
         return None
 
@@ -330,14 +331,18 @@ def version_item(integration, controller):
         behind = "integration" if ours < theirs else "controller"
     title = {"integration": "Integration out of date", "controller": "Controller app out of date",
              "unknown": "Integration and controller app don't match"}[behind]
-    fix = {
-        "integration": "Update PHASE Control in Settings → Updates and restart Home Assistant.",
-        "controller": "Update the PHASE Controller app in Settings → Updates.",
-        "unknown": "Update both to the same version in Settings → Updates, then restart Home Assistant.",
+    fix = {  # the dashboard's VERSION_FIX
+        "integration": "Update PHASE Control in Settings → Updates and restart Home Assistant. A downloaded "
+                       "update only runs once Home Assistant restarts.",
+        "controller": "Update the PHASE Controller app in Settings → Updates. Restarting the app alone keeps "
+                      "the old version.",
+        "unknown": "Update both to the same version in Settings → Updates, and restart Home Assistant after "
+                   "updating the integration.",
     }[behind]
     return {"severity": "warning", "title": title,
-            "detail": f"The integration is {integration} and the controller app is {controller}. "
-                      f"It doesn't stop watering. {fix}"}
+            "detail": f"The integration is {integration} and the controller app is {controller}. They're "
+                      "released as a pair, and until they match, a newer setting may do nothing and the "
+                      f"dashboard may describe the controller wrongly. It doesn't stop watering. {fix}"}
 
 
 def needs_you(*, zones, room_active=True, hardware_fault=None, reservoir_hold=None, strategy_error=None,
@@ -387,5 +392,5 @@ def needs_you(*, zones, room_active=True, hardware_fault=None, reservoir_hold=No
                                 "Stock tanks."})
     version = version_item(*versions)
     if version:
-        items.append(version)
+        items.append({**version, "title": f"{version['title']} (CS-406)"})
     return sorted(items, key=lambda item: SEVERITY_RANK[item["severity"]])

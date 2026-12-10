@@ -350,7 +350,7 @@ try {
       // The app updated first, as on the GT site on 22 Nov 2026: the integration is behind.
       beat.attributes = { ...beat.attributes, controller_version: "1.9.2" };
       await refresh();
-      await visible(notice.getByText("Integration out of date", { exact: true }));
+      await visible(notice.getByText("Integration out of date (CS-406)", { exact: true }));
       beat.attributes = { ...beat.attributes, controller_version: "1.9.1" };
       await refresh();
       await notice.waitFor({ state: "detached" });

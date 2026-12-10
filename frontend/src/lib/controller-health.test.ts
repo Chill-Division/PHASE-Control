@@ -1240,7 +1240,7 @@ describe("integration and controller versions", () => {
     expect(notice(paired("1.9.0", "1.9.1"))).toEqual({
       id: "room:-versions",
       severity: "warning",
-      title: "Integration out of date",
+      title: "Integration out of date (CS-406)",
       detail:
         "The integration is 1.9.0 and the controller app is 1.9.1. They're released as a pair, and until they match, a newer setting may do nothing and this page may describe the controller wrongly. It doesn't stop watering. Update PHASE Control in Settings → Updates and restart Home Assistant. A downloaded update only runs once Home Assistant restarts.",
     });
@@ -1248,18 +1248,18 @@ describe("integration and controller versions", () => {
   it("names the controller app when it is behind", () => {
     expect(notice(paired("1.9.1", "1.9.0"))).toMatchObject({
       severity: "warning",
-      title: "Controller app out of date",
+      title: "Controller app out of date (CS-406)",
     });
     expect(notice(paired("1.9.1", "1.9.0"))!.detail).toMatch(
       /^The integration is 1\.9\.1 and the controller app is 1\.9\.0\. .* Update the PHASE Controller app in Settings → Updates\. Restarting the app alone keeps the old version\.$/,
     );
   });
   it("puts the numbers in order part by part, and a version the other can't be ordered with is only different", () => {
-    expect(notice(paired("1.10.0", "1.9.1"))!.title).toBe("Controller app out of date");
-    expect(notice(paired("1.9", "1.10.0"))!.title).toBe("Integration out of date");
+    expect(notice(paired("1.10.0", "1.9.1"))!.title).toBe("Controller app out of date (CS-406)");
+    expect(notice(paired("1.9", "1.10.0"))!.title).toBe("Integration out of date (CS-406)");
     expect(notice(paired("1.9", "1.9.0"))).toBeUndefined();
     expect(notice(paired("1.9.1", "1.9.1-dev"))).toMatchObject({
-      title: "Integration and controller app don't match",
+      title: "Integration and controller app don't match (CS-406)",
     });
     expect(notice(paired("1.9.1", "1.9.1-dev"))!.detail).toMatch(
       /Update both to the same version in Settings → Updates, and restart Home Assistant after updating the integration\.$/,
@@ -1286,7 +1286,7 @@ describe("integration and controller versions", () => {
     expect(view(states).alerts.map((alert) => [alert.severity, alert.title])).toEqual([
       ["critical", "Watering stopped: a pump or valve didn’t switch off (CS-301)"],
       ["warning", "Zone 1: sensor data unavailable"],
-      ["warning", "Integration out of date"],
+      ["warning", "Integration out of date (CS-406)"],
     ]);
     const off = paired("1.9.0", "1.9.1");
     off["switch.crop_steering_room_active"] = entity("switch.crop_steering_room_active", "off");

@@ -64,3 +64,83 @@ def test_the_integrations_version_in_the_descriptor_does_not_touch_the_setup_fin
     later = controller.Controller._setup_fingerprint({**attrs, "integration_version": "3.0.0"}, room)
     assert before == after == later
     assert "integration_version" not in json.loads(after)
+
+
+# CS-406: the two halves report different versions, said as a notification as well as on the cards.
+class _Clock(controller.datetime):
+    instant = None
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.instant.replace(tzinfo=tz) if tz else cls.instant
+
+
+def _apart(monkeypatch, integration="1.11.1", ours="1.12.0"):
+    """One room whose integration reports `integration`, this app `ours`, at 14:00."""
+    monkeypatch.setattr(controller, "CONTROLLER_VERSION", ours)
+    monkeypatch.setattr(controller, "datetime", _Clock)
+    _Clock.instant = _Clock(2026, 12, 10, 14, 0)
+    c, fake = _build({"enable_flag": KILL}, states={
+        "sensor.crop_steering_engine_config": ("ok", _desc(enable_flag=KILL, integration_version=integration)),
+        KILL: ("on", {}),
+    })
+    return c, fake, c.rooms[0]
+
+
+def _at(c, room, minutes):
+    _Clock.instant = _Clock(2026, 12, 10, 14, 0) + controller.timedelta(minutes=minutes)
+    c._publish_needs_you(room, {}, "on")
+
+
+def _notes(fake, service="create"):
+    return [d for dom, svc, d in fake.calls
+            if (dom, svc) == ("persistent_notification", service) and d.get("notification_id") == "f2_versions"]
+
+
+def test_versions_apart_for_30_minutes_are_said_once_and_go_once_they_match(monkeypatch):
+    c, fake, room = _apart(monkeypatch)
+    for minute in (0, 10, 29):
+        _at(c, room, minute)
+    assert _notes(fake) == []  # updating one half and then the other raises nothing
+    _at(c, room, 30)
+    (note,) = _notes(fake)
+    assert note["title"] == "Integration out of date (CS-406)"
+    assert note["message"].startswith(
+        "The integration is 1.11.1 and the controller app is 1.12.0. They're released as a pair, and until "
+        "they match, a newer setting may do nothing and the dashboard may describe the controller wrongly. "
+        "It doesn't stop watering. Update PHASE Control in Settings → Updates and restart Home Assistant.")
+    assert "Code CS-406." in note["message"]
+    # Once, not every half hour: it stays until it is dismissed or they match.
+    for minute in (61, 120, 300):
+        _at(c, room, minute)
+    assert len(_notes(fake)) == 1
+    # The integration is updated and Home Assistant restarted: it goes.
+    room_desc = fake.states["sensor.crop_steering_engine_config"]
+    fake.set_state("sensor.crop_steering_engine_config", room_desc[0], {**room_desc[1], "integration_version": "1.12.0"})
+    _at(c, room, 301)
+    assert len(_notes(fake, "dismiss")) == 1
+    _at(c, room, 302)
+    assert len(_notes(fake, "dismiss")) == 1  # once
+
+
+def test_the_card_names_the_code_and_says_which_half_is_behind(monkeypatch):
+    import cards
+    (item,) = cards.needs_you(zones=[], versions=("1.12.0", "1.11.1"))
+    assert (item["severity"], item["title"]) == ("warning", "Controller app out of date (CS-406)")
+    # The notification says the same, from the room's card publishing, whether the room is on or not.
+    c, fake, room = _apart(monkeypatch, integration="1.12.0", ours="1.11.1")
+    _at(c, room, 0)
+    _at(c, room, 30)
+    assert _notes(fake)[0]["title"] == "Controller app out of date (CS-406)"
+    assert "Update the PHASE Controller app in Settings → Updates." in _notes(fake)[0]["message"]
+
+
+def test_after_a_restart_one_left_up_goes_once_they_match_and_nothing_is_compared_with_unknown(monkeypatch):
+    c, fake, room = _apart(monkeypatch, integration="1.12.0", ours="1.12.0")
+    _at(c, room, 0)
+    _at(c, room, 1)
+    assert len(_notes(fake, "dismiss")) == 1 and _notes(fake) == []
+    c, fake, room = _apart(monkeypatch, integration="1.11.1", ours="unknown")
+    for minute in (0, 30, 60):
+        _at(c, room, minute)
+    assert _notes(fake) == [] and _notes(fake, "dismiss") == []

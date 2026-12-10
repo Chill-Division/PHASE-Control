@@ -310,12 +310,14 @@ export function versionNotice(roomId: string, versions: Versions): Notice | null
   return {
     id: `${roomId}-versions`,
     severity: "warning",
-    title:
+    // CS-406 is the notification the controller raises once they have stayed apart for 30 minutes.
+    title: `${
       behind === "integration"
         ? "Integration out of date"
         : behind === "controller"
           ? "Controller app out of date"
-          : "Integration and controller app don't match",
+          : "Integration and controller app don't match"
+    } (CS-406)`,
     detail: `The integration is ${versions.integration} and the controller app is ${versions.controller}. They're released as a pair, and until they match, a newer setting may do nothing and this page may describe the controller wrongly. It doesn't stop watering. ${VERSION_FIX[behind]}`,
   };
 }
