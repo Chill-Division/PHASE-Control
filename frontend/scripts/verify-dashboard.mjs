@@ -379,9 +379,18 @@ try {
     assert.equal(await last("Zone 2"), "Last pressed never");
     await chip("Zone 2").getByRole("button", { name: "Relearn peak…" }).click();
     const dialog = page.getByRole("dialog");
+    // The next ramp finds the new peak, with no target from before the press in its way.
+    assert.match(
+      (await dialog.innerText()).replace(/\s+/g, " "),
+      /that ramp’s Peak target and Full saturation go up to 100%, so it ends where its substrate stops taking water\./,
+    );
     await dialog.getByRole("button", { name: "Relearn the peak" }).click();
     await dialog.waitFor({ state: "detached" });
     assert.match(await last("Zone 2"), /^Last pressed \S.* \(<1 min ago\)$/);
+    assert.match(
+      (await chip("Zone 2").innerText()).replace(/\s+/g, " "),
+      /Learned peak relearning, from the next ramp/,
+    );
     assert.equal(await last("Zone 3"), "Last pressed never");
   });
   await check("Watching only says so, and starts steering where it says it", async () => {

@@ -18,15 +18,17 @@ import "./relearn-peak.css";
 
 // The controller acts on a press in the zone's Auto setpoints pass (_relearn_if_asked), which runs
 // only while the room is on and the zone's probe reads. A press it first sees more than
-// RELEARN_REQUEST_S (30 minutes) after it was made is noted, not acted on. The ramp's early stop is
-// Auto setpoints lowering the peak target, which it writes only when on and with no schedule running.
+// RELEARN_REQUEST_S (30 minutes) after it was made is noted, not acted on. The next ramp's Peak target
+// and Full saturation at 100% (auto_setpoints.SEEK_PCT), and its stop where the substrate is full, are
+// Auto setpoints' writes, which it makes only when on and with no schedule running. A ramp already
+// over when it acts is not judged again (auto_setpoints.relearn).
 /** What Relearn peak does, for its "?" beside the button. */
 export const RELEARN_HELP: SettingDetail = {
   what: "Forgets the peak Auto setpoints learned for this zone (how wet its substrate gets before more water just runs off). It waters nothing. Use it after a defoliation, a transplant or a probe moved, or when Auto setpoints has paused because the zone’s ramp keeps ending well under that peak.",
   when: "At the controller app’s next pass, within a minute, while the room is on and the zone’s probe reads. A press it first sees more than 30 minutes later is ignored.",
   affects:
-    "The zone’s next ramp sets its new peak. With Auto setpoints on and no schedule running, that ramp also ends where the substrate stops taking water (pressed during a ramp, at its next shots that don’t lift the moisture). How much a shot lifts the zone and how fast it dries stay learned.",
-  auto: "The zone’s Peak target, Full saturation and Maintenance trigger follow the new peak. With Auto setpoints off, or a schedule running, it still forgets the peak, and the new one is used once Auto setpoints acts again.",
+    "The zone’s next ramp sets its new peak. Pressed before or during today’s ramp, that is today’s. Pressed once it is over, it is the next morning’s, because a ramp already over may be from before the change. How much a shot lifts the zone and how fast it dries stay learned.",
+  auto: "For that ramp the zone’s Peak target and Full saturation go up to 100%, so the ramp ends where the substrate stops taking water, at two shots in a row that don’t lift the moisture. Maximum P1 shots and the daily water limit still bound it. Then those targets and the Maintenance trigger follow the new peak. Until then the zone keeps the targets it has. With Auto setpoints off, or a schedule running, the ramp keeps to the Peak target as set, and its peak is used once Auto setpoints acts again.",
 };
 
 const clock = (iso: string | null | undefined) => {
@@ -120,8 +122,10 @@ export function RelearnPeak({
               <DialogTitle>Relearn {zoneName}’s peak?</DialogTitle>
               <DialogDescription>
                 {peak === null
-                  ? `Auto setpoints hasn’t learned a peak for ${zoneName} yet, so there is nothing to forget. Its next ramp finds one as it would anyway.`
-                  : `Auto setpoints forgets the ${peak.toFixed(1)}% it learned for ${zoneName}, and the zone’s next ramp sets a new one. With Auto setpoints on and no schedule running, that ramp ends where its substrate stops taking water.`}
+                  ? `Auto setpoints hasn’t learned a peak for ${zoneName} yet, so its next ramp sets one.`
+                  : `Auto setpoints forgets the ${peak.toFixed(1)}% it learned for ${zoneName}, and the zone’s next ramp sets a new one.`}{" "}
+                With Auto setpoints on and no schedule running, that ramp’s Peak target and Full
+                saturation go up to 100%, so it ends where its substrate stops taking water.
               </DialogDescription>
             </DialogHeader>
             <p>

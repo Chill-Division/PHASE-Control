@@ -365,6 +365,7 @@ export class OperatorDemo {
                   hold_days: 0,
                   p1_outcome: "pending",
                   frozen_reason: null,
+                  relearning: true,
                 },
                 last_updated: now,
               },
