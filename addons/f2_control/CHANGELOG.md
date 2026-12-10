@@ -9,6 +9,7 @@
 - A feed plan with a dose longer than 30 minutes is no longer read as no plan at all. The batch is refused with the reason, and the reservoir's level and minimum still hold watering.
 - A room switched off raises no reservoir notification until it is switched back on. A hardware fault still says so.
 - A zone with no EC probe mapped raises no EC notification (CS-104). EC probes are optional, and it is steered by moisture alone. One whose EC probe stops reading is still reported. Pair with an integration that lists each zone's probes, or CS-104 comes as before.
+- Found and fixed a bug in the relearn calculations. Relearn peak, pressed as a ramp ended, could learn a peak far under the real one, because the shot that ended the ramp hadn't settled and didn't count. A zone with no peak to keep now waits for that shot to settle, 20 minutes after it.
 
 # 1.11.1
 

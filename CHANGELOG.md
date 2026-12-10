@@ -58,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a reading. A zone with no EC probe is now steered by moisture alone without a word. One whose EC
   probe stops reading is still reported.
 
+- **A bug in the relearn calculations, found and fixed.** Relearn peak, pressed as a ramp ended,
+  could learn a peak far under the real one and lower the Peak target with it. Auto setpoints counts
+  a shot only once it has settled, 20 minutes after it, and the shot that ended the ramp hadn't. So
+  the peak it learned was the reading from before that shot, which can be 20 points lower. A zone
+  with no peak to keep, one relearning its peak or a new zone, now waits for that shot to settle.
+
 ### 🔧 Technical notes
 
 - Engine: `ZoneParams.p1_additional_runoff` (% of the substrate, 0 = off) and
@@ -158,6 +164,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   none, takes down one raised before, and leaves its EC out of the card's needs-you list, and the
   Overview's notices leave its EC out too. An integration without `mapped` gets CS-104 as before
   (`test_no_ec_probe.py` in the app's tests and in `tests_ha`, `controller-health.test.ts`).
+- Controller: `auto_setpoints.ramp_outcome` leaves a ramp `pending` in P2 and P3 while the zone has
+  no peak (`peak` None, after `relearn` or on a new zone) and its last ramp shot is still `pending`,
+  not settled. `tick` settles it `SETTLE_MIN` (20 minutes) after it fired, or the next shot does, and
+  the ramp is judged then, with that shot in `top`. A zone with a peak is judged as its ramp ends, as
+  before, since `max(top, peak)` keeps that peak. On 9 Dec 2026, Relearn Peak pressed as GT3's ramp
+  ended at 87.3% left `top` at 65.5%, the reading before its last shot, and the Peak target went from
+  82.8% to 66.5% in two minutes. `test_auto_setpoints.py` and `test_relearn_peak.py` replay it.
 
 ## [1.11.1] - 2026-12-06
 

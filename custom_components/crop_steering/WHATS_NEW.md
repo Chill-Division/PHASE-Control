@@ -27,6 +27,7 @@ version being released.
 - On a phone, Home Assistant’s menu is the ☰ button at the top left of every page, not under More.
 - The morning dryback now runs every day, not only with Auto setpoints on. Only a zone under its rescue level is watered at lights-on.
 - Help texts, alerts and cards now say exactly what the controller does, and when.
+- We found and fixed a bug that could make Relearn peak, pressed as a ramp ended, learn a peak far below the real one.
 - Bug fixes and improvements.
 
 ## 1.11.1 - 2026-12-06

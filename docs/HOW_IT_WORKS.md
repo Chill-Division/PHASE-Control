@@ -172,7 +172,9 @@ judged once it is over: one that ended well under a peak the zone has reached be
 the reading, looks like a delivery or probe problem. Nothing is learned or changed, and the zone's
 Auto line says to check the dripper, line and probe. Flat shots partway through a ramp are not judged
 on their own: water can take half an hour to reach a probe, and a ramp can sit flat for a few shots
-before it climbs again.
+before it climbs again. A zone with no peak yet, a new one or one relearning its peak, is judged once
+the ramp's last shot has settled, 20 minutes after it. Its new peak is the ramp's highest settled
+reading, so that shot counts.
 
 ### How it plans the day
 
