@@ -25,6 +25,7 @@ version being released.
 
 - Relearn peak now checks the peak it finds over two more ramp shots, so a probe the water reaches late can't set it far too low.
 - A relearn's ramp shots now go in at full size, whatever the root-zone EC reads.
+- Overnight, a dryback hold shot waits at most 2 hours for the probe to show the last one, so a slow probe no longer stops the night's hold shots.
 - Bug fixes and improvements.
 
 ## 1.12.0 - 2026-12-10

@@ -118,6 +118,9 @@ async def test_the_next_hold_shot_waits_until_the_probe_shows_the_last(hass, con
     hold = next(item for item in hass.states.get(WAITING).attributes["conditions"] if item["rule"] == "p3_hold")
     assert hold["unshown"] is True and hold["unshown_from"] == 41
     assert datetime.fromisoformat(hold["unshown_at"])  # when that shot went in, a real time
+    # And when the wait ends, the probe or not: 2 hours on.
+    waited = datetime.fromisoformat(hold["unshown_until"]) - datetime.fromisoformat(hold["unshown_at"])
+    assert waited == timedelta(hours=2)
     # 2 points off its lowest: shown, and the next hold shot comes.
     reads(42.5)
     fake.calls.clear()

@@ -113,10 +113,13 @@ low would get another shot each minute until the water arrived. Set it longer th
 show on your probes.
 
 A hold shot also waits until the probe has shown the last one, by rising 2 points from its lowest
-reading since, or a point over where it was, however long that takes. In a room whose zones share one
+reading since, or a point over where it was, for up to 2 hours. In a room whose zones share one
 valve, that is the probe of the zone the last hold shot was for. So no hold shot goes in on top of one
 the probe can't see yet. One probe took over 4 hours to show a night's first hold shot, and 11 had
-gone in before it rose. A rescue shot never waits for that.
+gone in before it rose. Another showed none all night, and with nothing more after its first the zone
+dried to near its rescue level by morning. So after 2 hours the next may go in anyway, and a zone
+whose probe shows none gets one every 2 hours at most. The dashboard's Next says when. A rescue shot
+never waits for that.
 
 Lights-off ends P1 and P2 straight away: no zone carries a half-finished ramp into the night.
 
@@ -383,7 +386,8 @@ They were rescue shots, under the rescue level. Each waits **Time between P3 sho
 one, then moisture is read again, and a zone still under the level gets another. If your probes take
 longer than that to show a shot, the next one fires before the first has registered and the zone
 overshoots. Set the time longer than a shot takes to show, or make the **Rescue shot size** smaller.
-Hold shots don't stack like that, because each waits for the probe to show the last.
+Hold shots don't stack like that, because each waits for the probe to show the last, for up to 2
+hours.
 
 **Why did the maintenance trigger jump during the day?**
 With Auto setpoints on it rises as P2 begins (in steps of up to 10 points a minute) and drops again at

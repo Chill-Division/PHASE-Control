@@ -1402,19 +1402,22 @@ function underLevels(
       const shot =
         rule === "p3_emergency" ? "rescue shot" : rule === "p1_ramp" ? "ramp shot" : "shot";
       const at = item.in_min ? waiting.at + item.in_min * 60_000 : null;
-      // A dryback hold shot its probe hasn't shown yet holds the next one back, with no time to give.
+      // A dryback hold shot its probe hasn't shown yet holds the next one back, until the wait ends
+      // (`unshown_until`). A controller from before that limit gives no time to give.
       const since =
         (rule === "p3_hold" || rule === "p2_hold") && item.unshown
           ? Date.parse(item.unshown_at ?? "")
           : null;
+      const until = since !== null ? Date.parse(item.unshown_until ?? "") : NaN;
+      const ends = Number.isFinite(until);
       return [
         {
-          at: at ?? waiting.at,
-          timed: since === null && at !== null,
+          at: ends ? Math.max(until, at ?? waiting.at) : (at ?? waiting.at),
+          timed: ends || (since === null && at !== null),
           text:
             `${who} reads ${pct(item.now)}, under ${level(item, n)}.` +
             (since !== null
-              ? ` The next ${shot} waits until its probe shows the ${Number.isFinite(since) ? clock(since) : "last"} one.`
+              ? ` The next ${shot} waits until its probe shows the ${Number.isFinite(since) ? clock(since) : "last"} one${ends ? `, or until ${clock(until)}` : ""}.`
               : at === null
                 ? ""
                 : ` The next ${shot} is at ${clock(at)}.`),

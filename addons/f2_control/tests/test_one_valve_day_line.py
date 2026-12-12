@@ -76,10 +76,10 @@ def test_a_responsive_probe_is_held_at_its_line_all_afternoon_and_the_night_has_
     assert room.state[1]["phase"] == "P3" and len(night) <= 1
 
 
-def test_a_slow_probe_gets_one_shot_until_it_shows_it(monkeypatch):
+def test_a_slow_probe_gets_one_shot_until_it_shows_it_or_2_hours_pass(monkeypatch):
     c, fake, room = _afternoon(monkeypatch)
     shots = []
-    for minute in range(0, 121):
+    for minute in range(0, 120):
         before = len(fake.calls)
         _pass(c, fake, room, minute, (67.5 - 0.05 * minute, 80.0, 80.0))
         if _fired(fake, before):
@@ -88,6 +88,9 @@ def test_a_slow_probe_gets_one_shot_until_it_shows_it(monkeypatch):
     waiting = fake.sets["sensor.crop_steering_zone_1_waiting_for_app"][1]["conditions"]
     line = next(item for item in waiting if item["rule"] == "p2_hold")
     assert line["unshown"] is True and line["unshown_from"] == 67.5 and line["zone_name"] == "Zone 1"
+    before = len(fake.calls)
+    _pass(c, fake, room, 120, (61.5, 80.0, 80.0))  # 2 hours on and still not shown, so the next goes in
+    assert _fired(fake, before)
 
 
 def test_zones_each_on_their_own_valve_keep_p2_as_it_was(monkeypatch):

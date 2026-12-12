@@ -62,15 +62,15 @@ def test_gt1_a_zone_falling_through_its_shots_is_said_once_with_its_valve_mates(
         _pass(c, fake, room, minute, (52.6 - 0.02 * minute, 70.0 + minute * 0.05, 70.0))
         if _shot(fake, before):
             shots.append(minute)
-    # One dryback hold shot: zone 1's probe never shows it, and the next waits for it to.
-    assert shots == [0]
+    # Zone 1's probe never shows its dryback hold shots, so the next waits 2 hours for each.
+    assert shots == [0, 120]
     said = _created(fake)
     assert len(said) == 1  # once, not every pass or every shot
     note = said[0]
     assert note["title"] == "Zone 1: moisture not rising after shots (CS-105)"
     assert note["message"].startswith(
         "Zone 1 has had 1 shot since 23:00, and its moisture has kept falling, from 52.6% to 51.4%.")
-    assert "the next dryback hold shot waits for it, but rescue shots don't." in note["message"]
+    assert "the next dryback hold shot waits for it, for up to 2 hours, but rescue shots don't." in note["message"]
     assert "and every zone on its valve gets them too." in note["message"]
     assert "Code CS-105." in note["message"]
     # Said an hour on: one shot, the next waiting on it, and 1.2 points down.

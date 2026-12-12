@@ -356,6 +356,10 @@ describe("saying what a zone waits for", () => {
     expect(say({ ...hold, now: 70.2 })).toBe(
       "shot when GT1-AT's VWC < 67.97% (now 70.2%), once GT1-AT's probe shows the 05:00 one, the 30% dryback from its own 97.1% peak · rescue shot if VWC < 48% · P0 at 17:36",
     );
+    // A controller that ends the wait 2 hours on says when.
+    expect(say({ ...hold, unshown_until: "2026-09-27T07:00:00+00:00" })).toBe(
+      "shot once GT1-AT's probe shows the 05:00 one or at 07:00 (GT1-AT's VWC 52.9% under 67.97%, the 30% dryback from its own 97.1% peak) · rescue shot if VWC < 48% · P0 at 17:36",
+    );
     // On a zone's own valve, its own probe; and without the time, the last one.
     const { zone: _zone, zone_name: _name, unshown_at: _at, ...own } = hold;
     expect(say({ ...own, peak: 86.5 })).toBe(

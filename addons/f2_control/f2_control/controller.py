@@ -413,7 +413,7 @@ def _local_clock(stamp):
 def _hold_words(hold, shot, when, test, reading, whose):
     """A dryback hold's next shot in next_text's words (`shot`: what to call it), or None without one:
     its level, which dryback from which peak, and what it waits for, the time between shots or the
-    probe showing the last one (`unshown`), however long that takes."""
+    probe showing the last one (`unshown`), until HOLD_WAIT_MAX_MIN after it (`unshown_until`)."""
     if not hold:
         return None
     # Which dryback, from which peak: never a dryback from the reading beside it.
@@ -424,7 +424,9 @@ def _hold_words(hold, shot, when, test, reading, whose):
     level = f"({whose(hold)} {_num(hold.get('now'))}% under {_num(hold.get('value'))}%, {dryback})"
     if hold.get("unshown"):
         probe = f"{mine}'s probe" if mine else "its probe"
-        shown = f"once {probe} shows the {_local_clock(hold.get('unshown_at')) or 'last'} one"
+        until = _local_clock(hold.get("unshown_until"))
+        shown = (f"once {probe} shows the {_local_clock(hold.get('unshown_at')) or 'last'} one"
+                 + (f" or at {until}" if until else ""))
         return (f"{shot} {shown} {level}" if under
                 else f"{shot} when {test(hold, '%', whose(hold))}{reading(hold, '%')}, {shown}, {dryback}")
     wait = when(hold)  # under its level, it may still wait out the time between shots
@@ -594,6 +596,12 @@ UNSHOWN_FALL_PTS = 1.0  # how far under its reading at the first shot the zone h
 UNSHOWN_RISE_PTS = 2.0  # a rise this far off the run's lowest reading answers it, as one over its first does
 UNSHOWN_GAP_MIN = 120  # a longer wait for the next shot ends the run
 UNSHOWN_ROOM_PTS = 10.0  # how far under its peak of the day a zone has room for a shot to show
+# The longest the next dryback hold shot waits for the probe to show the last one (_hold_watch). A probe
+# the water reaches only once the cube is nearly full may never show one hold shot. On the night of
+# 11 Dec 2026 neither of GT1's probes rose after its one 4% hold shot at 23:43, and with nothing after it
+# GT1-AT dried from 61.9% to 49.4% by lights-on. So the next may go in once this has passed, one every
+# HOLD_WAIT_MAX_MIN at most while none shows, instead of stacking or stopping.
+HOLD_WAIT_MAX_MIN = 120
 
 
 def _shows(start, low, reading):
@@ -4315,6 +4323,9 @@ class Controller:
             if wait is not None:  # the hold shot its probe has yet to show: when, and from what reading
                 item["unshown_at"] = wait["at"].astimezone().isoformat(timespec="seconds")
                 item["unshown_from"] = round(wait["start"], 1)
+                # When the next may go in anyway, the probe or not (_hold_watch).
+                until = wait["at"] + timedelta(minutes=HOLD_WAIT_MAX_MIN)
+                item["unshown_until"] = until.astimezone().isoformat(timespec="seconds")
         # Kept for the vitals notification's "Next:" lines (_maybe_notify).
         if getattr(room, "_waiting", None) is None:
             room._waiting = {}
@@ -4789,8 +4800,9 @@ class Controller:
 
     def _hold_watch(self, room, zone, reading, now):
         """Whether `zone`'s own moisture (`reading`, this pass's) has shown the dryback hold shot that
-        waits on it (_hold_shot), by the rise _shows looks for. Then the next hold shot may come, and the
-        log says when and after how long. A new day's morning dryback or ramp forgets the shot."""
+        waits on it (_hold_shot), by the rise _shows looks for, or HOLD_WAIT_MAX_MIN have passed since it
+        went in. Then the next hold shot may come, and the log says when and why. A new day's morning
+        dryback or ramp forgets the shot."""
         waits = getattr(room, "_hold_wait", None) or {}
         wait = waits.get(zone)
         if wait is None:
@@ -4798,14 +4810,18 @@ class Controller:
         if room.state[zone].get("phase") in ("P0", "P1"):
             waits.pop(zone, None)
             return
-        if reading is None:
-            return
-        wait["low"] = min(wait["low"], reading)
-        if _shows(wait["start"], wait["low"], reading):
+        if reading is not None:
+            wait["low"] = min(wait["low"], reading)
+            if _shows(wait["start"], wait["low"], reading):
+                waits.pop(zone, None)
+                hours = (now - wait["at"]).total_seconds() / 3600.0
+                self._say(room, zone, f"its probe shows the {wait['at']:%H:%M} dryback hold shot, at "
+                                      f"{round(reading, 1):g}% after {hours:.1f} h, so the next may come")
+                return
+        if (now - wait["at"]).total_seconds() >= HOLD_WAIT_MAX_MIN * 60:
             waits.pop(zone, None)
-            hours = (now - wait["at"]).total_seconds() / 3600.0
-            self._say(room, zone, f"its probe shows the {wait['at']:%H:%M} dryback hold shot, at "
-                                  f"{round(reading, 1):g}% after {hours:.1f} h, so the next may come")
+            self._say(room, zone, f"its probe hasn't shown the {wait['at']:%H:%M} dryback hold shot in "
+                                  f"{HOLD_WAIT_MAX_MIN // 60} hours, so the next may come")
 
     def _unshown_shot(self, room, zone, now):
         """A lights-off shot into `zone`, for the run of them its own probe hasn't shown (CS-105,
@@ -4885,7 +4901,7 @@ class Controller:
             f"its moisture has kept falling, from {round(run['start'], 1):g}% to "
             f"{round(reading, 1):g}%. With the lights off, plants drink little, so the water isn't "
             "reaching its probe, or is taking hours to. Until the reading rises, the next dryback hold shot "
-            "waits for it, but rescue shots don't. Under the rescue level, one follows another once the "
+            f"waits for it, for up to {HOLD_WAIT_MAX_MIN // 60} hours, but rescue shots don't. Under the rescue level, one follows another once the "
             "time between P3 shots has passed, so they add up"
             + (", and every zone on its valve gets them too." if shared else ".")
             + " Check the probe is pushed firmly into the substrate, a few centimetres from a dripper, and "

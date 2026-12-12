@@ -828,6 +828,25 @@ describe("room status line", () => {
         detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${shot.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} one.`,
       });
     });
+    it("says when the wait for the probe ends, from a controller that ends it", () => {
+      const shot = new Date(NOW - 30 * 60_000);
+      const until = new Date(shot.getTime() + 120 * 60_000);
+      const hhmm = (at: Date) => at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const waits = night(48.5, { in_min: 0 }).map((item) =>
+        item.rule === "p3_hold"
+          ? {
+              ...item,
+              unshown: true,
+              unshown_at: shot.toISOString(),
+              unshown_from: 56.7,
+              unshown_until: until.toISOString(),
+            }
+          : item,
+      );
+      expect(status(gt1(waits))).toMatchObject({
+        detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${hhmm(shot)} one, or until ${hhmm(until)}.`,
+      });
+    });
     it("by day on one valve, says the zone under its own dryback line", () => {
       const day = [
         vwc("p2_topup", 55.2, 66, { in_min: 0 }),
