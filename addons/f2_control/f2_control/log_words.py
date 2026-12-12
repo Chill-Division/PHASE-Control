@@ -274,6 +274,11 @@ _EC_UNKNOWN = ("EC unknown: base VWC watering, salt protection unverified",
 _EC_SIZED = re.compile(
     r"EC (\S+) (under half|under 0\.8x|over 1\.5x|over 1\.2x|over) the (\S+) target: (\S+)% (\w+) to (\S+)%"
 )
+# decide()'s note on a shot of a ramp relearning its peak that EC sizing would have changed, which goes in
+# as set (crop_steering_engine.ZoneParams.relearning). The log says what EC reads and why it is as set.
+_EC_AS_SET = re.compile(
+    r"EC (\S+) (under half|under 0\.8x|over 1\.5x|over 1\.2x|over) the (\S+) target: (\S+)% as set while relearning"
+)
 _EC_WHERE = {
     "under half": "under half",
     "under 0.8x": "under 0.8 times",
@@ -303,6 +308,11 @@ def shot(reason, names=None):
     if sized:
         ec, where, target, size, done, _now = sized.groups()
         said += f", {done} from {size}% because root-zone EC {ec} is {_EC_WHERE[where]} its {target} target"
+    as_set = _EC_AS_SET.search(text)
+    if as_set:
+        ec, where, target, _size = as_set.groups()
+        said += (f", at the size set because the ramp is relearning its peak, though root-zone EC {ec} is "
+                 f"{_EC_WHERE[where]} its {target} target")
     if any(note in text for note in _EC_UNKNOWN):
         said += ", and EC is unknown, so it waters by moisture alone"
     cut = _RESERVOIR_CUT.search(text)
@@ -358,6 +368,7 @@ def _segments(text):
         if part
         and part not in _EC_UNKNOWN
         and not _EC_SIZED.fullmatch(part)
+        and not _EC_AS_SET.fullmatch(part)
         and not _RESERVOIR_CUT.fullmatch(part)
         and not _is_transition(part)
     ]
