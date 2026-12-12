@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.12.1 - 2026-12-12
 
 - Relearn peak now checks the peak it finds over two more ramp shots, so a probe the water reaches late can't set it far too low.
 - A relearn's ramp shots now go in at full size, whatever the root-zone EC reads.
