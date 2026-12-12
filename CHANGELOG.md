@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   relearn now also waits for two more ramp shots that lift the moisture less than half a point, and
   its ramp may fire two shots past Maximum P1 shots to do it. A relearn whose ramp runs out of shots
   first learns no peak, says so, and the next morning's ramp tries again.
+- **A relearn's ramp shots go in at full size.** EC shot sizing halves ramp shots while the root-zone
+  EC reads under half the P1 EC target, and on probes that read bulk EC that is every shot. One
+  room's relearn took 14 shots over three hours that way. A ramp relearning its peak now fires its
+  shots at the size they are set to, whatever the EC reads, and its log says what EC sizing would have
+  done. Its maintenance shots afterwards are sized by EC as before.
 
 ### 🔧 Technical notes
 
@@ -39,6 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its peak".
 - Dashboard: Relearn peak's help and Maximum P1 shots' help say so. The Relearn peak help no longer
   says the daily water limit bounds the ramp, because ramp shots are exempt from it (`CAP_EXEMPT`).
+- Engine: `ZoneParams.relearning` (False unless set). With it, `decide()` sizes P1's shots as set,
+  neither halved nor raised by `ec_adjust()`, and notes what sizing would have done ("EC 1.6 under
+  half the 5 target: 6% as set while relearning"). `next_shot_size()` plans them as set and
+  `ec_sizing()` gives P1's factor as 1. P2's shots and the other EC rules are unchanged. The app's
+  vendored copy matches.
+- Controller app: `_params` sets `relearning` with the relearn's extra shots while
+  `_relearn_ramp()`. `log_words` says the note as "at the size set because the ramp is relearning its
+  peak, though root-zone EC 1.6 is under half its 5 target".
+- Dashboard: Relearn peak's help, the first P1 shot size's and the P1 EC target's help, and EC shot
+  sizing's confirm say a relearn's ramp goes in at full size.
 
 ## [1.12.0] - 2026-12-10
 
