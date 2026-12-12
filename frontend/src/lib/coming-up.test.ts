@@ -440,4 +440,59 @@ describe("Coming up", () => {
       "Rescue shot (VWC 50% is under its 52% rescue level)",
     ]);
   });
+  it("gives a hold shot waiting for its probe the time its wait ends, from a controller that ends it", () => {
+    // Since 1.12.1 the wait lasts 2 hours at most, and the controller says when it ends.
+    const night = lane("GT1", {
+      phase: "P3",
+      zone: {
+        name: "GT1",
+        phase: "P3",
+        waiting: {
+          at: NOW,
+          conditions: [
+            {
+              rule: "p3_emergency",
+              shot: true,
+              to: null,
+              metric: "vwc",
+              op: "<",
+              value: 40,
+              now: 50,
+              in_min: 0,
+            },
+            {
+              rule: "p3_hold",
+              shot: true,
+              to: null,
+              metric: "vwc",
+              op: "<",
+              value: 55,
+              now: 50,
+              in_min: 0,
+              unshown: true,
+              unshown_at: new Date(NOW - 60 * 60_000).toISOString(),
+              unshown_until: new Date(at(11.5)).toISOString(),
+            },
+          ],
+          ecSizing: null,
+          peak: null,
+        },
+      },
+      next: { at: null, basis: "night" },
+      projection: {
+        points: [{ time: NOW, value: 50, phase: "P3" }],
+        shots: [
+          { time: at(11.2), phase: "P3", size: 3, emergency: false },
+          { time: at(12), phase: "P3", size: 3, emergency: false },
+          { time: at(13), phase: "P3", size: 3, emergency: false },
+        ],
+      },
+    });
+    // The controller's hold at 18:30, when the wait ends. The projection's 18:12 is before it and goes,
+    // its 19:00 is the one the controller's stands for, and its 20:00 stays.
+    expect(rows([night]).slice(0, 2)).toEqual([
+      ["18:30", "GT1", "Dryback hold shot (VWC 50% is under the dryback's 55%)"],
+      ["20:00", "GT1", "Dryback hold shot (predicted)"],
+    ]);
+  });
 });

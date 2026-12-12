@@ -694,8 +694,16 @@ function predictedShot(
           : "Dryback hold shot";
   return `${what} (predicted)`;
 }
+/** When a dryback hold waiting for its probe to show the last hold shot may go in anyway (the
+ * controller's `unshown_until`), or null when there is no wait or the controller gives no end to it. */
+function holdUntil(hold: WaitingCondition | undefined): number | null {
+  if (!hold?.unshown) return null;
+  const until = Date.parse(hold.unshown_until ?? "");
+  return Number.isFinite(until) ? until : null;
+}
 /** P2's next shot as decide() fires them: the maintenance trigger first, then, on one valve, the first
- * zone at its own dryback line, unless it waits for its probe to show the last hold shot. */
+ * zone at its own dryback line, unless it waits for its probe to show the last hold shot with no end
+ * to the wait given. */
 function p2Rule(
   topup: WaitingCondition | undefined,
   hold: WaitingCondition | undefined,
@@ -705,17 +713,19 @@ function p2Rule(
     typeof item.now === "number" &&
     typeof item.value === "number" &&
     item.now < item.value;
-  return !under(topup) && !hold?.unshown && under(hold) ? hold : topup;
+  return !under(topup) && (!hold?.unshown || holdUntil(hold) !== null) && under(hold)
+    ? hold
+    : topup;
 }
 /** P3's next shot as decide() fires them: the rescue first, under its level or whenever the rescue
  * level is at or over where the dryback ends, else the shot holding the dryback. A hold shot whose
- * last one hasn't shown on its probe yet waits for it, with no time to give: the rescue, which never
- * waits, is the one to say. */
+ * last one hasn't shown on its probe yet waits for it, until the wait ends. With no end given there is
+ * no time to give it, and the rescue, which never waits, is the one to say. */
 function p3Rule(
   hold: WaitingCondition | undefined,
   rescue: WaitingCondition | undefined,
 ): WaitingCondition | undefined {
-  if (hold?.unshown) return rescue;
+  if (hold?.unshown && holdUntil(hold) === null) return rescue;
   if (!hold || !rescue) return hold ?? rescue;
   const under =
     typeof rescue.now === "number" && typeof rescue.value === "number" && rescue.now < rescue.value;
@@ -759,7 +769,10 @@ export function controllerShot(
   if (!rule || typeof rule.value !== "number") return null;
   const reading = typeof rule.now === "number" ? rule.now : null;
   const under = reading !== null && reading < rule.value;
-  const time = under ? Math.max(now, waiting.at + (rule.in_min ?? 0) * 60_000) : null;
+  // A hold waiting for its probe comes no sooner than its wait ends.
+  const time = under
+    ? Math.max(now, waiting.at + (rule.in_min ?? 0) * 60_000, holdUntil(rule) ?? 0)
+    : null;
   const level = number(rule.value);
   const text = !under
     ? ""
@@ -851,15 +864,17 @@ export function comingUp(lanes: Lane[], day: GrowDay, now: number, shared = fals
     // and a top-up it draws as shots minutes apart (the controller waits between them) is one.
     if (!lane.stopped && next.basis !== "held") {
       // The projection holds the dryback as if each hold shot showed at once. While the controller
-      // says the last one hasn't, the next waits for it: no hold shots to predict.
-      const unshown = lane.zone.waiting?.conditions.some(
+      // says the last one hasn't, the next waits for it, so no hold shot is predicted before the wait
+      // ends, or at all from a controller that gives no end to it.
+      const waits = lane.zone.waiting?.conditions.find(
         (item) => item.rule === "p3_hold" && item.unshown,
       );
+      const until = waits ? (holdUntil(waits) ?? Infinity) : -Infinity;
       const ahead = (lane.projection?.shots ?? []).filter(
         (shot) =>
           shot.time > now &&
           shot.time < day.end &&
-          !(unshown && shot.phase === "P3" && !shot.emergency),
+          !(shot.phase === "P3" && !shot.emergency && shot.time < until),
       );
       let ramp = lane.p1Shots,
         previous: number | null = live;

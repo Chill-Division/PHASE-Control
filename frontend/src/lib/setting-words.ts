@@ -195,7 +195,7 @@ const WORDS: Record<string, SettingWords> = {
   p3_time_between_shots: {
     label: "Time between P3 shots",
     short: "Time between P3 shots",
-    help: "Every P3 shot, a rescue or one holding the P3 dryback target, waits at least this long after the last shot, so its water can reach the probes before moisture is read again. A shot holding the dryback also waits until the probe shows the last one. Rescue shots don't, so set this longer than a shot takes to show on the probes. 0 turns it off.",
+    help: "Every P3 shot, a rescue or one holding the P3 dryback target, waits at least this long after the last shot, so its water can reach the probes before moisture is read again. A shot holding the dryback also waits until the probe shows the last one, for up to 2 hours. Rescue shots don't, so set this longer than a shot takes to show on the probes. 0 turns it off.",
   },
   field_capacity: {
     label: "Full saturation (most it holds)",
@@ -401,7 +401,7 @@ const DETAILS: Record<string, SettingDetail> = {
   },
   p3_time_between_shots: {
     what: "The least time from the last shot to a P3 shot, a rescue or a shot holding the P3 dryback target.",
-    when: "In P3, under the rescue level or under where the P3 dryback target ends, a shot fires only once this long has passed since the last shot of any kind, so its water can reach the probes before moisture is read again. Read sooner, moisture has not moved yet. A shot holding the dryback also waits until the probe shows the last one, by rising 2 points from its lowest reading since or a point over where it was, however long that takes. Rescue shots never wait for that. The controller checks every minute, so at 0 a rescue shot fires every time it checks and moisture reads below the rescue level.",
+    when: "In P3, under the rescue level or under where the P3 dryback target ends, a shot fires only once this long has passed since the last shot of any kind, so its water can reach the probes before moisture is read again. Read sooner, moisture has not moved yet. A shot holding the dryback also waits until the probe shows the last one, by rising 2 points from its lowest reading since or a point over where it was, for up to 2 hours. Rescue shots never wait for that. The controller checks every minute, so at 0 a rescue shot fires every time it checks and moisture reads below the rescue level.",
     affects:
       "How far one dip below a level overshoots it, and how fast a zone below its rescue level is brought back up, with one shot each time this passes until moisture reads at the level. Set it longer than a shot takes to show on your probes. A slow probe, or a deep pot, needs more. 10 minutes unless changed.",
     athena:

@@ -26,10 +26,12 @@ export interface WaitingCondition {
   zone?: number;
   zone_name?: string;
   /** p2_hold and p3_hold: the last hold shot hasn't shown on the probe it went by, and the next waits for it,
-   * however long that takes: when that shot went in, and what the probe read then. */
+   * when that shot went in, what the probe read then, and when the wait ends, shown or not (the
+   * controller's HOLD_WAIT_MAX_MIN after it). A controller from before that limit gives no end. */
   unshown?: boolean;
   unshown_at?: string;
   unshown_from?: number;
+  unshown_until?: string;
   /** blind_timer: a zone without a moisture reading, watered on a timer: how often its shots come. */
   every_min?: number;
   /** P1's additional runoff, % of the substrate (p1_runoff, and p1_done with it on): the setting,
@@ -107,7 +109,7 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
   // A one-valve room's dryback goes by the zone furthest into its own: that zone's reading.
   const whose = (item: WaitingCondition) => (item.zone_name ? `${item.zone_name}'s VWC` : "VWC");
   // A dryback hold's next shot (`shot`: what to call it): its level, which dryback from which peak,
-  // and what it waits for, the time between shots or the probe showing the last one, however long.
+  // and what it waits for, the time between shots or the probe showing the last one, until its wait ends.
   const holdWords = (hold: WaitingCondition | undefined, shot: string): string | null => {
     if (!hold) return null;
     // Which dryback, from which peak: never a dryback from the reading beside it.
@@ -118,9 +120,10 @@ export function waitingText(waiting: Waiting, format: WaitingFormat): string {
     const level = `(${whose(hold)} ${n(hold.now ?? NaN)}% under ${n(hold.value ?? NaN)}%, ${dryback})`;
     if (hold.unshown) {
       const since = Date.parse(hold.unshown_at ?? "");
+      const until = Date.parse(hold.unshown_until ?? "");
       const shown = `once ${hold.zone_name ? `${hold.zone_name}'s` : "its"} probe shows the ${
         Number.isFinite(since) ? clock(since) : "last"
-      } one`;
+      } one${Number.isFinite(until) ? ` or at ${clock(until)}` : ""}`;
       return under
         ? `${shot} ${shown} ${level}`
         : `${shot} when ${test(hold, "%", whose(hold))} (${now(hold, "%")}), ${shown}, ${dryback}`;
