@@ -23,13 +23,14 @@ import "./relearn-peak.css";
 // Auto setpoints' writes, which it makes only when on and with no schedule running. A ramp already
 // over when it acts is not judged again (auto_setpoints.relearn). Its plateau must hold for two more
 // ramp shots (auto_setpoints.SEEK_HOLD_SHOTS), which may run past Maximum P1 shots (SEEK_EXTRA_SHOTS),
-// and a relearning ramp that ends short of that and of its target learns nothing.
+// and a relearning ramp that ends short of that and of its target learns nothing. Its ramp shots go in
+// at the size set, whatever the root-zone EC reads (ZoneParams.relearning).
 /** What Relearn peak does, for its "?" beside the button. */
 export const RELEARN_HELP: SettingDetail = {
   what: "Forgets the peak Auto setpoints learned for this zone (how wet its substrate gets before more water just runs off). It waters nothing. Use it after a defoliation, a transplant or a probe moved, or when Auto setpoints has paused because the zone’s ramp keeps ending well under that peak.",
   when: "At the controller app’s next pass, within a minute, while the room is on and the zone’s probe reads. A press it first sees more than 30 minutes later is ignored.",
   affects:
-    "The zone’s next ramp sets its new peak. Pressed before or during today’s ramp, that is today’s. Pressed once it is over, it is the next morning’s, because a ramp already over may be from before the change. How much a shot lifts the zone and how fast it dries stay learned.",
+    "The zone’s next ramp sets its new peak. Pressed before or during today’s ramp, that is today’s. Pressed once it is over, it is the next morning’s, because a ramp already over may be from before the change. That ramp’s shots go in at full size, the size they are set to, even where EC shot sizing would halve them, so the peak is found with the shots you set. How much a shot lifts the zone and how fast it dries stay learned.",
   auto: "For that ramp the zone’s Peak target and Full saturation go up to 100%, so the ramp ends where the substrate stops taking water. That is two shots in a row that don’t lift the moisture, then two more that lift it less than half a point, so a probe the water reaches late isn’t taken for a full substrate. For those two the ramp may fire two shots more than Maximum P1 shots. A ramp that runs out of shots first learns no peak, and the next morning’s ramp tries again. Then those targets and the Maintenance trigger follow the new peak. Until then the zone keeps the targets it has. With Auto setpoints off, or a schedule running, the ramp keeps to the Peak target as set, and its peak is used once Auto setpoints acts again.",
 };
 

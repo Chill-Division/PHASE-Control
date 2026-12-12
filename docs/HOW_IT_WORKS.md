@@ -197,7 +197,8 @@ reaches late, which creeps up about half a point a shot until the substrate is n
 full. So a relearn's plateau must hold for two more ramp shots, each settling less than half a point
 over it, and the ramp may fire two shots past Maximum P1 shots for them. A relearning ramp that ends
 without one learns no peak, unless it met its target (the Peak target as set with Auto setpoints off,
-or 100%), and the next morning's ramp tries again.
+or 100%), and the next morning's ramp tries again. That ramp's shots go in at full size, the size they
+are set to, even where EC shot sizing would halve them.
 
 ### How it plans the day
 
@@ -247,7 +248,9 @@ When a zone's probe reads EC, EC shapes the watering:
   shot's line in the controller's log and Today's events says the size it was set to and why. The
   room's **EC shot sizing** switch (on Today, beside EC stacking) turns this off: shots then go in as
   set, for probes whose EC reads far from the substrate's, such as bulk EC against pore-water targets,
-  which halves every shot. The other EC rules below carry on.
+  which halves every shot. The other EC rules below carry on. A ramp relearning its peak (Relearn
+  peak) goes in as set either way, so the peak is found with the shots set, and its line in the log
+  says what EC sizing would have done.
 - **P1 waits for EC.** The ramp hands over only once EC is within 15% of the P1 target.
 - **Diluting shots.** In P2, EC more than 20% over target fires a larger shot to bring it down,
   when the feed is weaker than the substrate and there is room for the water. The feed's EC is the

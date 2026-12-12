@@ -2297,8 +2297,10 @@ class Controller:
         if self._relearn_ramp(room, zone):
             # Room for a plateau found at its last shot to hold for two more before it is believed
             # (auto_setpoints._held). Added after the range check, so the setting stays as set and only
-            # this ramp goes past it.
-            p = dataclasses.replace(p, p1_max_shots=p.p1_max_shots + auto_setpoints.SEEK_EXTRA_SHOTS)
+            # this ramp goes past it. Its shots go in at the size set, whatever pore EC reads
+            # (ZoneParams.relearning), so the ramp that finds the peak is made of the shots set.
+            p = dataclasses.replace(p, p1_max_shots=p.p1_max_shots + auto_setpoints.SEEK_EXTRA_SHOTS,
+                                    relearning=True)
         return p
 
     @staticmethod

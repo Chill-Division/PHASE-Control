@@ -97,3 +97,42 @@ def test_the_other_ec_rules_carry_on_with_ec_sizing_off():
     # A flush at the maximum EC is not shot sizing: it fires as before.
     _, _, fire, size, reason = decide(S(phase="P2", vwc=50, ec=10), P(ec_sizing=False))
     assert fire and reason.kind == "flush_high_ec" and size == 9.0
+
+
+# On 12 Dec 2026 GT1's EC read 1.6 against a P1 target of 5, and every shot of the ramp relearning its
+# peak went in halved, 14 shots over three hours. Set to start at 6% and add 0.5% a shot.
+GT1 = dict(p1_initial=6, p1_incr=0.5, p1_max_shots=17, ec_target_p1=5, ec_target_p2=6, p2_shot_size=3,
+           p1_target=100, field_capacity=100)
+
+
+def test_a_relearning_ramps_shots_go_in_as_set_and_say_what_ec_sizing_would_have_done():
+    p = P(**GT1, relearning=True)
+    phase, _, fire, size, reason = decide(S(phase="P1", vwc=47, ec=1.6, ec_smooth=1.6, shot_count=0), p)
+    assert (phase, fire, size, reason.kind) == ("P1", True, 6, "p1_ramp")
+    assert reason == "P1 ramp VWC 47<100 | EC 1.6 under half the 5 target: 6% as set while relearning"
+    _, _, _, size, reason = decide(S(phase="P1", vwc=51, ec=1.6, shot_count=13), p)
+    assert size == 12.5 and reason.endswith("| EC 1.6 under half the 5 target: 12.5% as set while relearning")
+    assert next_shot_size(S(phase="P1", vwc=51, ec=1.6, shot_count=2), p) == 7
+    assert ec_sizing(S(ec=1.6), p) == {
+        "ec": 1.6,
+        "P1": {"target": 5, "scale": 1.0},
+        "P2": {"target": 6, "scale": 0.5},
+    }
+    # The same ramp, not relearning, halved as before.
+    assert decide(S(phase="P1", vwc=47, ec=1.6, shot_count=0), P(**GT1))[3] == 3
+
+
+def test_a_relearning_zones_maintenance_shots_are_still_ec_sized():
+    p = P(**GT1, relearning=True)
+    _, _, fire, size, reason = decide(S(phase="P2", vwc=40, ec=1.6, ec_smooth=1.6), p)
+    assert (fire, size) == (True, 1.5)
+    assert reason == "P2 top-up VWC 40<45 | EC 1.6 under half the 6 target: 3% halved to 1.5%"
+    assert next_shot_size(S(phase="P2", vwc=40, ec=1.6), p) == 1.5
+
+
+@pytest.mark.parametrize("ec, sizing", [(5, True), (1.6, False), (None, True)])
+def test_a_relearning_ramp_that_sizing_would_leave_as_set_says_nothing_of_ec(ec, sizing):
+    # EC at its target, the room's EC shot sizing off, or no EC reading. Nothing would have changed it.
+    p = P(**GT1, relearning=True, ec_sizing=sizing)
+    _, _, fire, size, reason = decide(S(phase="P1", vwc=47, ec=ec, ec_smooth=ec, shot_count=0), p)
+    assert (fire, size) == (True, 6) and "as set" not in reason and "halved" not in reason

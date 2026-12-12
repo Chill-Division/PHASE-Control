@@ -366,3 +366,14 @@ def test_with_auto_setpoints_off_a_relearning_ramp_that_meets_the_peak_target_as
     _tick(c, fake, room, vwc, now + timedelta(minutes=1))
     learn = room.state[1]["learn"]
     assert (learn["outcome"], learn["peak"]) == ("reached", 40.5) and _writes(fake) == {}
+
+
+def test_a_relearning_ramps_shots_go_in_at_the_size_set():
+    c, fake, room = _rig()
+    st = room.state[1]
+    st["learn"] = {**au.fresh(), "relearned": "2026-12-11T05:34:16+00:00"}
+    for phase, relearning in (("P0", True), ("P1", True), ("P2", False), ("P3", False)):
+        st["phase"] = phase
+        assert c._params(room, 1).relearning is relearning, phase
+    st["phase"], st["learn"]["peak"] = "P1", 84.6  # the ramp gave it, so its next shots are EC sized again
+    assert c._params(room, 1).relearning is False

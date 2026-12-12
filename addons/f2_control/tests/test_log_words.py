@@ -146,6 +146,20 @@ def test_a_shot_says_what_it_is_and_why(snap, said):
     assert log_words.shot(reason) == said
 
 
+def test_a_relearning_ramps_shot_says_it_went_in_as_set_and_what_ec_reads():
+    # On 12 Dec 2026 GT1's EC read 1.6 against a P1 target of 5, and every shot of the ramp
+    # relearning its peak went in halved. They now go in as set, and the log says why.
+    p = P(p1_initial=6, p1_target=100, field_capacity=100, relearning=True)
+    _, _, fire, size, reason = decide(S(phase="P1", vwc=47, ec=1.6, ec_smooth=1.6), p)
+    assert fire and size == 6
+    assert log_words.shot(reason) == (
+        "ramp shot",
+        "VWC 47% under the 100% peak target, at the size set because the ramp is relearning its peak, "
+        "though root-zone EC 1.6 is under half its 5 target",
+    )
+    assert log_words.hold(reason) == "P1 ramp VWC 47<100"  # its parts leave the note out, as an EC-sized one
+
+
 def test_a_held_zone_says_why_and_a_quiet_one_nothing():
     _, _, fire, _, reason = decide(S(phase="P2", vwc=40, daily_vol=300), P())
     assert not fire and reason.kind == "block_daily_cap"
