@@ -2294,7 +2294,21 @@ class Controller:
                 room=room,
                 zone=zone,
             )
+        if self._relearn_ramp(room, zone):
+            # Room for a plateau found at its last shot to hold for two more before it is believed
+            # (auto_setpoints._held). Added after the range check, so the setting stays as set and only
+            # this ramp goes past it.
+            p = dataclasses.replace(p, p1_max_shots=p.p1_max_shots + auto_setpoints.SEEK_EXTRA_SHOTS)
         return p
+
+    @staticmethod
+    def _relearn_ramp(room, zone):
+        """The zone is in a ramp relearning its peak, from lights-on to its hand-over. A Relearn Peak press
+        forgot the peak and no ramp has given a new one yet (auto_setpoints.seeking)."""
+        st = room.state[zone]
+        learn = st.get("learn")
+        return (st.get("phase") in ("P0", "P1") and isinstance(learn, dict)
+                and learn.get("peak") is None and learn.get("relearned") is not None)
 
     @classmethod
     def _valve_mates(cls, room, zone):
@@ -2632,7 +2646,7 @@ class Controller:
         enabled = self._on(f"switch.crop_steering_{room.prefix}auto_setpoints", False)
         planned = bool(getattr(room, "strategy_required", False))
         was, gain = learn["outcome"], learn["gain"]
-        outcome = auto_setpoints.ramp_outcome(learn, st["phase"], snap.vwc)
+        outcome = auto_setpoints.ramp_outcome(learn, st["phase"], snap.vwc, met=bool(st.get("p1_at_peak")))
         if outcome != was:
             self._say(room, zone, f"Auto setpoints: today's ramp outcome {outcome} (peak {learn['peak']}%)")
             if gain is None and learn["gain"] is not None:  # the ramp's steep shots gave it (_seed_gain)
@@ -2642,7 +2656,18 @@ class Controller:
                                       f"shot, more than the {cap:g} it believes, so it plans with {cap:g} until a "
                                       "ramp shows less. A pot size or plant count set larger than the substrate, "
                                       "or a probe under a dripper, reads this steep")
-            if outcome == "suspect":
+            if outcome == "suspect" and auto_setpoints.unheld(learn):
+                # A ramp relearning the peak that ended before its plateau had held (auto_setpoints._held).
+                # The zone is still relearning, so there is nothing to pause, and the next ramp tries again.
+                self._alert(f"auto_{room.slug}_z{zone}", "CS-404", "no new peak from this morning's ramp",
+                            f"This morning's ramp, relearning the zone's peak, ended at "
+                            f"{learn['stalled_at']:.1f}% before the moisture had held still for "
+                            f"{auto_setpoints.SEEK_HOLD_SHOTS} more ramp shots. A probe the water hasn't "
+                            "reached yet reads that way, so it learned no peak. Watering carries on with the "
+                            "current targets, and the next morning's ramp relearns the peak. If this happens "
+                            "again, raise Maximum P1 shots, and check the zone's drippers and probe.",
+                            room=room, zone=zone)
+            elif outcome == "suspect":
                 # Every ramp is judged, with Auto setpoints on or off. With it off there is nothing to pause.
                 why = auto_setpoints.frozen_reason(learn)
                 said = (f"Automatic adjustment of this zone's targets is paused, because this morning's "
@@ -2722,7 +2747,8 @@ class Controller:
         elif getattr(room, "strategy_required", False):
             ends = "keeps to the schedule's Peak target, and gives the new peak"
         else:
-            ends = "runs until the substrate stops taking water, and that is its new peak"
+            ends = ("runs until the substrate stops taking water and stays that way for two more shots, "
+                    "and that is its new peak")
         self._say(room, zone, f"{who or 'Someone'} asked Auto setpoints to relearn this zone's peak, and "
                   f"{forgot}. {ramp} {ends}")
 
@@ -6219,8 +6245,11 @@ class Controller:
                 new_phase, new_thr, fire, size, reason = decide(snap, p)
             shown = snap  # what waiting_for reads: the snapshot, in the phase the zone is now in
             if new_phase != st["phase"]:
-                self._say(room, zone, f"{st['phase']} → {new_phase}: "
-                                      f"{log_words.transition(reason, self._log_names(room))}")
+                said = log_words.transition(reason, self._log_names(room))
+                if str(reason).startswith("P1 max shots") and self._relearn_ramp(room, zone):
+                    said += (f", {auto_setpoints.SEEK_EXTRA_SHOTS} more than Maximum P1 shots for the ramp "
+                             "relearning its peak")
+                self._say(room, zone, f"{st['phase']} → {new_phase}: {said}")
                 if new_phase == "P0":
                     st["daily_vol"], st["shots"], st["peak"] = 0.0, 0, snap.vwc
                     if group:

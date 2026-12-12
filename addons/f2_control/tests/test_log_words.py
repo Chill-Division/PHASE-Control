@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import auto_setpoints
 import controller
 import log_words
 from crop_steering_engine import Reason, ZoneParams, ZoneSnapshot, decide
@@ -281,6 +282,23 @@ def test_every_line_is_dated_and_each_zone_says_its_readings_each_minute(monkeyp
     zone = [line for line in lines if " GR2 · Bench 1 (Z1) · P2 · " in line]
     assert zone, lines
     assert re.fullmatch(STAMP + r" GR2 · Bench 1 \(Z1\) · P2 · VWC 47\.0% · no EC reading · 0\.0 L today · .+", zone[-1])
+
+
+def test_a_relearning_ramp_that_fires_its_two_more_shots_says_why_it_went_past_maximum_p1_shots(
+    monkeypatch, capsys
+):
+    c, fake, _ = _named_room(monkeypatch, [])  # Maximum P1 shots 6
+    st = c.rooms[0].state[1]
+    relearning = {**auto_setpoints.fresh(), "relearned": "2026-12-11T05:34:16+00:00"}
+    st.update(phase="P1", shots=8, last_daily_reset=_Clock.now().date(), learn=relearning)
+    c.loop_once(_Clock.now())
+    said = [line for line in capsys.readouterr().out.splitlines() if "P1 → P2" in line]
+    assert said == ["2026-09-19 14:00:00 GR2 · Bench 1 (Z1) · P1 → P2: all 8 ramp shots are in, 2 more than "
+                    "Maximum P1 shots for the ramp relearning its peak"]
+    st.update(phase="P1", shots=6, learn={**auto_setpoints.fresh(), "peak": 84.6})  # not relearning
+    c.loop_once(_Clock.now())
+    said = [line for line in capsys.readouterr().out.splitlines() if "P1 → P2" in line]
+    assert said == ["2026-09-19 14:00:00 GR2 · Bench 1 (Z1) · P1 → P2: all 6 ramp shots are in"]
 
 
 def test_a_setting_change_is_logged_with_who_made_it(monkeypatch, capsys):

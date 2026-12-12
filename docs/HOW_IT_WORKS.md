@@ -192,7 +192,12 @@ reading, so that shot counts.
 **Relearn peak** forgets the learned peak, for when the plants or the probe change. The zone's next
 ramp finds the new one, today's if it hasn't ended, and a ramp already over is not judged again. For
 that ramp the Peak target and Full saturation go up to 100%, so no target from before stops it, and it
-ends where the substrate stops taking water, or at Maximum P1 shots.
+ends where the substrate stops taking water. With no peak to check that against, a probe the water
+reaches late, which creeps up about half a point a shot until the substrate is nearly full, would look
+full. So a relearn's plateau must hold for two more ramp shots, each settling less than half a point
+over it, and the ramp may fire two shots past Maximum P1 shots for them. A relearning ramp that ends
+without one learns no peak, unless it met its target (the Peak target as set with Auto setpoints off,
+or 100%), and the next morning's ramp tries again.
 
 ### How it plans the day
 

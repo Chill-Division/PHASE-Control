@@ -145,7 +145,7 @@ const WORDS: Record<string, SettingWords> = {
   p1_maximum_shots: {
     label: "Maximum P1 shots",
     short: "Maximum P1 shots",
-    help: "The ramp ends after this many shots, even below the peak VWC target.",
+    help: "The ramp ends after this many shots, even below the peak VWC target. A ramp relearning its peak may fire two more.",
   },
   p1_minimum_shots: {
     label: "Minimum P1 shots",
@@ -342,7 +342,7 @@ const DETAILS: Record<string, SettingDetail> = {
   },
   p1_maximum_shots: {
     what: "The maximum number of shots the ramp fires.",
-    when: "After this many ramp shots P1 hands over to P2, wherever moisture is. P2 then waters whenever moisture reads below the maintenance trigger.",
+    when: "After this many ramp shots P1 hands over to P2, wherever moisture is. P2 then waters whenever moisture reads below the maintenance trigger. A ramp relearning its peak (Relearn peak) may fire two more, so the peak it finds can hold for two shots before it is learned.",
   },
   p1_minimum_shots: {
     what: "The minimum number of shots the ramp fires before it hands over to P2.",

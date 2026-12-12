@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- Relearn peak now checks the peak it finds over two more ramp shots, so a probe the water reaches late can't set it far too low.
+
 ## 1.12.0 - 2026-12-10
 
 - We found and fixed a bug in the relearn calculations that could set a zone's Peak target far too low. Relearn peak now learns from the next whole ramp.

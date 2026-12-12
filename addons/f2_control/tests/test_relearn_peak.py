@@ -4,9 +4,10 @@ On 18-20 Nov 2026 GT4's Auto setpoints held a peak of 88.5% that its substrate n
 each morning's ramp ran out of shots at 81-82%, 12-14 L a morning, and ended "suspect" (CS-404), so
 nothing was learned and the peak never came down. The button lets a person say the zone changed (a
 defoliation, a transplant, a probe moved): with no peak to measure against, the next ramp that stops
-taking water is a plateau wherever it stops, and that is the peak from then on. That ramp's Peak target
-and Full saturation are lifted out of its way, so no target from before the press ends it first, and a
-ramp already over is not judged again: its readings may be from before the change."""
+taking water, and stays stopped for two more ramp shots, is a plateau wherever it stops, and that is the
+peak from then on. That ramp's Peak target and Full saturation are lifted out of its way, so no target
+from before the press ends it first, and a ramp already over is not judged again: its readings may be
+from before the change."""
 from datetime import datetime, timedelta, timezone
 
 import auto_setpoints as au
@@ -75,18 +76,21 @@ def test_a_press_after_a_suspect_ramp_leaves_it_and_the_next_ramp_finds_the_peak
     assert fake.sets[STATUS][0] != "frozen" and fake.sets[STATUS][1]["relearning"] is True
     assert TARGET not in _writes(fake)  # the rest of the day keeps its targets
     assert ("Sam asked Auto setpoints to relearn this zone's peak, and it forgot 88.5%. The next ramp runs "
-            "until the substrate stops taking water, and that is its new peak") in capsys.readouterr().out
+            "until the substrate stops taking water and stays that way for two more shots, and that is its "
+            "new peak") in capsys.readouterr().out
 
     _next_morning(c, fake, room, 31.0, passes=10)  # 40 to 100, 6 points a pass
     assert (_writes(fake)[TARGET], _writes(fake)[CAPACITY]) == (100.0, 100.0)
-    vwc, _ = _flat_ramp(c, fake, room, start=31.0)  # stops taking water at 34.8, its new peak
-    assert (learn["outcome"], learn["peak"]) == ("plateau", 34.8)
+    vwc, _ = _flat_ramp(c, fake, room, start=31.0)  # stops taking water at 34.8
+    assert (learn["outcome"], learn["peak"]) == ("pending", None)  # not until that has held
+    vwc, _ = _flat_ramp(c, fake, room, rises=(0.1, 0.0), start=vwc)  # two more ramp shots, and it holds
+    assert (learn["outcome"], learn["peak"]) == ("plateau", 34.9)
     _hand_over(c, fake, room, vwc, passes=11)
-    assert _writes(fake)[TARGET] == 34.7  # met, so the engine hands over to P2
+    assert _writes(fake)[TARGET] == 34.8  # met, so the engine hands over to P2
     assert fake.sets[STATUS][1]["relearning"] is False
 
 
-def test_a_press_mid_ramp_hands_over_to_p2_at_once_where_the_zone_stopped_taking_water(monkeypatch):
+def test_a_press_mid_ramp_hands_over_to_p2_once_the_zone_has_held_where_it_stopped_taking_water(monkeypatch):
     c, fake, room = _rig()
     monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: None)
     _stale(room)
@@ -94,9 +98,11 @@ def test_a_press_mid_ramp_hands_over_to_p2_at_once_where_the_zone_stopped_taking
     assert room.state[1]["learn"]["outcome"] == "pending" and TARGET not in _writes(fake)
     _Clock.current = now + timedelta(minutes=2)
     _press(fake)
-    for k in (2, 3):  # big moves go 6 points a pass
-        _tick(c, fake, room, vwc, now + timedelta(minutes=k))
-    assert room.state[1]["learn"]["outcome"] == "plateau"
+    _tick(c, fake, room, vwc, _Clock.current)
+    assert room.state[1]["learn"]["outcome"] == "pending"  # forgotten, and not held yet
+    vwc, _ = _flat_ramp(c, fake, room, rises=(0.1, 0.0), start=vwc)  # two more ramp shots, and it holds
+    assert (room.state[1]["learn"]["outcome"], room.state[1]["learn"]["peak"]) == ("plateau", round(vwc, 1))
+    _hand_over(c, fake, room, vwc, passes=4)  # big moves go 6 points a pass
     assert _writes(fake)[TARGET] == round(vwc - 0.1, 1)  # met, so the engine hands over to P2
 
 
@@ -132,10 +138,11 @@ def test_a_press_as_the_ramp_ends_leaves_it_and_the_next_ramp_runs_past_the_old_
 
     _next_morning(c, fake, room, 56.0, passes=3)  # 82.8 to 100, 6 points a pass
     assert (_writes(fake)[TARGET], _writes(fake)[CAPACITY]) == (100.0, 100.0)
-    vwc, _ = _flat_ramp(c, fake, room, rises=(2.0, 2.0, 4.0, 23.0, 0.2, 0.1), start=56.0)  # past 82.8 to 87.3
-    assert (learn["outcome"], learn["peak"]) == ("plateau", 87.3)
+    # Past 82.8% to 87.3%, where it stops taking water, then two more ramp shots in which that holds.
+    vwc, _ = _flat_ramp(c, fake, room, rises=(2.0, 2.0, 4.0, 23.0, 0.2, 0.1, 0.1, 0.0), start=56.0)
+    assert (learn["outcome"], learn["peak"]) == ("plateau", 87.4)
     _hand_over(c, fake, room, vwc, passes=3)
-    assert _writes(fake)[TARGET] == 87.2
+    assert _writes(fake)[TARGET] == 87.3
 
 
 def test_each_press_is_dealt_with_once_and_a_restart_does_not_take_it_for_new(monkeypatch, capsys, tmp_path):
@@ -227,3 +234,135 @@ def test_the_press_dealt_with_is_kept_and_an_older_record_loads_without_one():
     older = {k: v for k, v in au.fresh().items() if k != "relearned"}
     assert au.restore(older)["relearned"] is None
     assert au.restore({**au.fresh(), "relearned": 7})["relearned"] is None
+
+
+T0, MIN = 1_800_000_000.0, 60.0
+# GT1 on 12 Dec 2026, the morning that relearned its peak. The room's reading (the lower of its two
+# probes) right before each ramp shot, from 49.2% at lights-on, and each shot's size. Its probes had
+# not seen the water for the first ten, which crept up about half a point a shot. The tenth reading is
+# the 51.2% the probe sent in that second (the controller read 50.8%). Then the water reached them,
+# and from the twelfth the room's reading was GT1-BP's, full at about 84.5%. The last two are the two
+# more ramp shots a relearn now takes.
+GT1_START = 49.2
+GT1_PRE = [47.0, 46.5, 46.6, 47.5, 48.0, 48.4, 48.9, 49.4, 50.1, 51.2, 64.7, 81.3, 83.8, 84.4, 84.4, 84.6]
+GT1_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2, 6.5, 6.8]
+
+
+def _gt1(learn, shots):
+    """GT1's ramp shots `shots` (indexes into GT1_PRE), 14 minutes apart, each settling the one before."""
+    if learn["day"] is None:
+        learn.update(gain=1.5, relearned="2026-12-11T05:34:16+00:00")
+        au.new_day(learn, "2026-12-12", GT1_START)
+    for k in shots:
+        au.shot(learn, "P1", GT1_PCT[k], GT1_PRE[k], T0 + k * 14 * MIN)
+    return T0 + max(shots) * 14 * MIN
+
+
+def test_a_relearn_does_not_take_a_probe_still_creeping_up_for_a_full_substrate():
+    # Its first ten shots climbed 2 points from lights-on, each lifting it far less than a shot should,
+    # which is a plateau for a zone that has a peak to check it against.
+    learn = au.fresh()
+    _gt1(learn, range(10))
+    assert au.ramp_outcome(learn, "P1") == "pending" and au.p1_target(learn, 51.2, "P1") == au.SEEK_PCT
+    _gt1(learn, range(10, 14))  # the water reaches the probes, and the room's reading stops at 84.4%
+    assert au.ramp_outcome(learn, "P1") == "pending"  # it has only just stopped rising
+    _gt1(learn, range(14, 16))  # two more ramp shots, and it holds
+    assert (au.ramp_outcome(learn, "P1"), learn["peak"], learn["hold_days"]) == ("plateau", 84.6, au.HOLD_DAYS)
+    assert au.p1_target(learn, 84.6, "P1") == 84.5 and not au.seeking(learn)  # met, so P1 hands over
+
+
+def test_a_relearns_plateau_that_rises_again_within_two_shots_was_not_its_top():
+    learn = {**au.fresh(), "gain": 1.5, "relearned": "2026-12-11T05:34:16+00:00"}
+    au.new_day(learn, "2026-12-12", 60.0)
+    outcomes = []
+    for k, vwc in enumerate([60.0, 63.0, 66.0, 66.1, 66.2, 69.0, 72.0, 72.1, 72.2, 72.2, 72.3]):
+        au.shot(learn, "P1", 4.0, vwc, T0 + k * 14 * MIN)
+        outcomes.append(au.ramp_outcome(learn, "P1"))
+    assert outcomes[:-1] == ["pending"] * 10  # flat at 66% for two shots, then on up to 72%
+    assert (outcomes[-1], learn["peak"]) == ("plateau", 72.3)
+
+
+def test_a_relearning_ramp_that_runs_out_of_shots_before_its_plateau_holds_learns_nothing():
+    learn = au.fresh()
+    last = _gt1(learn, range(10))  # the creep, and the engine ends the ramp at its last shot
+    au.tick(learn, 51.4, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # it settles
+    assert au.ramp_outcome(learn, "P2", 51.4, met=False) == "suspect"
+    assert learn["peak"] is None and au.seeking(learn) and au.unheld(learn)
+    assert au.frozen_reason(learn) == (
+        "the ramp relearning its peak ended at 51.4% before the moisture held for 2 more ramp shots, so it "
+        "learned no peak, and the next ramp tries again")
+    assert au.p1_target(learn, 51.4, "P2") is None  # the rest of the day keeps its targets
+    au.new_day(learn, "2026-12-13", 47.0)
+    assert au.frozen_reason(learn) is None and au.p1_target(learn, 47.0, "P0") == au.SEEK_PCT  # it relearns
+
+
+def test_a_relearning_ramp_that_met_the_target_it_ran_to_learns_where_it_got_to():
+    # With Auto setpoints off it keeps to the Peak target as set, and a reading of 100% meets SEEK_PCT.
+    learn = au.fresh()
+    last = _gt1(learn, range(12))  # still climbing at 81.3% when the 82% target is met
+    au.tick(learn, 82.3, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)
+    assert (au.ramp_outcome(learn, "P2", 82.3, met=True), learn["peak"]) == ("reached", 82.3)
+    assert au.p1_target(learn, 82.3, "P2") == 83.3  # tomorrow aims a point higher
+
+
+def test_a_relearning_ramp_whose_shots_never_lift_the_moisture_is_still_a_delivery_problem():
+    learn = {**au.fresh(), "relearned": "2026-12-11T05:34:16+00:00"}
+    au.new_day(learn, "2026-12-12", 50.0)
+    for k, vwc in enumerate([50.0, 50.1, 50.0, 50.2]):
+        au.shot(learn, "P1", 4.0, vwc, T0 + k * 14 * MIN)
+    au.tick(learn, 50.1, "P2", T0 + (3 * 14 + au.SETTLE_MIN) * MIN, True, 0.0, au.SETTLE_MIN)
+    assert au.ramp_outcome(learn, "P2", 50.1) == "suspect" and not au.unheld(learn)
+    assert "not reaching" in au.frozen_reason(learn)
+
+
+def test_a_relearning_ramp_may_fire_two_shots_more_than_maximum_p1_shots():
+    c, fake, room = _rig()
+    fake.set_state("number.crop_steering_zone_1_p1_maximum_shots", "15")
+    st = room.state[1]
+    st["learn"] = {**au.fresh(), "relearned": "2026-12-11T05:34:16+00:00"}
+    for phase, most in (("P0", 17), ("P1", 17), ("P2", 15), ("P3", 15)):
+        st["phase"] = phase
+        assert c._params(room, 1).p1_max_shots == most, phase
+    st["phase"], st["learn"]["peak"] = "P1", 84.6  # the ramp gave it
+    assert c._params(room, 1).p1_max_shots == 15
+    st["learn"] = {**au.fresh()}  # a zone that was never pressed
+    assert c._params(room, 1).p1_max_shots == 15
+
+
+def _relearning_ramp(c, fake, room, rises):
+    """A press before lights-on's ramp, then that ramp's shots through the real hooks."""
+    room.state[1]["phase"] = "P0"
+    _press(fake)
+    _tick(c, fake, room, 30.0, _Clock.current)
+    assert au.seeking(room.state[1]["learn"])
+    return _flat_ramp(c, fake, room, rises=rises)
+
+
+def test_a_relearn_whose_ramp_ends_before_its_plateau_holds_says_so_and_relearns_next_morning(monkeypatch):
+    c, fake, room = _rig()
+    monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: None)
+    _stale(room)
+    vwc, now = _relearning_ramp(c, fake, room, rises=(1.8, 1.8, 0.1, 0.1))  # stops at 33.8, out of shots
+    room.state[1]["phase"] = "P2"  # the engine ended the ramp, short of its target
+    _tick(c, fake, room, vwc, now + timedelta(minutes=1))
+    learn = room.state[1]["learn"]
+    assert (learn["outcome"], learn["peak"], round(learn["stalled_at"], 1)) == ("suspect", None, 33.8)
+    alert = _alerts(fake)[-1]
+    assert "no new peak from this morning's ramp" in alert["title"] and "CS-404" in alert["title"]
+    assert alert["message"].startswith(
+        "This morning's ramp, relearning the zone's peak, ended at 33.8% before the moisture had held still "
+        "for 2 more ramp shots. A probe the water hasn't reached yet reads that way, so it learned no peak.")
+    assert fake.sets[STATUS][1]["relearning"] is True
+    _next_morning(c, fake, room, 31.0, passes=1)
+    assert _writes(fake)[TARGET] >= 46.0  # back on its way up to 100%, for the next ramp
+
+
+def test_with_auto_setpoints_off_a_relearning_ramp_that_meets_the_peak_target_as_set_learns_it(monkeypatch):
+    c, fake, room = _rig(auto="off")
+    monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: None)
+    _stale(room)
+    vwc, now = _relearning_ramp(c, fake, room, rises=(3.0, 3.0, 2.5, 2.0))  # 30% to 40.5%, its 40% met
+    room.state[1].update(phase="P2", p1_at_peak=True)  # the engine ended the ramp at its target
+    _tick(c, fake, room, vwc, now + timedelta(minutes=1))
+    learn = room.state[1]["learn"]
+    assert (learn["outcome"], learn["peak"]) == ("reached", 40.5) and _writes(fake) == {}

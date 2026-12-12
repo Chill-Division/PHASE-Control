@@ -473,19 +473,21 @@
       "title": "Automatic targets paused",
       "source": "notification",
       "severity": "warning",
-      "meaning": "Auto setpoints adjusts a zone's targets from how its morning ramp goes. This morning's ramp ended well under the peak the zone has held, or without lifting the reading at all, so Auto setpoints leaves the zone's targets alone until the next morning's ramp. The notification says what looked wrong. It comes with Auto setpoints off too, because every zone's ramp is judged. Then it is only a warning about the ramp. A ramp is judged once it is over. A probe that feels the water late, or a ramp that sits flat for a few shots and then climbs, is not a fault.",
+      "meaning": "Auto setpoints adjusts a zone's targets from how its morning ramp goes. This morning's ramp ended well under the peak the zone has held, or without lifting the reading at all, so Auto setpoints leaves the zone's targets alone until the next morning's ramp. The notification says what looked wrong. It comes with Auto setpoints off too, because every zone's ramp is judged. Then it is only a warning about the ramp. A ramp is judged once it is over. A probe that feels the water late, or a ramp that sits flat for a few shots and then climbs, is not a fault. A ramp relearning the zone's peak (Relearn peak) that runs out of shots before its moisture has stayed put for two more shots learns no peak, and says so here. The zone stays relearning, and the next morning's ramp tries again.",
       "watering": "Carries on with the current targets. The next morning's ramp is judged again.",
       "causes": [
         "A blocked dripper, a kinked line, or a valve not opening.",
         "The probe has moved, or isn't where the drippers wet the cube.",
         "Shots too small to lift the reading.",
         "Drip lines that drain between shots. Each shot refills them first, so the plants get less than its size says.",
-        "The plants or the probe changed (a defoliation, a transplant, a probe moved or reseated), so the substrate no longer fills to the peak the zone learned."
+        "The plants or the probe changed (a defoliation, a transplant, a probe moved or reseated), so the substrate no longer fills to the peak the zone learned.",
+        "On a ramp relearning its peak, the substrate didn't fill and stay full before the ramp's shots ran out, Maximum P1 shots and the two more a relearn may fire."
       ],
       "fixes": [
         "Check the zone's drippers and lines, and do a catch test.",
         "Check the probe's position in the cube.",
-        "If the plants or the probe changed, use the zone's Relearn peak (Irrigation strategy → Auto setpoints). It forgets the old peak, and the zone's next ramp learns the new one."
+        "If the plants or the probe changed, use the zone's Relearn peak (Irrigation strategy → Auto setpoints). It forgets the old peak, and the zone's next ramp learns the new one.",
+        "If a relearn keeps ending before its peak holds, raise Maximum P1 shots."
       ]
     },
     {
