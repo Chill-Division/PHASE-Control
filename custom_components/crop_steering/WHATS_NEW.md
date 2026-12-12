@@ -25,6 +25,7 @@ version being released.
 
 - Relearn peak now checks the peak it finds over two more ramp shots, so a probe the water reaches late can't set it far too low.
 - A relearn's ramp shots now go in at full size, whatever the root-zone EC reads.
+- Bug fixes and improvements.
 
 ## 1.12.0 - 2026-12-10
 
