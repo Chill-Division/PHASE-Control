@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for a few ramp shots, then climbs as their water arrives. Auto setpoints took each shot's rise as its
   own, so in one room a single 5.2% shot read as lifting it 13.9 points, and the lift it expects from
   each shot went up with it. The climb after such shots now counts as one rise over all of their water.
+- **Overnight, a dryback hold shot waits 2 hours at most for its probe.** Since 1.12.0 the next hold
+  shot waits until the probe shows the last one. In one room neither probe showed the night's first hold
+  shot, so nothing more went in, and a zone dried to within 1.4 points of its rescue level by morning.
+  Now the next may go in once 2 hours have passed, so a zone whose probe shows none gets one every 2
+  hours at most, not none and not one every half hour. Next on the dashboard, Coming up and the Home
+  Assistant card say when.
 
 ### 🔧 Technical notes
 
@@ -64,6 +70,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their percentage, if the creep started `GAIN_HEADROOM_PTS` under the peak. GT1's 12 Dec ramp gives
   0.7 to 0.73 a 1% shot, not 2.7. GR2's 24 Oct gives 1.02, where a sample at the climb's first shot
   would give 0.32. A record without the marks loads as before.
+- Controller app: `HOLD_WAIT_MAX_MIN` (120). `_hold_watch` ends a dryback hold's wait for its probe
+  once that long has passed since the shot, shown or not, and logs "its probe hasn't shown the 23:00
+  dryback hold shot in 2 hours, so the next may come". The same wait holds one-valve zones at their
+  own lines by day (`p2_hold`). The published `p3_hold` and `p2_hold` carry `unshown_until`, and
+  `next_text`, `cards.zone_events` (`_hold_until`) and the dashboard's Next, status line and Coming up
+  give the hold that time. A condition without it, from an older controller, keeps no time. CS-105
+  and `docs/error-codes.json` say the wait lasts up to 2 hours. On GT1-AT's 9 Dec readings the night
+  gets 5 hold shots, not 11 before 1.12.0 or 3 with the uncapped wait.
 
 ## [1.12.0] - 2026-12-10
 
