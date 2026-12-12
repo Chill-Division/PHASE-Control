@@ -326,7 +326,7 @@ const DETAILS: Record<string, SettingDetail> = {
     what: `The size of the ramp’s first shot, ${OF_SUBSTRATE}.`,
     when: "The first shot of P1. Each later ramp shot adds “Each P1 shot adds” to the one before, until the maximum P1 shots.",
     affects:
-      "With EC shot sizing on, ramp shots are sized by substrate EC against the P1 EC target, up to twice this while EC is well above it and as little as half while it is well below.",
+      "With EC shot sizing on, ramp shots are sized by substrate EC against the P1 EC target, up to twice this while EC is well above it and as little as half while it is well below. A ramp relearning its peak (Relearn peak) goes in at full size, as set.",
     athena:
       "2 to 6% shots, 15 to 30 minutes apart, saturate slowly and avoid channelling (p. 36). A 1% shot of a 4 L pot is 40 mL (p. 40).",
   },
@@ -437,7 +437,7 @@ const EC_DETAILS: Record<string, SettingDetail> = {
     what: "The substrate (pore water) EC the ramp checks before it hands over.",
     when: "At the peak VWC target, P1 ends only once substrate EC is no more than 15% above this. The check uses the last EC reading taken at least 45 minutes after a shot. Until it passes, while the feed is weaker than the substrate and moisture is more than 2 points below Full saturation, the ramp keeps flushing at the peak, each flush at least 45 minutes after the last shot, up to the maximum P1 shots. With no EC reading, P1 ends at the peak without this check.",
     affects:
-      "With EC shot sizing on, ramp shots are sized 1.2×, 1.5× or 2× while EC is above this (by up to 20%, up to 50%, or more), and 0.7× or 0.5× while it is under 80% or 50% of it.",
+      "With EC shot sizing on, ramp shots are sized 1.2×, 1.5× or 2× while EC is above this (by up to 20%, up to 50%, or more), and 0.7× or 0.5× while it is under 80% or 50% of it. A ramp relearning its peak (Relearn peak) goes in at full size, as set.",
     auto: "After a ramp levels off, the controller may raise this (never above the P2 target) so a finished ramp can hand over. Auto setpoints is off by default.",
     athena: EC_STAGES,
   },

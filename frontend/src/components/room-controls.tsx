@@ -306,8 +306,9 @@ export function EcStackingControl({ controller }: { controller: Controller }) {
   );
 }
 
-/** Room-level EC shot sizing On/Off: on, the controller sizes ramp and maintenance shots by
- * root-zone EC against the phase's EC target; off, they go in as set. Owner, 2 Nov 2026: GR1's probes
+/** Room-level EC shot sizing On/Off. On, the controller sizes ramp and maintenance shots by
+ * root-zone EC against the phase's EC target, though a ramp relearning its peak goes in as set. Off,
+ * they go in as set. Owner, 2 Nov 2026: GR1's probes
  * read bulk EC, about 0.6 against a target of 5, and every shot set to 5% went in at 2.5%. Hidden
  * without the switch. */
 export function EcShotSizingControl({ controller }: { controller: Controller }) {
@@ -354,7 +355,7 @@ export function EcShotSizingControl({ controller }: { controller: Controller }) 
         note={
           enabled
             ? "Ramp and maintenance shots go in at the size they are set to, whatever the root-zone EC reads. For probes whose EC reads far from the substrate's, such as bulk EC against pore-water targets. The EC flushes, dilution shots and the ramp's EC check carry on."
-            : "The controller sizes ramp and maintenance shots by the root-zone EC against the phase's EC target: halved under half of it, 70% under 0.8 times it, 1.2 times over it, 1.5 times over 1.2 times it, and doubled over 1.5 times it, to dilute. Each shot size on Today says what it goes in at."
+            : "The controller sizes ramp and maintenance shots by the root-zone EC against the phase's EC target: halved under half of it, 70% under 0.8 times it, 1.2 times over it, 1.5 times over 1.2 times it, and doubled over 1.5 times it, to dilute. Each shot size on Today says what it goes in at. A ramp relearning its peak (Relearn peak) goes in at full size, as set, either way."
         }
       />
     </>
