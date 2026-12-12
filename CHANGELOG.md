@@ -10,6 +10,36 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **A relearn makes sure of the peak it finds.** Relearn peak's ramp took two shots in a row that
+  didn't lift the moisture to mean the substrate was full. A probe the water reaches late creeps up
+  about half a point a shot until the substrate is nearly full, and that looked the same. In one room a
+  relearn came within half a point of learning 51% for a substrate that filled at about 84%. A
+  relearn now also waits for two more ramp shots that lift the moisture less than half a point, and
+  its ramp may fire two shots past Maximum P1 shots to do it. A relearn whose ramp runs out of shots
+  first learns no peak, says so, and the next morning's ramp tries again.
+
+### 🔧 Technical notes
+
+- Controller app: a relearning zone's plateau (`auto_setpoints.seeking()`) must hold
+  (`_held()`). The usual two flat ramp shots after a `MIN_CLIMB_PTS` climb, then `SEEK_HOLD_SHOTS`
+  (2) more, each settling under `SEEK_HOLD_PTS` (0.5) over the ramp's highest reading before them.
+  Replayed as relearns, most GT1 mornings from 30 Nov 2026 learned a peak 3 to 16 points low under
+  the old rule, and GT3's 8 Dec learned 59% for a zone that filled at about 85%. None does now, and
+  the real plateaus still hold. A zone with a peak, and a new zone never pressed, keep the old rule.
+- At the ramp's end `ramp_outcome(learn, phase, vwc, met)` takes `met` from the controller's
+  `p1_at_peak`. A relearning ramp learns from a plateau that has held, or from meeting the ceiling it
+  ran to (the Peak target as set with Auto setpoints off, or `SEEK_PCT`). Otherwise it is `suspect`
+  with nothing learned and the zone still relearning, and `unheld()` and `frozen_reason()` say so.
+  CS-404 says it learned no peak and the next morning's ramp relearns it.
+- `Controller._params` adds `SEEK_EXTRA_SHOTS` (2) to `p1_max_shots` after `validate_params`
+  while `_relearn_ramp()` (P0 or P1, relearning), so the setting stays as set. A P1 → P2 at
+  those shots logs "all 17 ramp shots are in, 2 more than Maximum P1 shots for the ramp relearning
+  its peak".
+- Dashboard: Relearn peak's help and Maximum P1 shots' help say so. The Relearn peak help no longer
+  says the daily water limit bounds the ramp, because ramp shots are exempt from it (`CAP_EXEMPT`).
+
 ## [1.12.0] - 2026-12-10
 
 Integration and controller **1.12.0**.
