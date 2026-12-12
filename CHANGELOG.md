@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   room's relearn took 14 shots over three hours that way. A ramp relearning its peak now fires its
   shots at the size they are set to, whatever the EC reads, and its log says what EC sizing would have
   done. Its maintenance shots afterwards are sized by EC as before.
+- **What a shot lifts, learned fairly from a slow probe.** A probe the water reaches late barely moves
+  for a few ramp shots, then climbs as their water arrives. Auto setpoints took each shot's rise as its
+  own, so in one room a single 5.2% shot read as lifting it 13.9 points, and the lift it expects from
+  each shot went up with it. The climb after such shots now counts as one rise over all of their water.
 
 ### 🔧 Technical notes
 
@@ -54,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   peak, though root-zone EC 1.6 is under half its 5 target".
 - Dashboard: Relearn peak's help, the first P1 shot size's and the P1 EC target's help, and EC shot
   sizing's confirm say a relearn's ramp goes in at full size.
+- Controller app: after `PLATEAU_SHOTS` or more flat ramp shots in a row, the shots that lift the
+  reading are marked `climb` in the ramp record and teach no gain alone. Once the climb ends, at a flat
+  shot or at the ramp's end, `_pooled_climb()` teaches one sample, the creep's and the climb's rise over
+  their percentage, if the creep started `GAIN_HEADROOM_PTS` under the peak. GT1's 12 Dec ramp gives
+  0.7 to 0.73 a 1% shot, not 2.7. GR2's 24 Oct gives 1.02, where a sample at the climb's first shot
+  would give 0.32. A record without the marks loads as before.
 
 ## [1.12.0] - 2026-12-10
 

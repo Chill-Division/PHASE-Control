@@ -140,9 +140,66 @@ def test_a_ramp_that_reads_late_or_sits_flat_and_then_reaches_its_target_is_not_
     for k, vwc in enumerate(pre):
         au.shot(learn, "P1", 3.0, vwc, T0 + k * 14 * MIN)  # each settles the one before it
         assert au.ramp_outcome(learn, "P1", vwc) == "pending", k
-    assert [r["flat"] for r in learn["ramp"]] == [True, True, False, False, True, True, False]
+    # The climb after the two late shots teaches one sample once it ends, at the second 77.7%, 15.3
+    # points for 15% of the substrate. Until then the zone has no gain, so 77.7%'s 0.7 point counts.
+    assert [r["flat"] for r in learn["ramp"]] == [True, True, False, False, False, True, False]
+    assert 0.9 < learn["gain"] < 0.95  # 1.02 from the climb, then 0.67 from the last shot
     assert au.ramp_outcome(learn, "P2", 84.8) == "reached"  # the engine ended it at its target
     assert au.frozen_reason(learn) is None and learn["peak"] == 84.6
+
+
+# GT1 on 12 Dec 2026. The room's reading right before each ramp shot, and each shot's size. Nine shots
+# that each lifted it about half a point, then the water reached its probes, and the climb ended at 84%.
+GT1_PRE = [47.0, 46.5, 46.6, 47.5, 48.0, 48.4, 48.9, 49.4, 50.1, 50.8, 64.7, 81.3, 83.8, 84.4]
+GT1_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2]
+
+
+def _gt1_ramp(learn, shots, gain=1.5):
+    if learn["day"] is None:
+        learn["gain"] = gain
+        au.new_day(learn, "2026-12-12", 49.2)
+    for k in shots:
+        au.shot(learn, "P1", GT1_PCT[k], GT1_PRE[k], T0 + k * 14 * MIN)
+
+
+def test_a_climb_after_a_creep_teaches_one_gain_sample_over_all_their_water():
+    learn = au.fresh()
+    _gt1_ramp(learn, range(12))  # the creep, then 64.7% and 81.3%, still climbing
+    assert learn["gain"] == 1.5  # nothing taught yet, not 13.9 points from one 5.2% shot
+    assert [r.get("climb", False) for r in learn["ramp"]][-2:] == [True, True]
+    _gt1_ramp(learn, range(12, 13))  # 83.8%, 2.5 points for a 5.8% shot, weak for a gain of 1.5
+    # So the climb ended at 81.3%. From 47% before the creep, 34.3 points for 46.7% of the substrate,
+    # 0.73 a 1% shot, and the gain moves from 1.5 toward it.
+    assert learn["gain"] == round(1.5 + au.ALPHA * (34.3 / 46.7 - 1.5), 3)
+
+
+def test_a_climb_still_going_as_the_ramp_ends_teaches_once_at_its_end():
+    learn = au.fresh()
+    learn["peak"] = 84.0
+    _gt1_ramp(learn, range(11))  # the creep, then 64.7%, and the engine ends the ramp at its shots
+    au.tick(learn, 81.3, "P2", T0 + (10 * 14 + au.SETTLE_MIN) * MIN, True, 0.0, au.SETTLE_MIN)
+    assert learn["gain"] == 1.5
+    assert au.ramp_outcome(learn, "P2", 81.3) == "reached"
+    # 34.3 points for 46.7%, from 47% before the creep to 81.3% at the end.
+    assert learn["gain"] == round(1.5 + au.ALPHA * (34.3 / 46.7 - 1.5), 3)
+
+
+def test_a_climbs_marks_survive_a_restart_and_an_older_record_loads_without_them():
+    learn = au.fresh()
+    _gt1_ramp(learn, range(12))  # mid-climb, so its shots are marked to teach together
+    again = au.restore(json.loads(json.dumps(learn)))
+    assert again["ramp"] == learn["ramp"] and any(r.get("climb") for r in again["ramp"])
+    older = json.loads(json.dumps(learn))
+    for entry in older["ramp"]:
+        entry.pop("climb", None)  # a record from before the marks
+    assert au.restore(older)["ramp"] == older["ramp"]
+
+
+def test_one_slow_first_shot_is_not_a_creep_and_each_shot_still_teaches():
+    learn = au.fresh()
+    _ramp(learn, [0.1, 1.8, 1.8, 1.7])
+    assert not any(r.get("climb") for r in learn["ramp"])
+    assert 0.55 < learn["gain"] < 0.65  # the 1.8-point shots, each its own sample
 
 
 def test_the_spike_right_after_a_shot_is_not_the_peak():

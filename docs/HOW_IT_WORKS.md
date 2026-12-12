@@ -171,7 +171,9 @@ off. It never touches the rescue level, the dryback target or any timing.
   kept. A rise of more than 3 points for each 1% of shot isn't believed: a probe that sees the whole
   substrate reads at most 1. A zone whose ramp shots with room all read that steep (a probe under a
   dripper, or a pot size or plant count set larger than the substrate) is planned with 3 until a ramp
-  shows less, and its log says so.
+  shows less, and its log says so. After two or more ramp shots that barely move the reading, the climb
+  that follows counts as one rise over all of their water, once it ends. A probe the water reaches late
+  shows the earlier shots only then, and one shot's rise would read their water as its own.
 - **How fast the zone dries,** by day and by night, from quiet spells at least 30 minutes after a
   shot. Each morning, the learned rate moves 30% of the way toward the grow day just gone, so one odd
   day doesn't swing it.

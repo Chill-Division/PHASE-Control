@@ -2,6 +2,7 @@
 
 - Relearn peak now makes sure of the peak it finds. Its ramp's plateau has to hold for two more ramp shots that lift the moisture less than half a point, so a probe the water reaches late isn't taken for a full substrate, and the ramp may fire two shots past Maximum P1 shots for them. A relearn whose ramp runs out of shots first learns no peak, says so (CS-404), and the next morning's ramp tries again.
 - A ramp relearning its peak fires its shots at the size they are set to, whatever the root-zone EC reads, and its log says what EC shot sizing would have done. Its maintenance shots afterwards are sized by EC as before.
+- After ramp shots that barely moved the reading, the climb that follows teaches Auto setpoints one rise over all of their water, once it ends, not each shot's rise as its own. A probe the water reaches late made one shot look as if it lifted the zone far more than it did.
 
 # 1.12.0
 

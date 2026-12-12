@@ -7,6 +7,9 @@ should be, from how the probe actually behaved:
     on), minus the reading before it. Minutes after a shot the probe still rides a free-water spike
     that takes tens of minutes to drain, so anything sooner reads runoff as gain. Retained gains teach
     the zone's gain, its dryback rates and its ceiling.
+  * Shots that lift the reading after ramp shots that hardly moved it are those shots' water arriving
+    too. So after such a creep the climb teaches one sample once it ends, its rise over all the water
+    since the creep began (_pooled_climb), not one each.
   * A gain over GAIN_MAX points a 1% shot is not believed. But a zone whose every ramp shot that could
     teach a gain reads that steep would never learn one, and with no gain it gets no day plan: no
     afternoon stop, a band 1.5 points under its peak, a wet dawn, and a first shot that fills it again.
@@ -149,6 +152,38 @@ def _flat(learn, rise, pct):
     return rise < max(PLATEAU_RISE_PTS, WEAK_FRACTION * expected)
 
 
+def _creep_and_climb(ramp):
+    """The ramp's last creep and the climb after it, (creep, climb), or None. The creep is PLATEAU_SHOTS
+    or more ramp shots in a row that hardly moved the reading (`flat`), and the climb is the shots since
+    that lift it, kept to teach the gain together (`climb`)."""
+    k = len(ramp)
+    while k and ramp[k - 1].get("climb"):
+        k -= 1
+    j = k
+    while j and ramp[j - 1].get("flat"):
+        j -= 1
+    if k - j < PLATEAU_SHOTS:
+        return None
+    return ramp[j:k], ramp[k:]
+
+
+def _pooled_climb(learn, creep, climb):
+    """Teach the gain one sample from a creep and the climb after it, their rise over all their water,
+    if the creep started with room under the peak. A climb's shots alone would read the creep's water
+    as their own. On 12 Dec 2026, after nine shots that each lifted it about half a point, one 5.2%
+    shot lifted GT1's room 13.9 points, 2.7 a 1% shot, and pulled the gain up. With the creep and the
+    rest of the climb it is 34.3 points for 46.7% of the substrate, 0.73 a 1% shot."""
+    shots = creep + climb
+    start = creep[0]["settled"] - creep[0]["rise"]
+    if learn["peak"] is not None and start >= learn["peak"] - GAIN_HEADROOM_PTS:
+        return
+    sample = sum(r["rise"] for r in shots) / sum(r["pct"] for r in shots)
+    if sample > GAIN_MAX:
+        climb[-1]["steep"] = round(sample, 2)  # not believed, but the ramp's end may fall back on it
+    elif sample >= 0.05:
+        learn["gain"] = round(_ewma(learn["gain"], sample), 3)
+
+
 def _settle(learn, vwc):
     """Close out the pending shot: what it RETAINED is this reading minus the one before it fired."""
     p, learn["pending"] = learn["pending"], None
@@ -159,8 +194,13 @@ def _settle(learn, vwc):
     # P2 band, which fires more near-ceiling shots: a runaway. Only roomy ramp shots teach it.
     roomy = learn["peak"] is None or p["pre"] < learn["peak"] - GAIN_HEADROOM_PTS
     teaches, sample = p["ramp"] and not flat and roomy, rise / p["pct"]
+    pool = _creep_and_climb(learn["ramp"]) if p["ramp"] else None
+    if pool and flat and pool[1]:  # the climb after a creep has ended, so it teaches as one
+        _pooled_climb(learn, *pool)
     if p["ramp"]:
         entry = {"pct": p["pct"], "rise": round(rise, 2), "settled": round(vwc, 2), "flat": flat}
+        if pool and not flat:  # climbing after a creep, so taught with it once the climb ends
+            entry["climb"], teaches = True, False
         if teaches and sample > GAIN_MAX:
             entry["steep"] = round(sample, 2)  # not believed, but the ramp's end may fall back on it (_seed_gain)
         learn["ramp"].append(entry)
@@ -265,6 +305,9 @@ def ramp_outcome(learn, phase, vwc=None, met=False):
             if learn["peak"] is None or top > learn["peak"]:
                 learn["peak"] = top
     if learn["outcome"] in ("plateau", "reached", "short"):  # a suspect ramp teaches nothing
+        pool = _creep_and_climb(learn["ramp"])
+        if pool and pool[1]:  # a climb after a creep still going as the ramp ended
+            _pooled_climb(learn, *pool)
         _seed_gain(learn)
     return learn["outcome"]
 
