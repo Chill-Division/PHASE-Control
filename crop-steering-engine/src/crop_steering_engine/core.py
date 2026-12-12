@@ -105,6 +105,12 @@ class ZoneParams:
     #                                 go in as set, for a probe whose EC reads far from the substrate's (a
     #                                 bulk reading against pore-water targets halves every shot). The other EC
     #                                 rules (flushes, dilution, P1's EC check) are not this.
+    relearning: bool = False        # the zone's ramp is relearning its peak (the controller's Relearn peak).
+    #                                 Its P1 shots go in at the size set whatever pore EC reads, so the ramp
+    #                                 that finds the new peak is made of the shots the grower set. On 12 Dec
+    #                                 2026 GT1's EC read 1.6 against a P1 target of 5, every ramp shot went in
+    #                                 halved, and its relearn took 14 shots over three hours. Its maintenance
+    #                                 shots and the other EC rules are not this.
 
 
 @dataclass
@@ -266,6 +272,17 @@ def ec_sized(size: float, ec: float | None, target: float) -> str:
     return f"EC {round(ec, 2):g} {where} the {target:g} target: {size:g}% {done} to {round(size * factor, 1):g}%"
 
 
+def _as_set_note(size: float, ec: float | None, target: float) -> str:
+    """decide()'s note on a relearning ramp's shot (ZoneParams.relearning) that EC sizing would have
+    changed, which goes in as set, as " | EC 1.6 under half the 5 target: 6% as set while relearning".
+    "" when sizing would have left it as set too."""
+    factor = ec_scale(ec, target)
+    if factor == 1.0:
+        return ""
+    where, _done = EC_SIZED[factor]
+    return f" | EC {round(ec, 2):g} {where} the {target:g} target: {size:g}% as set while relearning"
+
+
 def _ec_note(size: float, ec: float | None, target: float) -> str:
     """ec_sized as a segment of decide()'s reason, after the rule that fired: " | EC ...", or ""."""
     note = ec_sized(size, ec, target)
@@ -275,8 +292,8 @@ def _ec_note(size: float, ec: float | None, target: float) -> str:
 def ec_sizing(s: ZoneSnapshot, p: ZoneParams) -> dict | None:
     """PURE. How pore EC sizes this zone's routine shots now (ec_adjust), for the dashboard beside the
     sizes they are set to: the reading decide() uses (the settled one when there is one) and, for the
-    ramp (P1) and maintenance (P2) shots, their EC target and the factor it gives. None without a
-    usable reading: every shot then goes in as set."""
+    ramp (P1) and maintenance (P2) shots, their EC target and the factor it gives (1, as set, for a
+    relearning ramp's). None without a usable reading: every shot then goes in as set."""
     settled = s.ec_settled is not None and math.isfinite(s.ec_settled)
     ec = s.ec_settled if settled else s.ec
     if ec is None or not math.isfinite(ec):
@@ -284,7 +301,7 @@ def ec_sizing(s: ZoneSnapshot, p: ZoneParams) -> dict | None:
     sized = ec if p.ec_sizing else None  # switched off: every shot goes in as set
     return {
         "ec": round(ec, 2),
-        "P1": {"target": p.ec_target_p1, "scale": ec_scale(sized, p.ec_target_p1)},
+        "P1": {"target": p.ec_target_p1, "scale": ec_scale(None if p.relearning else sized, p.ec_target_p1)},
         "P2": {"target": p.ec_target_p2, "scale": ec_scale(sized, p.ec_target_p2)},
     }
 
@@ -433,11 +450,14 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
                     ir, kind = f"P1 ramp VWC {s.vwc:.0f}<{p1_ceiling:.0f}", "p1_ramp"
                 else:
                     ir, kind = f"P1 flush/runoff EC {ec:.1f} (at ceiling {p1_ceiling:.0f})", "p1_flush"
-                fire, size = True, ec_adjust(raw, sized_by, p.ec_target_p1)
+                ramp_by = None if p.relearning else sized_by  # a relearning ramp's shots go in as set
+                fire, size = True, ec_adjust(raw, ramp_by, p.ec_target_p1)
                 if runoff and size > left:
                     size = left  # the last runoff shot puts through only what is left of it
                 else:
-                    ir += _ec_note(raw, sized_by, p.ec_target_p1)
+                    ir += _ec_note(raw, ramp_by, p.ec_target_p1)
+                    if p.relearning:
+                        ir += _as_set_note(raw, sized_by, p.ec_target_p1)
         elif phase == "P2":
             topup = s.vwc < p2_thr and s.minutes_since_shot >= p.p2_time_between_min
             if ec_known and ec >= p.max_ec - 1.0:
@@ -515,16 +535,17 @@ def next_shot_size(s: ZoneSnapshot, p: ZoneParams) -> float:
     before it runs short), not a forecast of when it fires; EC corrections and flushes are left out."""
     settled = s.ec_settled is not None and math.isfinite(s.ec_settled)
     ec = (s.ec_settled if settled else s.ec) if p.ec_sizing else None
+    ramp_ec = None if p.relearning else ec  # a relearning ramp's shots go in as set
     if s.phase in ("P0", "P1"):
         count = s.shot_count if s.phase == "P1" else 0
         ceiling = min(p.p1_target, p.field_capacity)
         left = p1_runoff_left(s, p) if s.phase == "P1" else None
         if count < p.p1_max_shots and left and p1_peak_reached(s, p):
             raw = min(p.p1_initial + p.p1_incr * count, p.p1_initial + p.p1_incr * p.p1_max_shots)
-            return min(ec_adjust(raw, ec, p.ec_target_p1), left)
+            return min(ec_adjust(raw, ramp_ec, p.ec_target_p1), left)
         if count < p.p1_max_shots and (s.phase == "P0" or s.vwc < ceiling):
             raw = min(p.p1_initial + p.p1_incr * count, p.p1_initial + p.p1_incr * p.p1_max_shots)
-            return ec_adjust(raw, ec, p.ec_target_p1)
+            return ec_adjust(raw, ramp_ec, p.ec_target_p1)
         return ec_adjust(p.p2_shot_size, ec, p.ec_target_p2)
     if s.phase == "P2":
         return ec_adjust(p.p2_shot_size, ec, p.ec_target_p2)
