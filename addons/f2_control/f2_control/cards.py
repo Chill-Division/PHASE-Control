@@ -9,7 +9,7 @@ drying rate, so a predicted time can differ from Coming up's by a few minutes.""
 
 import math
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 # The words the dashboard's Coming up uses for a phase change (overview-parts.tsx INTO).
 INTO = {
@@ -53,6 +53,19 @@ def _dries_to(item, at, rate):
     return at + timedelta(hours=max(0.0, drop) / rate)
 
 
+def _hold_until(item, at):
+    """When a dryback hold shot waiting for its probe to show the last one may go in anyway (the
+    controller's `unshown_until`), as a time like `at`, or None: no wait, or a controller that gives
+    none, whose waiting hold has no time."""
+    if not item.get("unshown"):
+        return None
+    try:
+        until = datetime.fromisoformat(str(item["unshown_until"])).astimezone()
+    except (KeyError, TypeError, ValueError):
+        return None
+    return until if at.tzinfo else until.replace(tzinfo=None)
+
+
 def zone_events(conditions, at, rate, ramp_shots, watering=True):
     """A zone's next events by what it waits for (crop_steering_engine.waiting_for, worked out at `at`):
     [(when, what, estimate, phase)]. A shot under its level waits out only the time between shots: its
@@ -66,7 +79,9 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
         return next((c for c in items if c.get("rule") == rule), None)
 
     def due(item):
-        return at + timedelta(minutes=_minutes(item) or 0.0)
+        wait = at + timedelta(minutes=_minutes(item) or 0.0)
+        until = _hold_until(item, at)  # a hold waiting for its probe, not before that wait ends
+        return wait if until is None else max(wait, until)
 
     events = []
     timer = find("blind_timer")
@@ -105,9 +120,10 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
             off = _minutes(find("lights_off"))
             if when is not None and (off is None or when < at + timedelta(minutes=off)):
                 events.append((max(when, due(topup)), "Maintenance shot", True, "P2"))
-    # On one valve, the first zone to reach its own dryback line by day, unless it waits on its probe.
+    # On one valve, the first zone to reach its own dryback line by day, unless it waits on its probe
+    # with no end to the wait given.
     line = find("p2_hold")
-    if line and not line.get("unshown"):
+    if line and (not line.get("unshown") or _hold_until(line, at) is not None):
         if _under(line):
             events.append((due(line), "Dryback hold shot", False, "P2"))
         else:
@@ -120,9 +136,10 @@ def zone_events(conditions, at, rate, ramp_shots, watering=True):
         # decide() checks the rescue first: under its level, or with it at or over where the dryback
         # ends, the next P3 shot is the rescue, never the hold.
         hold = None
-    if hold and hold.get("unshown"):
-        # The last hold shot hasn't shown on its probe, and the next waits for it: no time to give it, and
-        # the rescue, which never waits, may come first.
+    if hold and hold.get("unshown") and _hold_until(hold, at) is None:
+        # The last hold shot hasn't shown on its probe, and the next waits for it. A controller that
+        # gives no end to that wait leaves no time to give it, and the rescue, which never waits, may
+        # come first. One that does gives the hold its time (due).
         hold = None
     on = _minutes(find("lights_on"))
     for item, what in ((hold, "Dryback hold shot"), (rescue, "Rescue shot")):

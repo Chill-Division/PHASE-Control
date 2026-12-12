@@ -4,7 +4,8 @@ GT1, 9 Dec 2026: GT1-AT came into the night at 56.7%, 11 points under its own 68
 showed none of the night's dryback hold shots for over 4 hours. One went in every 32 minutes, 11 in all,
 before it rose from 52.9% to 87%, and the one valve watered GT1-BP with every one. Now the next hold
 shot waits until the probe it went by shows the last one: its reading UNSHOWN_RISE_PTS off its lowest
-since, or a point over where it was. A rescue shot never waits.
+since, or a point over where it was. On 11 Dec neither of GT1's probes showed one hold shot all night,
+and nothing more went in, so the wait lasts HOLD_WAIT_MAX_MIN at most. A rescue shot never waits.
 """
 from datetime import timedelta
 
@@ -49,7 +50,7 @@ def _pass(c, fake, room, minute, readings):
     c._loop_room(room, Clock.now())
 
 
-def test_gt1_on_the_readings_of_9_december_gets_3_hold_shots_not_11(monkeypatch, capsys):
+def test_gt1_on_the_readings_of_9_december_gets_5_hold_shots_not_11(monkeypatch, capsys):
     c, fake, room = _night(monkeypatch)
     shots = []
     for minute in range(0, 400):
@@ -58,12 +59,13 @@ def test_gt1_on_the_readings_of_9_december_gets_3_hold_shots_not_11(monkeypatch,
         _pass(c, fake, room, minute, (_gt1_at(minute), 69.0, 70.0))
         if any(dom == "switch" and svc == "turn_on" and d["entity_id"] == VALVE for dom, svc, d in fake.calls[before:]):
             shots.append(minute)
-    # The first, then none while GT1-AT's probe shows nothing. Once it rises 2 points off its 52.9% low,
-    # at 00:58, the hold carries on, one shot at a time, each waiting for the last to show.
-    assert shots == [0, 298, 328]
+    # The first, then one every 2 hours while GT1-AT's probe shows none. Once it rises a point over the
+    # 52.9% it read at the third, at 03:53, the hold carries on, each shot waiting for the last to show.
+    assert shots == [0, 120, 240, 293, 323]
     assert len(FIRED) == 11
     out = capsys.readouterr().out
-    assert "its probe shows the 23:00 dryback hold shot, at 55% after 5.0 h, so the next may come" in out
+    assert "its probe hasn't shown the 23:00 dryback hold shot in 2 hours, so the next may come" in out
+    assert "its probe shows the 03:00 dryback hold shot, at 54% after 0.9 h, so the next may come" in out
     # The probe that didn't show it is said once, an hour on (CS-105): one shot is enough now.
     said = _created(fake, "f2_unshown_default_z1")
     assert len(said) == 1 and said[0]["message"].startswith(
@@ -78,11 +80,12 @@ def test_while_it_waits_the_dashboard_and_the_log_say_what_for(monkeypatch, caps
                 if item["rule"] == "p3_hold")
     assert hold["unshown"] is True and hold["zone"] == 1 and hold["unshown_from"] == 56.7
     assert hold["unshown_at"].startswith("2026-10-22T23:00:00")
+    assert hold["unshown_until"].startswith("2026-10-23T01:00:00")  # when the next may go in anyway
     # The other zones on the valve publish the room's conditions, and the same wait.
     assert next(item for item in fake.sets["sensor.crop_steering_zone_2_waiting_for_app"][1]["conditions"]
                 if item["rule"] == "p3_hold")["unshown"] is True
     out = capsys.readouterr().out
-    assert "next: shot once Zone 1's probe shows the 23:00 one (Zone 1's VWC 53.21% under 67.97%" in out
+    assert "next: shot once Zone 1's probe shows the 23:00 one or at 01:00 (Zone 1's VWC 53.21% under 67.97%" in out
 
 
 def test_a_rescue_never_waits_for_it(monkeypatch):
@@ -115,6 +118,23 @@ def test_a_zone_on_its_own_valve_waits_for_its_own_probe(monkeypatch):
     assert room._hold_wait[1]["at"] == Clock(2026, 10, 22, 23, 0) + timedelta(minutes=94)
 
 
+def test_a_probe_that_never_shows_them_gets_a_hold_shot_every_2_hours(monkeypatch, capsys):
+    valves = {str(z): f"switch.v{z}" for z in ZONES}
+    c, fake, room = _night(monkeypatch, valves=valves, plumbing="pump_valves")
+    for zone in ZONES:
+        fake.set_state(f"switch.v{zone}", "off")
+    shots = []
+    for minute in range(0, 361):
+        before = len(fake.calls)
+        _pass(c, fake, room, minute, (60.0 - 0.02 * minute, 90.0, 90.0))  # falling through every shot
+        if any(dom == "switch" and svc == "turn_on" and d["entity_id"] == "switch.v1"
+               for dom, svc, d in fake.calls[before:]):
+            shots.append(minute)
+    assert shots == [0, 120, 240, 360]
+    assert "its probe hasn't shown the 01:00 dryback hold shot in 2 hours, so the next may come" in (
+        capsys.readouterr().out)
+
+
 def test_a_new_day_or_a_restart_forgets_it(monkeypatch):
     c, fake, room = _night(monkeypatch)
     _pass(c, fake, room, 0, (56.7, 69.0, 70.0))
@@ -141,6 +161,10 @@ def test_the_card_gives_a_waiting_hold_no_time_and_names_the_rescue_instead():
     events = cards.zone_events(conditions, at, 1.0, 0)  # 4.9 points to go, at 1 point an hour
     assert [what for _when, what, _estimate, _phase in events] == ["Rescue shot"]
     assert events[0][2] is True  # an estimate: when it would dry to the rescue level
+    # A controller that says when the wait ends puts the hold then, under its line, a time it knows.
+    until = Clock(2026, 12, 9, 23, 30)
+    conditions[1]["unshown_until"] = until.astimezone().isoformat(timespec="seconds")
+    assert cards.zone_events(conditions, at, 1.0, 0)[0] == (until, "Dryback hold shot", False, "P3")
     del conditions[1]["unshown"]
     assert [what for _w, what, _e, _p in cards.zone_events(conditions, at, 1.0, 0)] == ["Dryback hold shot"]
 
@@ -157,3 +181,8 @@ def test_next_text_says_which_shot_it_waits_on():
     assert controller.next_text([dict(hold, now=70.2)], at) == (
         "shot when GT1-AT's VWC < 67.97% (now 70.2%), once GT1-AT's probe shows the 20:00 one, "
         "the 30% dryback from its own 97.1% peak")
+    # A controller that says when the wait ends, and so does the line.
+    hold["unshown_until"] = Clock(2026, 12, 9, 22, 0).astimezone().isoformat(timespec="seconds")
+    assert controller.next_text([hold], at) == (
+        "shot once GT1-AT's probe shows the 20:00 one or at 22:00 (GT1-AT's VWC 52.9% under 67.97%, "
+        "the 30% dryback from its own 97.1% peak)")

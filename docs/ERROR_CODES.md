@@ -178,9 +178,9 @@ reported.
 
 *Warning · Notification*
 
-**What it means.** With the lights off, a zone's own moisture reading has kept falling instead of rising, for an hour or more after a dryback hold shot, or through 4 or more shots. Plants drink little at night, so the water isn't reaching the probe, or is taking hours to. The controller can't tell the water is on its way. Until the reading rises, the next dryback hold shot waits for it, so the zone dries on under its dryback line. Rescue shots don't wait. Under the rescue level, each is followed by another once the time between P3 shots has passed, and they add up. Only shots into a zone at least 10 points under its peak of the day count, since near full the water runs through and a reading rightly stays put.
+**What it means.** With the lights off, a zone's own moisture reading has kept falling instead of rising, for an hour or more after a dryback hold shot, or through 4 or more shots. Plants drink little at night, so the water isn't reaching the probe, or is taking hours to. The controller can't tell the water is on its way. Until the reading rises, the next dryback hold shot waits for it, for up to 2 hours, so the zone dries on under its dryback line meanwhile. Rescue shots don't wait. Under the rescue level, each is followed by another once the time between P3 shots has passed, and they add up. Only shots into a zone at least 10 points under its peak of the day count, since near full the water runs through and a reading rightly stays put.
 
-**Watering meanwhile.** This notification holds nothing. The next dryback hold shot waits for the probe to show the last one, and rescue shots carry on. In a room whose one valve waters every zone, the other zones get those shots too. The controller app's log says when the reading rises again, after how long and how many shots.
+**Watering meanwhile.** This notification holds nothing. The next dryback hold shot waits for the probe to show the last one, for up to 2 hours, and rescue shots carry on. In a room whose one valve waters every zone, the other zones get those shots too. The controller app's log says when the reading rises again, after how long and how many shots.
 
 **Likely causes**
 
