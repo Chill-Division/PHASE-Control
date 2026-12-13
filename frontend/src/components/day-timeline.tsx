@@ -590,11 +590,17 @@ export function useLanes(
   const status = roomStatus(states, room.room, now);
   const revision = descriptor(states, room.room)?.attributes.setup_revision;
   const lanes = room.zones.map((zone): Lane => {
+    // Whose settings the zone is watered by. On one valve that is the first zone's, for every zone,
+    // as the controller does it (_valve_group): the others' own peak target and trigger are never
+    // used. GT1, 13 Dec 2026: GT1-BP's card drew its own Peak 94 and Trigger 79 while the room ran
+    // on GT1-AT's 84.1% and 56.9%.
+    const owner = shared ? (room.zones[0] ?? zone) : zone;
     const ids = entities.zones.find((item) => item.id === zone.id);
     const { shots, bands, blocks } = zoneRecord(rows, decisions, ids, zone.id, day.start, now);
     const points = ids?.vwc ? readings(rows[ids.vwc], day.start, now) : [];
     const gaps = ids?.vwc ? recordedGaps(rows[ids.vwc], day.start, now) : [];
     const water = waterParameters(controller, zone.id);
+    const timing = owner === zone ? water : waterParameters(controller, owner.id);
     // The phase now is the band that reaches now: none while the sensor is unreadable.
     const last = bands.at(-1);
     const phase = last && last.end >= now ? last.phase : null;
@@ -603,12 +609,13 @@ export function useLanes(
     // The zone's target (model.ts) is what the controller compares with in its phase, the plan's
     // while one runs; a plan's timing is its own, so P0 and P1 are not estimated under one.
     const phaseTarget = (key: string) =>
-      zone.phase === phase ? zone.target.value : read(zone, key);
+      owner.phase === phase ? owner.target.value : read(owner, key);
     const target = phase === "P2" ? phaseTarget("p2_vwc_threshold") : null;
     // What stops the zone's routine shots: the room's holds (its status line's), then its own.
     const stopped = laneStop(room, zone, status, shared);
     const ramp = phase === "P1" ? phaseTarget("p1_target_vwc") : null;
-    const ceiling = ramp === null ? null : Math.min(ramp, read(zone, "field_capacity") ?? Infinity);
+    const ceiling =
+      ramp === null ? null : Math.min(ramp, read(owner, "field_capacity") ?? Infinity);
     // P1's additional runoff, as the controller says it: a runoff shot still to come past the peak, and
     // how much of it is left (none, or nothing said, without it).
     const said = phase === "P1" && zone.waiting?.conditions ? zone.waiting.conditions : [];
@@ -631,15 +638,15 @@ export function useLanes(
             threshold: target,
             ceiling,
             runoff: runoffShot !== undefined,
-            interval: planned ? null : water.p1_time_between_shots,
-            maxWait: planned ? null : read(zone, "p0_maximum_wait_time"),
+            interval: planned ? null : timing.p1_time_between_shots,
+            maxWait: planned ? null : read(owner, "p0_maximum_wait_time"),
           },
           day,
           now,
         );
     // Targets resolve as the controller's do: the zone's setpoint, else the room's, else the plan's
     // snapshot while one is armed. The dryback target is the steering mode's.
-    const preview = buildSetpointPreview(room, states, zone.id, {}).saved;
+    const preview = buildSetpointPreview(room, states, owner.id, {}).saved;
     const parameters: Record<string, number> = {
       ...preview.parameters,
       // P0's additional dryback is the controller's 3% when the setting is missing.
@@ -652,8 +659,8 @@ export function useLanes(
       parameters,
       (key) =>
         key !== "dryback_target"
-          ? settingId(zone, key)
-          : preview.mode && settingId(zone, `${preview.mode.toLowerCase()}_dryback_target`),
+          ? settingId(owner, key)
+          : preview.mode && settingId(owner, `${preview.mode.toLowerCase()}_dryback_target`),
       planned,
     );
     const traces = earlier?.traces.get(zone.id) ?? [];
@@ -755,7 +762,7 @@ export function useLanes(
           ...points,
           ...(projection?.points ?? []),
         ]),
-        zone.auto?.state === "tracking" ? zone.auto.p2Stop : null,
+        owner.auto?.state === "tracking" ? owner.auto.p2Stop : null,
         day,
       ),
       projection,
