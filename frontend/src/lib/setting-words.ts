@@ -450,7 +450,7 @@ const EC_DETAILS: Record<string, SettingDetail> = {
   },
 };
 const DRYBACK_DETAIL: SettingDetail = {
-  what: "How far the substrate should dry back overnight, as a percentage of the day’s peak, a relative change. A 30% dryback from a 65% peak ends at 45.5%. The zone’s steering mode picks the vegetative or generative one.",
+  what: "How far the substrate should dry back overnight, as a percentage of the day’s peak, a relative change. A 30% dryback from a 65% peak ends at 45.5%. The day’s peak is the zone’s highest reading since lights-on, counted from 30 minutes after each shot, once the water running through has drained. The zone’s steering mode picks the vegetative or generative one.",
   when: "Overnight the substrate dries to it and is held there. Each time the controller checks in P3 and moisture reads below where it ends, a shot the size of a rescue shot fires, once the time between P3 shots has passed since the last shot and the probe has shown the last of these shots. The daily water limit holds these shots. In the last 3 hours before lights-off, maintenance shots stop early if drying this far by lights-on needs the rest of the night (and no more than 12 hours). The drying after lights-on, before the first shot, is P0’s own additional dryback. In a room whose zones share one valve, each zone dries back from its own peak, and the first zone to reach its own line waters them all, by day in P2 as well as overnight.",
   affects: "When P2 ends, and so substrate EC. A bigger dryback raises it.",
   athena:
