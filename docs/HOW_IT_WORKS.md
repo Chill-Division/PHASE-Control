@@ -182,7 +182,8 @@ off. It never touches the rescue level, the dryback target or any timing.
   day doesn't swing it.
 - **Where the substrate is full.** When the last two ramp shots stop lifting moisture, the zone has
   reached its peak: that becomes the peak target. It is held for 3 days, then tried 1 point higher. A
-  ramp that reaches its target while still climbing aims a point higher the next day.
+  ramp that reaches its target while still climbing aims a point higher the next day, and where its
+  last shot settles becomes the peak, if that is higher.
 
 Until it knows what a shot keeps and has two days of each drying rate, it only keeps the peak target
 and the maintenance trigger near the zone's peak; the day plan below starts after that. A ramp is
@@ -190,9 +191,10 @@ judged once it is over: one that ended well under a peak the zone has reached be
 the reading, looks like a delivery or probe problem. Nothing is learned or changed, and the zone's
 Auto line says to check the dripper, line and probe. Flat shots partway through a ramp are not judged
 on their own: water can take half an hour to reach a probe, and a ramp can sit flat for a few shots
-before it climbs again. A zone with no peak yet, a new one or one relearning its peak, is judged once
-the ramp's last shot has settled, 20 minutes after it. Its new peak is the ramp's highest settled
-reading, so that shot counts.
+before it climbs again. Every ramp is judged once its last shot has settled, 20 minutes after it or
+at the next shot. The peak it gives is its highest settled reading, so that shot counts. A ramp ends
+as the shot that met its target lands, and that shot is the one most likely to show the zone holds
+more than its peak. A ramp that settles under the peak leaves the peak as it is.
 
 **Relearn peak** forgets the learned peak, for when the plants or the probe change. The zone's next
 ramp finds the new one, today's if it hasn't ended, and a ramp already over is not judged again. For

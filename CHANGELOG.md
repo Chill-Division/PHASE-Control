@@ -10,6 +10,34 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **A ramp that reaches its target can raise the learned peak.** P1 ends the moment moisture reaches
+  the Peak target, as the shot that got it there lands. Auto setpoints judged the ramp right then, on
+  the shots before that one, which were all under the target, so a zone still taking water never
+  learned that it held more. In one room a ramp met its 80% target and its last shot settled at
+  80.9%, but the zone kept the 78.9% it had, and a relearn the next morning found 84.2%. In another,
+  ramps ended at an 84% target two mornings running, and the zone then held about 89% for hours,
+  with 82.9% still learned. Every ramp is now judged once its last shot has settled, 20 minutes after
+  it or at the next shot, as a relearning ramp already was. A zone that holds more than its peak
+  raises it to where that shot settles, and one that settles lower keeps the peak it has.
+
+### 🔧 Technical notes
+
+- Controller app: `auto_setpoints.ramp_outcome()` in P2 or P3 returns `pending` while the ramp's last
+  shot is still pending (`learn["pending"]["ramp"]`) for every zone, not only one with no peak. The
+  shot settles `SETTLE_MIN` (20 minutes) after it (`tick()`) or at the next shot (`shot()`) and joins
+  the ramp's highest settled reading. A `reached` ramp's peak is still `max(top, peak)` and a
+  `short` one's still moves only when `top` is over the peak, so neither lowers it. In the 12 and 13
+  Dec 2026 logs, the room's reading 20 minutes after a ramp's last shot was at or under where five
+  rooms fill (the peaks the 13 Dec relearns found, or what the room held for hours after its ramp).
+  In GT1, whose GT1-BP probe drains slowly, it was up to 2 points over, inside the 3 points
+  (`SUSPECT_DROP_PTS`) a later plateau may sit under the peak and still be believed. Replayed a day
+  at a time on the HA history, GR1's ramp on 12 Dec learns about 81% (it kept 78.9%), and GT4's learns
+  about 87% on 12 Dec and 89% on 13 Dec, each from the 82.9% it had. "Auto setpoints: today's ramp
+  outcome" is logged, and any CS-404 raised, once the shot has settled. No state, option or entity
+  changes.
+
 ## [1.12.1] - 2026-12-12
 
 Integration and controller **1.12.1**.

@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- When a morning ramp reaches its target and the zone holds more water, Auto setpoints now raises the zone's peak.
+
 ## 1.12.1 - 2026-12-12
 
 - Relearn peak now checks the peak it finds over two more ramp shots, so a probe the water reaches late can't set it far too low.
