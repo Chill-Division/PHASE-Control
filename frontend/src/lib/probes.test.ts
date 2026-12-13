@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceLabel, readProbes, readingTile, type ProbeChoice } from "./probes";
+import { choiceLabel, mappedProbes, readProbes, readingTile, type ProbeChoice } from "./probes";
 import { buildRoom, discoverRooms, validateChange } from "./model";
 import { createDemo, demoReact } from "./demo";
 import type { EntityState, States } from "./types";
@@ -25,6 +25,18 @@ const GR2 = {
   probes: { [DOOR]: 83.5, [AC]: 87.7 },
   combined: { Average: 85.6, Median: 85.6, Lowest: 83.5, Highest: 87.7 },
 };
+
+describe("the probes mapped to a zone", () => {
+  it("are those its sensor lists, reading or not, or else those reading now", () => {
+    expect(mappedProbes(sensor({ mapped: [DOOR, AC], probes: { [DOOR]: 83.5 } }))).toEqual([
+      DOOR,
+      AC,
+    ]);
+    expect(mappedProbes(sensor(GR2))).toEqual([DOOR, AC]);
+    expect(mappedProbes(sensor({ mapped: [DOOR, "not an entity", 3] }))).toEqual([DOOR]);
+    expect(mappedProbes(undefined)).toEqual([]);
+  });
+});
 
 describe("how a zone's probes are read", () => {
   it("reads each probe, what every choice gives, and the choice in use", () => {

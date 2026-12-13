@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, HistoryChart, Status, number, type Page } from "@/components/dashboard";
 import { useDayData, WithLanes } from "@/components/day-timeline";
@@ -8,6 +9,7 @@ import { ageText } from "@/lib/controller-health";
 import { zoneColor } from "@/lib/room-mode";
 import type { Controller, Metric, Zone } from "@/lib/types";
 import { weekDays, weekFindings, type Finding } from "@/lib/zone-week";
+import { collectExport, DEFAULT_EXPORT_HOURS, EXPORT_HOURS, hoursLabel } from "@/lib/ai-export";
 import "./insights.css";
 
 /** Whether a zone's probe gives the controller a current reading, and how old its last one is. */
@@ -55,6 +57,72 @@ function nowFindings(zone: Zone): Finding[] {
     });
   }
   return found;
+}
+
+/** One file to hand an AI assistant: the room's setup, settings and learning, every probe's readings
+ * and the controller's log over the span chosen (ai-export.ts). */
+function AiExport({ controller }: { controller: Controller }) {
+  const [hours, setHours] = useState<number>(DEFAULT_EXPORT_HOURS);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const ready = controller.connection === "live" || controller.demo;
+  const run = async () => {
+    setError(null);
+    setBusy("Reading…");
+    try {
+      const { text, name } = await collectExport(controller, hours, (what) =>
+        setBusy(`Reading ${what}…`),
+      );
+      const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="card ai-export" aria-labelledby="ai-export-title">
+      <div className="card-head">
+        <h2 id="ai-export-title">Export for an AI assistant</h2>
+        <span>One file to give Claude, ChatGPT or another assistant</span>
+      </div>
+      <p className="muted">
+        It holds this room’s setup and settings, what Auto setpoints has learned about each zone,
+        every probe’s readings and the controller’s log, with a brief on how PHASE works. Ask the
+        assistant what you want to know, such as how sure it is of each zone’s peak. Reading the log
+        needs a Home Assistant administrator.
+      </p>
+      <div className="ai-export-row">
+        <label htmlFor="ai-export-hours">Covering the last</label>
+        <select
+          id="ai-export-hours"
+          value={hours}
+          disabled={!!busy}
+          onChange={(event) => setHours(Number(event.target.value))}
+        >
+          {EXPORT_HOURS.map((option) => (
+            <option key={option} value={option}>
+              {hoursLabel(option)}
+            </option>
+          ))}
+        </select>
+        <Button onClick={run} disabled={!!busy || !ready}>
+          <Download size={16} />
+          {busy ?? "Download"}
+        </Button>
+      </div>
+      {error && (
+        <p className="error-text" role="alert">
+          The export didn’t finish. {error}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** Insights › Zone: one zone's week, what it shows, its history, and every zone's probes. */
@@ -227,6 +295,7 @@ export function Insights({
           </table>
         </div>
       </section>
+      <AiExport controller={controller} />
     </div>
   );
 }

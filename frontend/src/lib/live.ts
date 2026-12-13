@@ -25,6 +25,27 @@ export function liveConnection(session: { connection?: unknown } | undefined) {
   return typeof connection?.subscribeMessage === "function" ? connection : null;
 }
 
+/** The installed PHASE Controller app's slug ("47e929e1_f2_control"), as the Supervisor lists it to
+ * an administrator over Home Assistant's websocket: the running one, and of two running, the one at
+ * the controller's `version`. Null when none is installed. */
+export async function liveAppSlug(
+  connection: LiveConnection,
+  version: string | null,
+): Promise<string | null> {
+  const result = await connection.sendMessagePromise!<{
+    addons?: { slug?: unknown; state?: unknown; version?: unknown }[];
+  }>({ type: "supervisor/api", endpoint: "/addons", method: "get" });
+  const apps = (Array.isArray(result?.addons) ? result.addons : []).filter(
+    (app): app is { slug: string; state?: unknown; version?: unknown } =>
+      typeof app?.slug === "string" && /^(?:[a-z0-9]+_)?f2_control$/.test(app.slug),
+  );
+  const running = apps.filter((app) => app.state === "started");
+  return (
+    (running.find((app) => version !== null && app.version === version) ?? running[0] ?? apps[0])
+      ?.slug ?? null
+  );
+}
+
 /** Home Assistant's compressed state, as `subscribe_entities` sends it (times in epoch seconds;
  * `lu` is left out when it equals `lc`). */
 interface CompressedState {
