@@ -1,4 +1,6 @@
-# Unreleased
+# 1.12.3
+
+Pair with integration 1.12.3.
 
 - While Auto setpoints is on, Irrigation strategy → Today shows each zone's Peak target, Full saturation and maintenance trigger without letting them be typed in or dragged on the chart, since Auto setpoints put its own back at its next pass. Each says so, and how to set it by hand, and a targets file that changes them leaves them to Auto setpoints.
 - In a room one valve waters, every zone's card now draws the first zone's Peak target and maintenance trigger, which the room is watered by, not its own unused ones.

@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.12.3 - 2026-12-13
 
 - While Auto setpoints is on, the targets it sets are locked on Today's targets, with a note saying why, instead of quietly changing back.
 - In a room one valve waters, every zone's card now shows the peak and trigger the room really waters by.
