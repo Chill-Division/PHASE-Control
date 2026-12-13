@@ -172,7 +172,10 @@ three settings attainable for each zone, from how that zone has actually behaved
 target**, **Full saturation** and the **maintenance trigger**. After a ramp that has stopped climbing,
 it may also raise the zone's **P1 EC target**, just enough for the ramp to hand over to P2 and never
 above the zone's P2 EC target: once moisture has stopped rising, more water at the top only runs
-off. It never touches the rescue level, the dryback target or any timing.
+off. It never touches the rescue level, the dryback target or any timing. While it is on, those
+three can't be typed in or dragged on the Irrigation strategy page, because a value it doesn't set
+would not last (it puts its own back at its next pass), and loading a targets file leaves them to it.
+Turning it off leaves them where it put them, to set by hand.
 
 ### What it learns
 

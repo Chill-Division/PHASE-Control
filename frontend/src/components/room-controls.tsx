@@ -246,7 +246,7 @@ export function AutoSetpointsControl({ controller }: { controller: Controller })
         note={
           enabled
             ? "The engine still fires every shot. The targets Auto setpoints manages keep their current values until you change them."
-            : "The engine still fires every shot. Each zone's peak target, Full saturation and maintenance trigger (marked Auto) follow what its probe shows, so edits to them are written over. It can also raise a zone's P1 EC target, up to its P2 EC target, so a ramp that has stopped taking water can hand over to P2. It pauses while a schedule runs."
+            : "The engine still fires every shot. Each zone's peak target, Full saturation and maintenance trigger (marked Auto) follow what its probe shows, and can't be changed by hand until it is turned off again. It can also raise a zone's P1 EC target, up to its P2 EC target, so a ramp that has stopped taking water can hand over to P2. It pauses while a schedule runs."
         }
       />
     </>

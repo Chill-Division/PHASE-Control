@@ -10,6 +10,29 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **What Auto setpoints sets can't be changed by hand while it is on.** Auto setpoints sets each
+  zone's Peak target, Full saturation and maintenance trigger. A value typed in on Irrigation
+  strategy → Today, or dragged on its chart, still went in, and Auto setpoints put its own back at
+  its next pass, up to 10 points a minute. In one room a maintenance trigger raised from 56.9% to 79%
+  was back at 56.9% two minutes later. While Auto setpoints is on, those three are now shown but
+  can't be typed in or dragged, each with a line saying why and how to set it by hand (turn Auto
+  setpoints off for the room), and a targets file that changes them leaves them to it.
+
+### 🔧 Technical notes
+
+- Dashboard: `autoOwnedKeys()` (`auto-setpoints.ts`) names the planning chart's keys whose setting a
+  running supervisor manages (`managedBy`: learning, tracking or frozen, with the entity in its
+  `managed`), and `AUTO_OWNED_WORDS` says why. On Today's targets (`strategy.tsx`) such a field's
+  input and its suggestion's button are disabled, `PlanningCurve` takes `locked` and draws those
+  handles without the slider role (`data-auto` names them), and the review leaves out a draft for a
+  managed setting (one made before the supervisor took it over, said under its field). In a
+  one-valve room, a change made on every zone skips any zone whose copy a supervisor manages.
+  `loadTargets()` (`targets-file.ts`) leaves managed settings out of the draft and lists those the
+  file has at other values in `auto`. The Auto setpoints switch's review note says they can't be
+  changed until it is off. No controller, state or entity changes.
+
 ## [1.12.2] - 2026-12-13
 
 Integration and controller **1.12.2**.

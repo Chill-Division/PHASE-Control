@@ -54,11 +54,14 @@ if (process.env.VERIFY_AT) await page.clock.setFixedTime(new Date(process.env.VE
 page.setDefaultTimeout(10000);
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("dialog", (d) => d.accept());
-async function fresh(route) {
+async function fresh(route, room = "") {
   // Through a blank page, so a draft a failed check left behind cannot hold the route: within the
-  // same document the dashboard keeps the page with a draft and asks before leaving it.
+  // same document the dashboard keeps the page with a draft and asks before leaving it. `room` is a
+  // demo room's prefix: "" is Flower 2, whose zones Auto setpoints runs, "f1_" Flower 1, without it.
   await page.goto("about:blank");
-  await page.goto(`${origin}/dashboard.html?demo=1#/${route}`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/dashboard.html?demo=1&room=room:${room}#/${route}`, {
+    waitUntil: "networkidle",
+  });
   await page.reload({ waitUntil: "networkidle" });
 }
 async function check(name, fn) {
@@ -90,7 +93,8 @@ async function axe(name) {
 async function noOverflow() {
   await fitsWidth(page, "Document overflow");
 }
-const field = (suffix) => page.locator(`[id="setting-number.crop_steering_zone_1_${suffix}"]`);
+const field = (suffix, room = "") =>
+  page.locator(`[id="setting-number.crop_steering_${room}zone_1_${suffix}"]`);
 const line = (name) => page.locator(`[data-planning-line="${name}"]`);
 // Whose targets the page shows: a chip per zone, then "Whole room".
 const zoneChip = (n) =>
@@ -250,9 +254,10 @@ try {
     await banner.getByRole("button", { name: "Switch room on…" }).waitFor();
   });
   await check("P1 controls reshape preview; invalid drafts cannot apply", async () => {
-    await fresh("strategy");
+    // Flower 1: Auto setpoints sets Flower 2's peak targets, which can't be typed in.
+    await fresh("strategy", "f1_");
     await openCard("P1");
-    const target = field("p1_target_vwc");
+    const target = field("p1_target_vwc", "f1_");
     // The VWC axis scales to what is plotted, so compare what each line plots, not its pixels.
     const before = await line("vwc").getAttribute("data-planning-values");
     await target.fill("70");
@@ -273,7 +278,8 @@ try {
     // chart is no longer sticky: brought back into view from the end, it is dragged with the page
     // scrolled down, while the field turns into a draft and the draft bar appears.
     await page.setViewportSize({ width: 1280, height: 720 });
-    await fresh("strategy");
+    // Flower 1: on Flower 2 Auto setpoints sets the trigger, which the chart then holds still.
+    await fresh("strategy", "f1_");
     await page.evaluate(() => {
       document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
     });
@@ -314,39 +320,20 @@ try {
     async () => {
       await fresh("strategy");
       await openCard("Substrate");
-      const capacity = field("field_capacity");
-      const context = page.locator('[id="context-number.crop_steering_zone_1_field_capacity"]');
-      // Zone 1's supervisor is tracking, so the controller has a learned peak to offer.
-      const learned = context.locator(".setting-suggestion");
+      // Zone 1's supervisor is tracking, so the controller has a learned peak to offer. It sets
+      // Full saturation itself, though, so neither the field nor the suggestion can change it.
+      const managed = page.locator('[id="context-number.crop_steering_zone_1_field_capacity"]');
+      const learned = managed.locator(".setting-suggestion");
       await learned.waitFor();
       assert.match(
         await learned.innerText(),
         /^Suggestion · Learned peak 60\.0%, the ceiling Auto setpoints has learned for this zone\. Auto setpoints itself sets Full saturation 2 points above the peak VWC target\./,
       );
-      assert.equal(await capacity.inputValue(), "70", "A suggestion must not change the field");
-      assert.equal(await discard.count(), 0, "A suggestion must not create a draft");
-      await context.getByRole("button", { name: "Use 60% in draft", exact: true }).click();
-      assert.equal(await capacity.inputValue(), "60", "The draft holds the suggested value");
-      // Draft only: the controller keeps its saved value until the change is reviewed and applied.
-      await page
-        .locator('[id="hint-number.crop_steering_zone_1_field_capacity"]')
-        .getByText("Was 70 %", { exact: true })
-        .waitFor();
+      assert.equal(await field("field_capacity").isDisabled(), true);
       assert.equal(
-        await context.getByRole("button", { name: "Use 60% in draft", exact: true }).isDisabled(),
+        await managed.getByRole("button", { name: "Use 60% in draft", exact: true }).isDisabled(),
         true,
       );
-      assert.equal(await draftBar.locator(".draft-count").innerText(), "1", "One change in draft");
-      await draftBar.getByRole("button", { name: "Review and apply", exact: true }).click();
-      await page.getByRole("button", { name: /^Apply 1 change/ }).waitFor();
-      assert.match(
-        await page.getByRole("dialog").locator(".review-row").innerText(),
-        /Zone 1 · Full saturation \(most it holds\)[\s\S]*70 %[\s\S]*60 %/,
-      );
-      await page.getByRole("button", { name: "Back to editing", exact: true }).click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
-      await discard.click();
-      assert.equal(await capacity.inputValue(), "70");
       // Zone 2's supervisor is still learning: the suggestion falls back to recorded history.
       await zoneChip(2).click();
       await openCard("Substrate");
@@ -358,6 +345,36 @@ try {
         await typical.innerText(),
         /^Suggestion · Typical daily peak \d+\.\d%, the median daily high this probe recorded over \d+ days? \(72 h window\)\./,
       );
+      // Flower 1 runs without Auto setpoints: its suggestion goes into the draft, and only there.
+      await fresh("strategy", "f1_");
+      await openCard("Substrate");
+      const capacity = field("field_capacity", "f1_");
+      const context = page.locator('[id="context-number.crop_steering_f1_zone_1_field_capacity"]');
+      await context.locator(".setting-suggestion").waitFor();
+      const use = context.getByRole("button", { name: /^Use \d+(?:\.\d+)?% in draft$/ });
+      const offered = (await use.innerText()).match(/^Use (\S+)% in draft$/)[1];
+      assert.notEqual(offered, "70", "The demo's suggestion differs from the zone's 70%");
+      assert.equal(await capacity.inputValue(), "70", "A suggestion must not change the field");
+      assert.equal(await discard.count(), 0, "A suggestion must not create a draft");
+      await use.click();
+      assert.equal(await capacity.inputValue(), offered, "The draft holds the suggested value");
+      // Draft only: the controller keeps its saved value until the change is reviewed and applied.
+      await page
+        .locator('[id="hint-number.crop_steering_f1_zone_1_field_capacity"]')
+        .getByText("Was 70 %", { exact: true })
+        .waitFor();
+      assert.equal(await use.isDisabled(), true);
+      assert.equal(await draftBar.locator(".draft-count").innerText(), "1", "One change in draft");
+      await draftBar.getByRole("button", { name: "Review and apply", exact: true }).click();
+      await page.getByRole("button", { name: /^Apply 1 change/ }).waitFor();
+      assert.match(
+        await page.getByRole("dialog").locator(".review-row").innerText(),
+        new RegExp(`Zone 1 · Full saturation \\(most it holds\\)[\\s\\S]*70 %[\\s\\S]*${offered} %`),
+      );
+      await page.getByRole("button", { name: "Back to editing", exact: true }).click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await discard.click();
+      assert.equal(await capacity.inputValue(), "70");
       await axe("field capacity suggestion");
     },
   );

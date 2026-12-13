@@ -317,10 +317,11 @@ try {
     assert.equal(focused, true, "focus returns to the ?");
   });
   await check("irrigation plan: a level out of order says what the controller does with it", async () => {
-    await go("strategy");
+    // Flower 1: Auto setpoints is off there, so its peak target and trigger can be typed in.
+    await go("strategy", "room:f1_");
     const field = (key) =>
       page.locator(".setting-field", {
-        has: page.locator(`[id="setting-number.crop_steering_zone_1_${key}"]`),
+        has: page.locator(`[id="setting-number.crop_steering_f1_zone_1_${key}"]`),
       });
     // The levels' own advisories, not the probe-history ones beside them.
     const advisory = (key) =>
@@ -338,12 +339,12 @@ try {
       await expectVisible(field(key));
       assert.equal(await advisory(key).count(), 0, "the demo's levels are in order");
     }
-    // A trigger typed above the zone's 64% peak target: the controller keeps it 1 point under.
+    // A trigger typed above the zone's 66% peak target: the controller keeps it 1 point under.
     await openCard(card.p2_vwc_threshold);
     await field("p2_vwc_threshold").locator("input").fill("80");
     assert.match(
       await advisory("p2_vwc_threshold").innerText(),
-      /^The controller uses 63%, because it keeps the trigger 1 point under the peak VWC target\. Advisory only/,
+      /^The controller uses 65%, because it keeps the trigger 1 point under the peak VWC target\. Advisory only/,
     );
     // A rescue level above where tonight's dryback ends, said beside both settings it involves.
     await field("p2_vwc_threshold").locator("input").fill("61");
@@ -355,6 +356,41 @@ try {
     );
     await field("p3_emergency_vwc_threshold").locator("input").fill("35");
     assert.equal(await advisory("p3_emergency_vwc_threshold").count(), 0);
+  });
+  await check("irrigation plan: what Auto setpoints sets can't be typed in or dragged", async () => {
+    // GT1, 13 Dec 2026: a maintenance trigger dragged from 56.9% to 79% while Auto setpoints ran
+    // was back at 56.9% two minutes later. Flower 2's zone 1 supervisor is tracking.
+    await go("strategy");
+    await openCard("P2 · Maintenance");
+    const trigger = page.locator('input[id="setting-number.crop_steering_zone_1_p2_vwc_threshold"]');
+    await expectVisible(trigger);
+    assert.equal(await trigger.isDisabled(), true);
+    const field = page.locator(".setting-field", { has: trigger });
+    assert.equal(
+      await field.locator("[data-auto-owned]").innerText(),
+      "Auto setpoints sets this while it is on, so a value typed here would not last. To set it yourself, turn Auto setpoints off for the room.",
+    );
+    // On the chart the trigger and the peak target are drawn but not handles. The rest still are.
+    const chart = page.getByRole("region", { name: "Setpoint planning preview" });
+    assert.deepEqual(
+      (await chart.locator("circle[data-auto]").evaluateAll((all) => all.map((c) => c.dataset.auto))).sort(),
+      ["p1_target_vwc", "p2_vwc_threshold"],
+    );
+    assert.equal(await chart.getByRole("slider", { name: /^Maintenance/ }).count(), 0);
+    await expectVisible(chart.getByRole("slider", { name: /^Rescue/ }).first());
+    // A setting Auto setpoints leaves alone takes a value as before.
+    const shot = page.locator('input[id="setting-number.crop_steering_zone_1_p2_shot_size"]');
+    assert.equal(await shot.isDisabled(), false);
+    // Flower 1 runs without it: its trigger is typed in and dragged.
+    await go("strategy", "room:f1_");
+    await openCard("P2 · Maintenance");
+    const own = page.locator('input[id="setting-number.crop_steering_f1_zone_1_p2_vwc_threshold"]');
+    await expectVisible(own);
+    assert.equal(await own.isDisabled(), false);
+    assert.equal(await page.locator("[data-auto-owned]").count(), 0);
+    await expectVisible(
+      page.getByRole("region", { name: "Setpoint planning preview" }).getByRole("slider", { name: /^Maintenance/ }),
+    );
   });
   await check("irrigation plan: auto setpoints says when tonight's dryback is out of reach", async () => {
     await go("strategy");
@@ -1069,7 +1105,8 @@ try {
       ["Every zone", "Whole room"],
     );
     await openCard("P1 · Ramp-up", room);
-    const field = room.locator('input[id="setting-number.crop_steering_zone_1_p1_target_vwc"]');
+    // The first P1 shot: Auto setpoints sets the peak target, which can't be typed in.
+    const field = room.locator('input[id="setting-number.crop_steering_zone_1_p1_initial_shot_size"]');
     await field.fill(String(Number(await field.inputValue()) + 1));
     await room
       .getByRole("region", { name: "Unsaved changes" })
@@ -2562,7 +2599,8 @@ try {
     assert.equal(file.format, "phase-control-targets");
     assert.ok(file.zones["1"].settings.p1_target_vwc > 0);
     assert.equal(file.zones["1"].settings.plant_count, undefined, "the hardware stays out");
-    // A tester's copy: one target lower, and their own lights hours.
+    // A tester's copy: a bigger first P1 shot, a lower peak target, and their own lights hours.
+    file.zones["1"].settings.p1_initial_shot_size += 1;
     file.zones["1"].settings.p1_target_vwc -= 2;
     file.room_settings.lights_on_hour = (file.room_settings.lights_on_hour + 1) % 24;
     await page.getByLabel("Import targets").setInputFiles({
@@ -2573,15 +2611,20 @@ try {
     const loaded = page.locator(".targets-loaded");
     await expectVisible(loaded.getByText(/^Loaded 1 change from /));
     await expectVisible(loaded.getByText(/^Left as this room has them: Lights on\.$/));
+    // Zone 1's supervisor sets its peak target, so the file's is left to it.
+    assert.equal(
+      await loaded.locator("[data-auto-left]").innerText(),
+      "Left to Auto setpoints, which sets them in this room: Zone 1 · Peak VWC target.",
+    );
     // One change in the draft: the bar counts it and names it.
     const bar = page.getByRole("region", { name: "Unsaved changes" });
     await expectVisible(bar);
     assert.equal(await bar.locator(".draft-count").innerText(), "1");
-    await expectVisible(bar.getByText("Zone 1 · Peak VWC target", { exact: true }));
+    await expectVisible(bar.getByText("Zone 1 · First P1 shot", { exact: true }));
     // A draft waits to be reviewed or discarded before another file goes in.
     assert.equal(await page.getByRole("button", { name: "Import", exact: true }).isDisabled(), true);
     await bar.getByRole("button", { name: "Review and apply", exact: true }).click();
-    await expectVisible(page.getByRole("dialog").getByText(/Peak VWC target/));
+    await expectVisible(page.getByRole("dialog").getByText(/First P1 shot/));
     await page.getByRole("button", { name: "Back to editing", exact: true }).click();
     await axe("Today, a targets file loaded into the draft");
     await bar.getByRole("button", { name: "Discard", exact: true }).click();
@@ -2738,10 +2781,11 @@ try {
   await check("strategy draft survives refresh, validates, reviews and applies", async () => {
     await go("strategy");
     await openCard("P1 · Ramp-up");
-    const field = page.locator('input[id="setting-number.crop_steering_zone_1_p1_target_vwc"]');
+    // The first P1 shot, which Auto setpoints leaves alone (it sets zone 1's peak target).
+    const field = page.locator('input[id="setting-number.crop_steering_zone_1_p1_initial_shot_size"]');
     const original = Number(await field.inputValue());
     await field.fill("999");
-    await expectVisible(page.locator('[id="hint-number.crop_steering_zone_1_p1_target_vwc"]'));
+    await expectVisible(page.locator('[id="hint-number.crop_steering_zone_1_p1_initial_shot_size"]'));
     // The draft bar's review waits for a valid value.
     const review = page
       .getByRole("region", { name: "Unsaved changes" })
