@@ -128,6 +128,13 @@ Lights-off ends P1 and P2 straight away: no zone carries a half-finished ramp in
 The dryback target is a **percentage of the day's peak**, not percentage points, as Athena uses it.
 A 40% dryback from an 80% peak ends at 48% VWC (80 × 0.6), not at 40%.
 
+The day's peak is the zone's highest reading since lights-on, counted from 30 minutes after each
+shot. For a while after a shot a probe can read the water still running past it. One zone read over
+88% for half an hour as its ramp ran through it, and settled at 84.4% within the hour. Taken from its
+wettest reading, its 30% dryback ended at 64.6%, a 24% dryback from where it settles. While a shot's
+water is still draining, a reading over the day's peak counts as the peak, so a zone that wet is never
+taken to be drying back. The morning's additional dryback counts from the same peak.
+
 Athena's P3 dryback targets are 30 to 40% for vegetative and 40 to 50% for generative (p. 39). A new
 room starts at 35% vegetative and 45% generative, the middle of each.
 

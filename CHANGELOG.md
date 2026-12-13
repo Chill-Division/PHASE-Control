@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another assistant and ask how the room is doing. Reviewing a room used to take the app's log
   download, which stops at 5,000 lines (about 30 hours of a three-room controller), and a history
   export from Home Assistant for each probe.
+- **The overnight dryback is measured from where the substrate settles.** The P3 dryback target is a
+  percentage of the day's peak, which was the zone's wettest reading, often taken while a shot's water
+  was still running past the probe. One zone read over 88% for half an hour during its ramp and
+  settled at 84.4% within the hour, so its 30% line sat at 64.6% instead of 59.1%, and it got a 24%
+  dryback. The day's peak now counts a reading only from 30 minutes after a shot. Zones whose probes
+  read high while water drains through will dry back further than before, to the target set, so check
+  those rooms' targets. A zone updated during the day keeps that day's peak until the next lights-on.
 
 ### 🔧 Technical notes
 
@@ -57,6 +64,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line of the minute every 15 minutes and at each change of phase. A log that can't be read leaves
   the reason in the file. Times are in Home Assistant's time zone (`hass.config.time_zone`, or `GET
   /api/config`). No state, option or entity changes.
+- Controller app: `PEAK_SETTLE_MIN` (30, `auto_setpoints.QUIET_MIN`). A reading raises a zone's
+  `peak`, and a one-valve zone's `own_peak`, only when `_drained()`: no shot yet, a restart's anchor,
+  or the last shot that long ago. The peak P0 and P3 go by is `_day_peak()`, the drained peak or the
+  reading now where that is higher, so a zone still draining is 0% into its dryback (`_snapshot`,
+  `_group_dryback` and the published `peak`). On the 12 Dec 2026 readings the night's line moves 5.5
+  points on GT1-BP, 1.7 on GR1 Zone 1 and on Unit 10, 1.0 on GR2 and 0.7 on GR1 Zone 2, and not at
+  all on GT3, GT4 and GR1 Zone 3. The P0 reset to the lights-on reading is unchanged. No state, option
+  or entity changes.
 
 ## [1.12.1] - 2026-12-12
 

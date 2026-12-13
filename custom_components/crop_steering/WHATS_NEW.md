@@ -25,6 +25,7 @@ version being released.
 
 - When a morning ramp reaches its target and the zone holds more water, Auto setpoints now raises the zone's peak.
 - Insights can export a room as one file to give an AI assistant, with its settings, readings and log.
+- The overnight dryback now counts from where the substrate settles after a shot, not its wettest reading, so a zone dries back as far as its target says.
 
 ## 1.12.1 - 2026-12-12
 
