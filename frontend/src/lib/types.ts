@@ -188,8 +188,20 @@ export interface Controller {
   disconnect: () => void;
   write: (changes: Change[]) => Promise<WriteResult>;
   historyWindow: (request: HistoryRequest) => Promise<HistoryWindow>;
-  /** `signal` stops a long read between its day-sized requests. */
-  history: (entityIds: string[], hours: number, signal?: AbortSignal) => Promise<Series[]>;
+  /** `signal` stops a long read between its day-sized requests. `gaps`: a state that is not a
+   * number comes back as a point whose value is NaN. The room's own entities, its reservoir level
+   * sensor and the probes mapped to its zones. */
+  history: (
+    entityIds: string[],
+    hours: number,
+    signal?: AbortSignal,
+    gaps?: boolean,
+  ) => Promise<Series[]>;
+  /** The PHASE Controller app's log, its last `lines` lines, as the Supervisor keeps it. Inside Home
+   * Assistant, for an administrator. */
+  appLog?: (lines: number, signal?: AbortSignal) => Promise<string>;
+  /** Home Assistant's time zone, which the controller's log times are in. */
+  timeZone?: () => Promise<string | null>;
   /** One grow-day of recorder history for the selected room's day timeline. */
   timeline: (request: TimelineRequest) => Promise<TimelineRows>;
   /** The logbook lines of the selected room's entities over a span: who or what changed them. */

@@ -122,3 +122,13 @@
 .water-calculator-head .target-chips {
   flex: 1;
 }
+.ai-export p {
+  margin: 8px 0 0;
+}
+.ai-export-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 12px;
+}

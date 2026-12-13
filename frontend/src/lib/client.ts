@@ -19,6 +19,18 @@ export interface HassSession {
   connection?: unknown;
   /** The signed-in Home Assistant user. */
   user?: { id?: string; name?: string };
+  /** A request whose answer is not JSON, as a fetch Response (newer Home Assistant frontends). */
+  callApiRaw?: (
+    method: string,
+    path: string,
+    parameters?: unknown,
+    headers?: Record<string, string>,
+    signal?: AbortSignal,
+  ) => Promise<Response>;
+  /** The session's tokens, for a fetch where callApiRaw is missing. */
+  auth?: { data?: { access_token?: string } };
+  /** Home Assistant's configuration: its time zone. */
+  config?: { time_zone?: string };
 }
 export function findSession(base?: string): HassSession | undefined {
   if (typeof window === "undefined") return;
@@ -278,11 +290,54 @@ export class HaClient {
     }
     return entries;
   }
+  /** A GET whose answer is text, not JSON (the Supervisor's logs), within `timeoutMs`. */
+  async text(path: string, signal?: AbortSignal, timeoutMs = 60_000): Promise<string> {
+    const abort = new AbortController();
+    const cancel = () => abort.abort();
+    this.controller.signal.addEventListener("abort", cancel, { once: true });
+    signal?.addEventListener("abort", cancel, { once: true });
+    const timeout = setTimeout(cancel, timeoutMs);
+    try {
+      const session = this.session;
+      const token = this.token || session?.auth?.data?.access_token || "";
+      const response = session?.callApiRaw
+        ? await session.callApiRaw("GET", path, undefined, undefined, abort.signal)
+        : await fetch(`${this.base}/api/${path}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            signal: abort.signal,
+          });
+      if (!response.ok)
+        throw new Error(
+          response.status === 401 || response.status === 403
+            ? "It needs a Home Assistant administrator."
+            : `Home Assistant answered ${response.status}.`,
+        );
+      return await response.text();
+    } catch (error) {
+      if (abort.signal.aborted && !signal?.aborted && !this.controller.signal.aborted)
+        throw new Error("Home Assistant took too long to answer.");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      this.controller.signal.removeEventListener("abort", cancel);
+      signal?.removeEventListener("abort", cancel);
+    }
+  }
+  /** Home Assistant's time zone, as its configuration says. */
+  async timeZone(): Promise<string | null> {
+    const zone = this.session?.config?.time_zone;
+    if (zone) return zone;
+    const config = await this.request<{ time_zone?: unknown }>("GET", "config");
+    return typeof config?.time_zone === "string" ? config.time_zone : null;
+  }
+  /** `gaps`: a state that is not a number (unavailable, unknown) is kept as a point whose value is
+   * NaN, so a chart or table can show the reading missing rather than holding its last value. */
   async history(
     entityIds: string[],
     hours: number,
     states: States,
     signal?: AbortSignal,
+    gaps = false,
   ): Promise<Series[]> {
     if (!entityIds.length) return [];
     if (!Number.isFinite(hours) || hours <= 0 || hours > 720)
@@ -332,7 +387,7 @@ export class HaClient {
           (group: unknown) => Array.isArray(group) && group[0]?.entity_id === entityId,
         ) as EntityState[] | undefined;
         return (rows || []).flatMap((row) => {
-          const value = numeric(row);
+          const value = numeric(row) ?? (gaps ? NaN : null);
           const time = row.last_changed || row.last_updated;
           return value !== null && time && Number.isFinite(Date.parse(time))
             ? [{ value, time }]

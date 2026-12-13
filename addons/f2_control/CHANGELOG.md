@@ -1,6 +1,7 @@
 # Unreleased
 
 - A ramp that reaches its peak VWC target can now raise the peak Auto setpoints has learned. The ramp is judged once its last shot has settled, 20 minutes after it or at the next shot, as a relearning ramp already was, not on the shots before it, which are all under the target. A zone that holds more than its peak raises it to where that shot settled, and one that settles lower keeps the peak it has.
+- Insights → Zone can export a room for an AI assistant. One Markdown file holds the room's setup and settings, what Auto setpoints has learned about each zone, every probe's own readings and this app's log, over the last 24 hours, 72 hours or 7 days, with a brief on how PHASE waters. The log comes from the Supervisor through Home Assistant, so it needs an administrator, and the file says when it couldn't be read.
 
 # 1.12.1
 

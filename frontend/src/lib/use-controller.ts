@@ -19,8 +19,10 @@ import {
   discoverRooms,
   emptyRoom,
   resolveRequestedRoom,
+  runningVersions,
   validateChange,
 } from "./model";
+import { mappedProbes } from "./probes";
 import {
   createDemo,
   demoBeat,
@@ -33,6 +35,7 @@ import {
 } from "./demo";
 import {
   applyEntityUpdate,
+  liveAppSlug,
   liveConnection,
   liveHistory,
   liveLogbook,
@@ -75,6 +78,8 @@ export class ControllerStore {
   private operatorDemo?: OperatorDemo;
   private runDocuments = new Map<string, { generation: number; document: RunsDocument }>();
   private historyAborters = new Set<AbortController>();
+  /** The controller app's slug, once the Supervisor has named it (appLog). */
+  private appSlug: string | null = null;
   constructor(demo = typeof window !== "undefined" && isDemoLocation(window.location)) {
     this.demo = demo;
     this.states = demo ? createDemo() : {};
@@ -141,6 +146,8 @@ export class ControllerStore {
       historyWindow: this.historyWindow,
       timeline: this.timeline,
       logbook: this.logbook,
+      appLog: this.appLog,
+      timeZone: this.timeZone,
       viewer: this.viewer,
       waterRecord: this.waterRecord,
       operator: this.operator,
@@ -547,15 +554,21 @@ export class ControllerStore {
       request.signal?.removeEventListener("abort", cancel);
     }
   };
-  history = async (entityIds: string[], hours: number, signal?: AbortSignal) => {
+  history = async (entityIds: string[], hours: number, signal?: AbortSignal, gaps = false) => {
     if (!Number.isFinite(hours) || hours <= 0 || hours > 720)
       throw new Error("History range must be between 0 and 720 hours.");
-    // The room's own entities, and the reservoir level sensor its tank card charts, as mapped.
+    // The room's own entities, the reservoir level sensor its tank card charts, as mapped, and
+    // the probes mapped to its zones (Insights' export).
     const mapped = descriptor(this.states, this.snapshot.room.room)?.attributes ?? {};
     const level = mapped.reservoir_distance_sensor;
     const allowed = new Set([
       ...this.snapshot.room.entities.map((e) => e.entity_id),
       ...(typeof level === "string" && level ? [level] : []),
+      ...this.snapshot.room.zones.flatMap((zone) =>
+        [zone.vwc.entityId, zone.ec.entityId].flatMap((id) =>
+          id ? mappedProbes(this.states[id]) : [],
+        ),
+      ),
     ]);
     if (entityIds.some((id) => !allowed.has(id)))
       throw new Error("History is limited to entities in the selected room.");
@@ -570,7 +583,7 @@ export class ControllerStore {
     if (signal?.aborted) abort.abort();
     this.historyAborters.add(abort);
     try {
-      const result = await this.client.history(entityIds, hours, this.states, abort.signal);
+      const result = await this.client.history(entityIds, hours, this.states, abort.signal, gaps);
       if (generation !== this.generation)
         throw new Error("Room or connection changed; history request cancelled.");
       return result;
@@ -579,6 +592,28 @@ export class ControllerStore {
       signal?.removeEventListener("abort", cancel);
     }
   };
+  /** The controller app's log, its last `lines` lines, from the Supervisor's journal through Home
+   * Assistant. Inside Home Assistant only, where its websocket names the app to an administrator. */
+  appLog = async (lines: number, signal?: AbortSignal) => {
+    if (this.demo) throw new Error("The demo has no controller log.");
+    if (!this.client || this.connection !== "live")
+      throw new Error("Connect to Home Assistant to read it.");
+    if (!this.live?.sendMessagePromise)
+      throw new Error("It can only be read with this dashboard open in Home Assistant.");
+    const client = this.client;
+    if (!this.appSlug) {
+      const version = runningVersions(this.states, this.snapshot.room.room).controller;
+      try {
+        this.appSlug = await liveAppSlug(this.live, version);
+      } catch {
+        throw new Error("It needs a Home Assistant administrator.");
+      }
+      if (!this.appSlug) throw new Error("Home Assistant lists no PHASE Controller app.");
+    }
+    return client.text(`hassio/addons/${this.appSlug}/logs?lines=${Math.round(lines)}`, signal);
+  };
+  /** Home Assistant's time zone, or null when it can't be read (the demo: none). */
+  timeZone = async () => (this.demo || !this.client ? null : this.client.timeZone());
   /** The selected room's grow-day, once: over Home Assistant's websocket inside Home Assistant,
    * over REST standalone. Live updates extend it from there (day-timeline.ts appendLive). */
   timeline = async (request: TimelineRequest) => {

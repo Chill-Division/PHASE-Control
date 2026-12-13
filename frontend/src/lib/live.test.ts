@@ -313,6 +313,55 @@ describe("inside Home Assistant", () => {
     );
     store.stop();
   });
+  it("reads the controller app's log as an administrator, the app named as the Supervisor lists it", async () => {
+    vi.useFakeTimers();
+    const home = homeAssistant();
+    home.connection.sendMessagePromise.mockImplementation(async (message) =>
+      message.type === "supervisor/api"
+        ? {
+            addons: [
+              { slug: "core_ssh", state: "started", version: "10.0.0" },
+              { slug: "0f1e2d3c_f2_control", state: "stopped", version: "1.0.0" },
+              { slug: "47e929e1_f2_control", state: "started", version: "1.12.1" },
+            ],
+          }
+        : {},
+    );
+    const raw = vi.fn(async () => new Response("2026-12-13 09:00:00 Zone 1 · a line\n"));
+    Object.assign(home.session, { callApiRaw: raw, config: { time_zone: "Pacific/Auckland" } });
+    const store = new ControllerStore(false);
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const snapshot = store.getSnapshot();
+    expect(await snapshot.appLog!(20_000)).toContain("a line");
+    expect(raw).toHaveBeenCalledWith(
+      "GET",
+      "hassio/addons/47e929e1_f2_control/logs?lines=20000",
+      undefined,
+      undefined,
+      expect.any(AbortSignal),
+    );
+    await snapshot.appLog!(40_000);
+    const asked = home.connection.sendMessagePromise.mock.calls.filter(
+      ([message]) => message.type === "supervisor/api",
+    );
+    expect(asked).toEqual([[{ type: "supervisor/api", endpoint: "/addons", method: "get" }]]);
+    expect(await snapshot.timeZone!()).toBe("Pacific/Auckland");
+    store.stop();
+  });
+  it("says reading the controller app's log needs an administrator when the Supervisor refuses", async () => {
+    vi.useFakeTimers();
+    const home = homeAssistant();
+    home.connection.sendMessagePromise.mockImplementation(async (message) => {
+      if (message.type === "supervisor/api") throw new Error("Unauthorized");
+      return {};
+    });
+    const store = new ControllerStore(false);
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(store.getSnapshot().appLog!(20_000)).rejects.toThrow(/administrator/);
+    store.stop();
+  });
   it("reads who changed a setting over REST where the websocket takes no commands", async () => {
     vi.useFakeTimers();
     const home = homeAssistant();

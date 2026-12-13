@@ -76,7 +76,7 @@ describe("controller lifecycle", () => {
     expect(service).toHaveBeenCalledWith("number", "set_value", { entity_id: numberId, value: 76 });
     expect(states["number.crop_steering_zone_1_p1_target_vwc"].state).toBe("64");
     await store.history([sensorId], 24);
-    expect(history).toHaveBeenCalledWith([sensorId], 24, states, expect.any(AbortSignal));
+    expect(history).toHaveBeenCalledWith([sensorId], 24, states, expect.any(AbortSignal), false);
     await expect(store.history(["sensor.crop_steering_vwc_zone_1"], 24)).rejects.toThrow(
       /selected room/,
     );
@@ -208,6 +208,31 @@ describe("controller lifecycle", () => {
     await expect(store.history(["sensor.demo_reservoir_distance"], 24)).rejects.toThrow(
       /selected room/,
     );
+  });
+  it("reads the probes mapped to the room's zones, and no other room's", async () => {
+    browser();
+    const store = new ControllerStore(true);
+    const [door] = await store.history(["sensor.demo_door_end_vwc"], 24);
+    expect(door.points.length).toBeGreaterThan(0);
+    store.changeRoom("room:f1_");
+    await expect(store.history(["sensor.demo_door_end_vwc"], 24)).rejects.toThrow(/selected room/);
+  });
+  it("keeps a reading that was not a number as a gap, when asked", async () => {
+    const payload = [
+      [
+        { entity_id: "sensor.probe", state: "61.2", last_changed: "2026-12-13T09:00:00Z" },
+        { state: "unavailable", last_changed: "2026-12-13T09:05:00Z" },
+        { state: "61.0", last_changed: "2026-12-13T09:10:00Z" },
+      ],
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(JSON.stringify(payload), { status: 200 }),
+    );
+    const client = new HaClient("http://example.test", "token");
+    const [plain] = await client.history(["sensor.probe"], 1, {});
+    expect(plain.points.map((point) => point.value)).toEqual([61.2, 61]);
+    const [gaps] = await client.history(["sensor.probe"], 1, {}, undefined, true);
+    expect(gaps.points.map((point) => point.value)).toEqual([61.2, NaN, 61]);
   });
   it("reads a long history one day per request and joins the days in order", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

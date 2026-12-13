@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with 82.9% still learned. Every ramp is now judged once its last shot has settled, 20 minutes after
   it or at the next shot, as a relearning ramp already was. A zone that holds more than its peak
   raises it to where that shot settles, and one that settles lower keeps the peak it has.
+- **Export a room for an AI assistant.** Insights → Zone has a new card, Export for an AI assistant.
+  It downloads one Markdown file with the room's setup and settings, what Auto setpoints has learned
+  about each zone, every probe's own readings and the controller's log, over the last 24 hours, 72
+  hours or 7 days (72 unless chosen), with a brief on how PHASE waters. Give it to Claude, ChatGPT or
+  another assistant and ask how the room is doing. Reviewing a room used to take the app's log
+  download, which stops at 5,000 lines (about 30 hours of a three-room controller), and a history
+  export from Home Assistant for each probe.
 
 ### 🔧 Technical notes
 
@@ -37,6 +44,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about 87% on 12 Dec and 89% on 13 Dec, each from the 82.9% it had. "Auto setpoints: today's ramp
   outcome" is logged, and any CS-404 raised, once the shot has settled. No state, option or entity
   changes.
+- Dashboard: `ai-export.ts` builds the file. Readings are each zone's mapped probes (its sensor's
+  `mapped`) and its combined moisture and EC, with the reservoir level sensor, read through
+  `history(..., gaps)`, whose new `gaps` keeps a state that is not a number as a blank cell, not the
+  last value held. Moisture gets a row for each minute in which a reading changed, and EC and the
+  level one for each 5 minutes in which one did. The dashboard's `history()` now also allows the
+  probes mapped to the room's zones. The log is the app's journal from the Supervisor, `GET
+  /api/hassio/addons/<slug>/logs?lines=N` through Home Assistant (administrators only), with the slug
+  from `supervisor/api` `/addons` over the websocket (the running `*_f2_control`, at the controller's
+  version if two run). It asks for 20,000 lines and doubles that until the log reaches the span's
+  start or has no more. It keeps every line about the room or the whole controller, and each zone's
+  line of the minute every 15 minutes and at each change of phase. A log that can't be read leaves
+  the reason in the file. Times are in Home Assistant's time zone (`hass.config.time_zone`, or `GET
+  /api/config`). No state, option or entity changes.
 
 ## [1.12.1] - 2026-12-12
 

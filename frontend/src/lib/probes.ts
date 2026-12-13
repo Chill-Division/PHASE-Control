@@ -53,6 +53,19 @@ export function readProbes(
   return { entityId: select?.entity_id ?? null, method, options, readings, combined };
 }
 
+/** The probes mapped to a zone for one reading, reading or not, as the zone's sensor lists them
+ * (`mapped`), or those reading now on an integration from before that list. */
+export function mappedProbes(sensor: EntityState | undefined): string[] {
+  const valid = (id: unknown): id is string =>
+    typeof id === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(id);
+  const mapped = sensor?.attributes.mapped;
+  if (Array.isArray(mapped)) return mapped.filter(valid);
+  const probes = sensor?.attributes.probes;
+  return probes && typeof probes === "object" && !Array.isArray(probes)
+    ? Object.keys(probes).filter(valid)
+    : [];
+}
+
 /** "Lowest — 83.5% (THC-S Door End)": a choice, what it gives now and, for the lowest or the
  * highest, which probe that is. */
 export function choiceLabel(
