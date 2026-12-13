@@ -24,6 +24,7 @@ version being released.
 ## Unreleased
 
 - When a morning ramp reaches its target and the zone holds more water, Auto setpoints now raises the zone's peak.
+- Insights can export a room as one file to give an AI assistant, with its settings, readings and log.
 
 ## 1.12.1 - 2026-12-12
 
