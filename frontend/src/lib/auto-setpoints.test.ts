@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoOwnedKeys,
   autoStatusText,
   lastResetText,
   managedBy,
@@ -193,6 +194,28 @@ describe("auto setpoint status", () => {
     expect(managedBy([off], "number.crop_steering_zone_1_p1_target_vwc")).toBe(false);
     expect(managedBy([tracking], "number.crop_steering_zone_1_p2_vwc_threshold")).toBe(false);
     expect(managedBy([null, tracking], "number.crop_steering_zone_1_p1_target_vwc")).toBe(true);
+  });
+  it("names the chart's targets Auto setpoints sets, which stay where it puts them", () => {
+    // GT1, 13 Dec 2026: a maintenance trigger dragged from 56.9% to 79% was back at 56.9% two
+    // minutes later, so the chart holds what Auto setpoints sets.
+    const managed = [
+      "number.crop_steering_zone_1_p1_target_vwc",
+      "number.crop_steering_zone_1_field_capacity",
+      "number.crop_steering_zone_1_p2_vwc_threshold",
+    ];
+    const fields = {
+      p1_target_vwc: { entityId: managed[0] },
+      p2_vwc_threshold: { entityId: managed[2] },
+      p3_emergency_vwc_threshold: {
+        entityId: "number.crop_steering_zone_1_p3_emergency_vwc_threshold",
+      },
+      dryback_target: undefined,
+    };
+    const on = parseAutoSetpoints(entity("tracking", { managed }))!;
+    expect(autoOwnedKeys([on], fields)).toEqual(["p1_target_vwc", "p2_vwc_threshold"]);
+    // Off, or another room's supervisor: every target can be dragged.
+    expect(autoOwnedKeys([parseAutoSetpoints(entity("off", { managed }))], fields)).toEqual([]);
+    expect(autoOwnedKeys([null], fields)).toEqual([]);
   });
 });
 

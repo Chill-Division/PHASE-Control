@@ -36,6 +36,8 @@ export interface PlanningCurveProps {
   recorded?: { vwc: readonly RecordedReading[]; ec: readonly RecordedReading[]; now: number };
   /** Learned VWC points retained per 1% shot, when the zone's supervisor knows it. */
   retention?: number | null;
+  /** Targets drawn but not dragged: Auto setpoints sets them (auto-setpoints.ts autoOwnedKeys). */
+  locked?: readonly string[];
 }
 const trim = (value: number | null | undefined, digits = 1) =>
   typeof value === "number" && Number.isFinite(value) ? String(Number(value.toFixed(digits))) : "-";
@@ -70,6 +72,7 @@ export function PlanningCurve({
   description,
   recorded,
   retention,
+  locked = [],
 }: PlanningCurveProps) {
   const limits =
     bounds ??
@@ -792,7 +795,8 @@ export function PlanningCurve({
                 const editor = editors.find((item) => item.key === handle.key)!;
                 const position = handle.position as number;
                 const limit = limits[handle.key];
-                const editable = !!onChange && !!limit;
+                const auto = locked.includes(handle.key);
+                const editable = !!onChange && !!limit && !auto;
                 return (
                   <circle
                     key={handle.key}
@@ -803,6 +807,7 @@ export function PlanningCurve({
                     stroke={handle.axis === "ec" ? "#df78b5" : "#03a9f4"}
                     strokeWidth="2.5"
                     className={editable ? "planning-handle" : ""}
+                    data-auto={auto ? handle.key : undefined}
                     role={editable ? "slider" : undefined}
                     tabIndex={editable ? 0 : undefined}
                     aria-label={editable ? editor.label : undefined}
@@ -859,6 +864,7 @@ export function PlanningCurve({
                   >
                     <title>
                       {editor.label}: {parameters[handle.key]} {editor.unit}
+                      {auto ? ". Auto setpoints sets it" : ""}
                     </title>
                   </circle>
                 );
@@ -985,7 +991,12 @@ export function PlanningCurve({
           </summary>
           <div className="planning-field-grid">
             {editors
-              .filter((editor) => Number.isFinite(parameters[editor.key]) && !!limits[editor.key])
+              .filter(
+                (editor) =>
+                  Number.isFinite(parameters[editor.key]) &&
+                  !!limits[editor.key] &&
+                  !locked.includes(editor.key),
+              )
               .map((editor) => (
                 <div key={editor.key}>
                   <Label htmlFor={`${id}-${editor.key}`}>{editor.label}</Label>

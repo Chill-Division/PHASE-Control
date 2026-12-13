@@ -29,7 +29,7 @@ import {
   EcStackingControl,
 } from "@/components/room-controls";
 import { SettingHelp } from "@/components/setting-help";
-import { managedBy } from "@/lib/auto-setpoints";
+import { AUTO_OWNED_WORDS, autoOwnedKeys, managedBy } from "@/lib/auto-setpoints";
 import { SCHEDULE_LEAVES, scheduleStatus } from "@/lib/schedule-words";
 import { localDate } from "@/lib/grow-plan";
 import {
@@ -207,6 +207,8 @@ export function Strategy({
     learnedPeak: sensorZone?.auto?.learnedPeak ?? null,
   });
   const supervisors = controller.room.zones.map((z) => z.auto);
+  // What Auto setpoints sets is drawn on the chart but not dragged, and not typed in.
+  const locked = preview.readOnly ? [] : autoOwnedKeys(supervisors, preview.fields);
   const errors = Object.entries(drafts)
     .map(([id, draft]) => {
       const setting = allSettings.find((s) => s.entityId === id);
@@ -232,7 +234,8 @@ export function Strategy({
           after: draft.value,
         },
       ];
-    return !setting || invalid(setting, draft.value)
+    // A draft from before Auto setpoints took the setting over would not last: it is left out.
+    return !setting || invalid(setting, draft.value) || managedBy(supervisors, id)
       ? []
       : [
           {
@@ -254,7 +257,7 @@ export function Strategy({
           const entityId = item.change.entityId.replace(`zone_${zone}_`, `zone_${each.id}_`);
           const setting = allSettings.find((s) => s.entityId === entityId);
           const choice = controller.room.choices.find((c) => c.entityId === entityId);
-          if (!setting && !choice) return [];
+          if ((!setting && !choice) || managedBy(supervisors, entityId)) return [];
           return [
             {
               ...item,
@@ -433,6 +436,11 @@ export function Strategy({
             <p>Rounded to this room’s steps: {loaded.result.rounded.join(". ")}.</p>
           )}
           {loaded.result.skipped.length > 0 && <p>Skipped: {loaded.result.skipped.join(". ")}.</p>}
+          {loaded.result.auto.length > 0 && (
+            <p data-auto-left>
+              Left to Auto setpoints, which sets them in this room: {loaded.result.auto.join(", ")}.
+            </p>
+          )}
           {loaded.result.missingZones.length > 0 && (
             <p>Not in this room: {loaded.result.missingZones.join(", ")}.</p>
           )}
@@ -641,6 +649,7 @@ export function Strategy({
               bounds={preview.bounds}
               showEditors={false}
               selectedPhase={phase as PlanningPhaseId | undefined}
+              locked={locked}
               description={
                 preview.readOnly
                   ? "Today’s active scheduled targets. Open Schedule to edit the dated strategy."
@@ -650,7 +659,7 @@ export function Strategy({
                 canEdit
                   ? (key, value) => {
                       const setting = preview.fields[key];
-                      if (setting) edit(setting, String(value));
+                      if (setting && !locked.includes(key)) edit(setting, String(value));
                     }
                   : undefined
               }
@@ -903,7 +912,7 @@ export function Strategy({
                                       ? ` context-${setting.entityId}`
                                       : "")
                                   }
-                                  disabled={planEngaged || !connected}
+                                  disabled={planEngaged || !connected || auto}
                                   onChange={(e) => edit(setting, e.target.value)}
                                 />
                                 <span>{setting.unit}</span>
@@ -914,11 +923,13 @@ export function Strategy({
                                 className={error ? "field-error" : "small muted"}
                               >
                                 {error ||
-                                  (stale
-                                    ? `Controller now reports ${number(setting.value)}. Review before applying.`
-                                    : draft
-                                      ? `Was ${number(setting.value)} ${setting.unit}`
-                                      : "")}
+                                  (draft && auto
+                                    ? "Auto setpoints sets this now, so this change won’t be applied. Discard it."
+                                    : stale
+                                      ? `Controller now reports ${number(setting.value)}. Review before applying.`
+                                      : draft
+                                        ? `Was ${number(setting.value)} ${setting.unit}`
+                                        : "")}
                               </p>
                             </div>
                             {(hint ||
@@ -946,8 +957,8 @@ export function Strategy({
                                   </p>
                                 )}
                                 {auto && (
-                                  <p className="setting-auto-hint">
-                                    Managed automatically. Manual edits will be overwritten.
+                                  <p className="setting-auto-hint" data-auto-owned>
+                                    {AUTO_OWNED_WORDS}
                                   </p>
                                 )}
                                 {autoNote && (
@@ -972,7 +983,7 @@ export function Strategy({
                                     draftValue={suggested}
                                     unit={setting.unit}
                                     action="in draft"
-                                    disabled={!canEdit || typed === suggested}
+                                    disabled={!canEdit || auto || typed === suggested}
                                     onUse={(value) => edit(setting, String(value))}
                                   />
                                 )}

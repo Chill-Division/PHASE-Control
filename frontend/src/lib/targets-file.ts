@@ -6,6 +6,7 @@
 // hardware and never written. Lights hours, the pump and main-line timings and the room's longest
 // shot are written, so the file says what the room ran on, but never loaded: they belong to the
 // room that has them. Loading only fills the draft; nothing is applied until it is reviewed.
+import { managedBy } from "@/lib/auto-setpoints";
 import { suggestedDraft } from "@/lib/sensor-context";
 import type { RoomView } from "@/lib/types";
 
@@ -55,6 +56,9 @@ export interface LoadedTargets {
   rounded: string[];
   /** Values this room cannot take, with why. */
   skipped: string[];
+  /** Settings Auto setpoints sets in this room, at other values in the file: left to it, since a
+   * value it doesn't set would not last. */
+  auto: string[];
   /** Zones in the file this room does not have. */
   missingZones: string[];
 }
@@ -151,8 +155,10 @@ export function loadTargets(file: TargetsFile, view: RoomView): LoadedTargets {
     left: [],
     rounded: [],
     skipped: [],
+    auto: [],
     missingZones: [],
   };
+  const supervisors = view.zones.map((zone) => zone.auto ?? null);
   const take = (zone: number | null, settings: Values) => {
     const where =
       zone === null
@@ -181,6 +187,10 @@ export function loadTargets(file: TargetsFile, view: RoomView): LoadedTargets {
         // Said only where the file's room differs: the same lights hours need no mention.
         if (Number(value) !== setting.value && !result.left.includes(setting.label))
           result.left.push(setting.label);
+        continue;
+      }
+      if (managedBy(supervisors, id)) {
+        if (Number(value) !== setting.value) result.auto.push(`${where} · ${setting.label}`);
         continue;
       }
       // A file's value can sit between this room's steps (Auto setpoints writes 85.3 to a setting

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseAutoSetpoints } from "./auto-setpoints";
 import { buildRoom, discoverRooms } from "./model";
 import {
   TARGETS_FORMAT,
@@ -109,6 +110,27 @@ describe("Today's targets as a file", () => {
     expect(loaded.drafts).not.toHaveProperty(
       "number.crop_steering_zone_1_generative_dryback_target",
     );
+  });
+
+  it("leaves what Auto setpoints sets to it, saying so where the file differs", () => {
+    const target = room("", [1, 2]);
+    const id = (zone: number, key: string) => `number.crop_steering_zone_${zone}_${key}`;
+    // Zone 1's supervisor runs and sets its peak target. Zone 2 has none.
+    target.zones[0].auto = parseAutoSetpoints({
+      entity_id: "sensor.crop_steering_zone_1_auto_setpoints",
+      state: "tracking",
+      attributes: {
+        managed: [id(1, "p1_target_vwc"), id(1, "field_capacity"), id(1, "p2_vwc_threshold")],
+      },
+    } as EntityState);
+    const file = readTargets(exported());
+    file.zones["2"] = { name: "Zone 2", settings: { ...file.zones["1"].settings } };
+    const loaded = loadTargets(file, target);
+    expect(loaded.auto).toEqual([expect.stringMatching(/^Zone 1 · /)]);
+    expect(loaded.drafts).not.toHaveProperty(id(1, "p1_target_vwc"));
+    // The rest of zone 1, and zone 2's own peak target, go into the draft as before.
+    expect(loaded.drafts[id(1, "generative_dryback_target")]).toMatchObject({ value: "35" });
+    expect(loaded.drafts[id(2, "p1_target_vwc")]).toMatchObject({ value: "85.3" });
   });
 
   it("refuses a file that is not a targets file, or one from a newer version", () => {
