@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.12.2] - 2026-12-13
+
+Integration and controller **1.12.2**.
 
 - **A ramp that reaches its target can raise the learned peak.** P1 ends the moment moisture reaches
   the Peak target, as the shot that got it there lands. Auto setpoints judged the ramp right then, on

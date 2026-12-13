@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.12.2 - 2026-12-13
 
 - When a morning ramp reaches its target and the zone holds more water, Auto setpoints now raises the zone's peak.
 - Insights can export a room as one file to give an AI assistant, with its settings, readings and log.
