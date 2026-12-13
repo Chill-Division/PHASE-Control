@@ -212,8 +212,8 @@ def test_a_zone_too_steep_to_believe_says_once_why_it_plans_with_the_most_believ
         c._advance_shot_counters(room, 1, pct)  # each settles the one before it, at the reading before it
         now += timedelta(minutes=14)
         _Clock.current = now
-    st["phase"] = "P2"  # the engine ended the ramp at its target
-    for k in range(3):
+    st["phase"] = "P2"  # the engine ended the ramp at its target, and its last shot settles there
+    for k in range(int(au.SETTLE_MIN) - 14 + 3):  # until that shot, 14 minutes old, has settled
         _tick(c, fake, room, 86.2, now + timedelta(minutes=k))
     assert st["learn"]["gain"] == au.GAIN_MAX
     out = capsys.readouterr().out

@@ -108,11 +108,40 @@ def test_with_no_peak_to_keep_a_ramp_is_judged_once_its_last_shot_has_settled():
     assert learn["peak"] == 86.7 and au.p1_target(learn, vwc=86.7, phase="P2") == 87.7
 
 
-def test_a_zone_with_a_peak_to_keep_is_judged_as_its_ramp_ends():
+def test_a_zone_with_a_peak_to_keep_is_judged_once_its_last_shot_has_settled():
     learn = au.fresh()
-    _gt3_ramp(learn, peak=81.8)
-    assert au.ramp_outcome(learn, "P2", 87.3) == "reached"  # at once, as before
-    assert learn["peak"] == 81.8  # the settled 65.5% never lowers a peak the zone has held
+    last = _gt3_ramp(learn, peak=81.8)
+    assert au.ramp_outcome(learn, "P2", 87.3) == "pending" and learn["peak"] == 81.8
+    au.tick(learn, 86.7, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # it settles
+    assert au.ramp_outcome(learn, "P2", 86.7) == "reached"
+    assert learn["peak"] == 86.7  # it holds more than its peak, so the peak goes up
+    # A last shot that settles under a peak the zone has held never lowers it.
+    learn = au.fresh()
+    last = _gt3_ramp(learn, peak=88.0)
+    au.tick(learn, 86.7, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)
+    assert (au.ramp_outcome(learn, "P2", 86.7), learn["peak"]) == ("reached", 88.0)
+
+
+# GR1 on 12 Dec 2026, one peak for three zones. The room's reading right before each ramp shot, and each
+# shot's size. The engine ended the ramp at its 80% target 12 minutes after the last shot, which settled
+# at 80.9% (the room's reading 20 minutes after it).
+GR1_PRE = [60.0, 62.2, 65.1, 66.0, 67.6, 69.2, 75.1]
+GR1_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5]
+
+
+def test_a_ramp_that_meets_its_target_raises_the_peak_to_where_its_last_shot_settles():
+    # Judged as the ramp ended, on the shots before its last (75.1% at most), GR1 kept the 78.9% it had,
+    # and its next ramp aimed at 79.9% again. The relearn the next morning found 84.2%.
+    learn = dict(au.fresh(), peak=78.9)
+    au.new_day(learn, "2026-12-12", 60.2)
+    for k, (vwc, pct) in enumerate(zip(GR1_PRE, GR1_PCT)):
+        au.shot(learn, "P1", pct, vwc, T0 + k * 12 * MIN)
+    last = T0 + (len(GR1_PRE) - 1) * 12 * MIN
+    au.tick(learn, 80.0, "P2", last + 12 * MIN, True, 0.0, 12)  # the engine ends the ramp at its target
+    assert au.ramp_outcome(learn, "P2", 80.0) == "pending" and learn["peak"] == 78.9
+    au.tick(learn, 80.9, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)
+    assert (au.ramp_outcome(learn, "P2", 80.9), learn["peak"]) == ("reached", 80.9)
+    assert au.p1_target(learn, 80.9, "P2") == 81.9  # and the next ramp aims a point over it
 
 
 def test_a_plateau_far_below_the_known_peak_is_not_believed():
@@ -144,8 +173,11 @@ def test_a_ramp_that_reads_late_or_sits_flat_and_then_reaches_its_target_is_not_
     # points for 15% of the substrate. Until then the zone has no gain, so 77.7%'s 0.7 point counts.
     assert [r["flat"] for r in learn["ramp"]] == [True, True, False, False, False, True, False]
     assert 0.9 < learn["gain"] < 0.95  # 1.02 from the climb, then 0.67 from the last shot
-    assert au.ramp_outcome(learn, "P2", 84.8) == "reached"  # the engine ended it at its target
-    assert au.frozen_reason(learn) is None and learn["peak"] == 84.6
+    assert au.ramp_outcome(learn, "P2", 84.8) == "pending"  # the engine ended it at its target
+    last = T0 + (len(pre) - 1) * 14 * MIN
+    au.tick(learn, 84.8, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # settled there
+    assert au.ramp_outcome(learn, "P2", 84.8) == "reached"
+    assert au.frozen_reason(learn) is None and learn["peak"] == 84.8
 
 
 # GT1 on 12 Dec 2026. The room's reading right before each ramp shot, and each shot's size. Nine shots
@@ -278,10 +310,12 @@ GR2_DAY = dict(lights_on_h=7, lights_off_h=20, shots_today=3, dryback_pct=40.0, 
 
 def _gr2_morning(learn):
     """GR2's ramp on 30 Nov 2026 as the controller drives it: each shot settles the one before it at the
-    reading right before it, and the engine ends the ramp at its 86.2% target."""
+    reading right before it, and the engine ends the ramp at its 86.2% target. Here the last shot then
+    settles at that reading too."""
     au.new_day(learn, "2026-11-30", 73.7)
     for k, (vwc, pct) in enumerate([(73.7, 2.5), (85.7, 2.8), (86.0, 3.0)]):
         au.shot(learn, "P1", pct, vwc, T0 + k * 14 * MIN)
+    au.tick(learn, 86.2, "P2", T0 + (2 * 14 + au.SETTLE_MIN) * MIN, True, 0.0, au.SETTLE_MIN)
     return au.ramp_outcome(learn, "P2", 86.2)
 
 

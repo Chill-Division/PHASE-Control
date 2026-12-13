@@ -18,7 +18,9 @@ should be, from how the probe actually behaved:
     substrate is full: the P1 target drops to what the zone just achieved, so the engine's own
     "target reached" rule hands over to P2. That achieved peak is the P1 target from then on.
   * After a plateau the peak is held for a few days, then probed one point higher again. A ramp that
-    reaches its target while still responding means tomorrow aims one point higher.
+    reaches its target while still responding means tomorrow aims one point higher. The engine ends
+    that ramp as its last shot lands, so it is judged once that shot has settled, and a zone that
+    holds more than its peak raises it.
   * A "plateau" is only believed if the ramp really climbed and did not stall far under a peak the
     zone has held before. Flat shots anywhere else are not judged while the ramp goes on: water can
     take half an hour to reach a probe, and a ramp can sit flat for a couple of shots before it
@@ -251,9 +253,9 @@ def ramp_outcome(learn, phase, vwc=None, met=False):
     """pending | reached | short | plateau | suspect. Decided once per day; learning happens here.
 
     `vwc` is the reading now. When the engine has just ended the ramp, its last shot has not settled
-    yet, and the reading that met the target is where the ramp really ended. A zone with no peak to
-    keep (a new zone, or one relearning its peak) is judged only once that shot has settled, because
-    the peak it learns is the ramp's highest settled reading.
+    yet, so the ramp is judged once it has, SETTLE_MIN later or at the next shot. The peak the ramp
+    gives is its highest settled reading, and the shot that met the target is the one most likely to
+    lift it. A ramp that settles under a peak the zone has held never lowers it.
 
     `met` is whether today's ramp reached the ceiling it ran to, its Peak target or Full saturation if
     lower (the controller's p1_at_peak). A relearning ramp learns its peak from a plateau that has held
@@ -279,11 +281,15 @@ def ramp_outcome(learn, phase, vwc=None, met=False):
             learn.update(prev_peak=learn["peak"], prev_hold=learn["hold_days"])
             learn.update(outcome="plateau", peak=peak, hold_days=HOLD_DAYS)
     elif phase in ("P2", "P3"):  # the engine ended the ramp itself
-        if learn["peak"] is None and (learn["pending"] or {}).get("ramp"):
-            # GT3, 9 Dec 2026: Relearn Peak was pressed as the ramp ended at 87.3%, and the ramp was
-            # judged at once on its settled shots. Its last shot, which had lifted the zone from 65.5%
-            # to 87%, was 14 minutes old and did not count, so the zone learned 65.5% and its Peak
-            # target went down to 66.5%. With no peak to keep (max(top, peak) below), wait for it.
+        if (learn["pending"] or {}).get("ramp"):
+            # The ramp's last shot has not settled, so it waits for it. GT3, 9 Dec 2026: Relearn Peak
+            # was pressed as the ramp ended at 87.3%, and the ramp was judged at once on its settled
+            # shots. Its last shot, which had lifted the zone from 65.5% to 87%, was 14 minutes old and
+            # did not count, so the zone learned 65.5% and its Peak target went down to 66.5%. A zone
+            # with a peak to keep lost the same shot. A ramp that meets its target ends as the shot
+            # that got it there lands, so judged at once on the shots before, it could never raise the
+            # peak. GR1, 12 Dec 2026, met its 80% target with a last shot that settled at 80.9%, was
+            # judged on the 75.1% before it, and kept 78.9%. The next morning's relearn found 84.2%.
             return learn["outcome"]
         end = top if vwc is None else max(top, vwc)
         held = _held(learn, start) if seeking(learn) else None
