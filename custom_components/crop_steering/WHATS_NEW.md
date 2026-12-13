@@ -24,6 +24,7 @@ version being released.
 ## Unreleased
 
 - While Auto setpoints is on, the targets it sets are locked on Today's targets, with a note saying why, instead of quietly changing back.
+- In a room one valve waters, every zone's card now shows the peak and trigger the room really waters by.
 
 ## 1.12.2 - 2026-12-13
 

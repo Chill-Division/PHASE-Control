@@ -1053,7 +1053,22 @@ try {
     await pin(0);
     const room = await own.newPage();
     room.on("pageerror", (error) => pageErrors.push(error.message));
-    await room.goto(`${base}/dashboard.html?demo&room=room:#/setup`, { waitUntil: "networkidle" });
+    // While each zone has its own valve, zone 2's own trigger goes to 55%, under zone 1's 61%. Auto
+    // setpoints goes off first, since it sets both. One valve leaves zone 2's unused (below).
+    await room.goto(`${base}/dashboard.html?demo&room=room:#/strategy`, { waitUntil: "networkidle" });
+    await room.getByRole("button", { name: "Turn auto off…", exact: true }).click();
+    await room.getByRole("button", { name: /^Apply 1 change/ }).click();
+    await room.getByRole("dialog").waitFor({ state: "hidden" });
+    await room.getByRole("group", { name: "Targets of" }).getByRole("button", { name: /^Zone 2/ }).click();
+    await openCard("P2 · Maintenance", room);
+    await room.locator('input[id="setting-number.crop_steering_zone_2_p2_vwc_threshold"]').fill("55");
+    await room
+      .getByRole("region", { name: "Unsaved changes" })
+      .getByRole("button", { name: "Review and apply", exact: true })
+      .click();
+    await room.getByRole("button", { name: /^Apply 1 change/ }).click();
+    await expectVisible(room.getByText("Changes applied and verified by controller readback."));
+    await room.evaluate(() => (location.hash = "#/setup"));
     // Flower 2, Steering, a valve each.
     await room.locator("#room-plumbing").selectOption("pump_one_valve");
     // The valve is asked for once, beside the pump: no zone has one of its own any more.
@@ -1096,6 +1111,28 @@ try {
     const who = (await rows.locator(".upcoming-who").allTextContents()).map((name) => name.trim());
     assert.ok(who.includes("All zones"), who.join(", "));
     assert.ok(who.every((name) => ["All zones", "Room"].includes(name)), who.join(", "));
+    // Every zone's card draws the band it is watered by, the room's: zone 1's 64% peak target and
+    // 61% trigger. Zone 2's own 55% trigger waters nothing on one valve (GT1, 13 Dec 2026: GT1-BP's
+    // card drew its own unused Peak 94 and Trigger 79).
+    const cards = "[data-zone-card]";
+    await room.waitForFunction(
+      (cards) =>
+        document.querySelectorAll(`${cards} .zone-mini-chart`).length ===
+        document.querySelectorAll(cards).length,
+      cards,
+    );
+    const bands = await room.evaluate(
+      (cards) =>
+        [...document.querySelectorAll(cards)].map((card) =>
+          [...card.querySelectorAll(".mini-label")].map((label) => label.textContent.trim()),
+        ),
+      cards,
+    );
+    assert.deepEqual(bands, [
+      ["Peak 64", "Trigger 61"],
+      ["Peak 64", "Trigger 61"],
+      ["Peak 64", "Trigger 61"],
+    ]);
     // Today's targets: one set, made on every zone.
     await room.evaluate(() => (location.hash = "#/strategy"));
     const chips = room.getByRole("group", { name: "Targets of" }).getByRole("button");
@@ -1105,7 +1142,7 @@ try {
       ["Every zone", "Whole room"],
     );
     await openCard("P1 · Ramp-up", room);
-    // The first P1 shot: Auto setpoints sets the peak target, which can't be typed in.
+    // The first zone's first P1 shot, made on all three.
     const field = room.locator('input[id="setting-number.crop_steering_zone_1_p1_initial_shot_size"]');
     await field.fill(String(Number(await field.inputValue()) + 1));
     await room

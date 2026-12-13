@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was back at 56.9% two minutes later. While Auto setpoints is on, those three are now shown but
   can't be typed in or dragged, each with a line saying why and how to set it by hand (turn Auto
   setpoints off for the room), and a targets file that changes them leaves them to it.
+- **On one valve, every zone's card shows the targets it is watered by.** One valve waters every
+  zone in the room, by the first zone's settings, so the others' own Peak target and maintenance
+  trigger are never used. Each zone's card still drew its own band, so in one room the second
+  zone's card showed Peak 94 and Trigger 79 while the room ran on the first zone's 84.1% and 56.9%.
+  Every zone's card, and its week on Insights, now draw the first zone's band, and its next-shot
+  estimate and its targets through the day follow the first zone's settings too.
 
 ### 🔧 Technical notes
 
@@ -32,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `loadTargets()` (`targets-file.ts`) leaves managed settings out of the draft and lists those the
   file has at other values in `auto`. The Auto setpoints switch's review note says they can't be
   changed until it is off. No controller, state or entity changes.
+- Dashboard: `useLanes()` (`day-timeline.tsx`) reads each lane's settings from `owner`, the room's
+  first zone on one valve (`oneValveRoom`, as the controller's `_valve_group`), else the zone
+  itself: the setpoint preview behind `peakTarget`, `triggerTarget`, `level`, `drybackTarget` and
+  `p0Target`, the setpoint steps, the phase target, Full saturation, P0's longest wait, P1's time
+  between shots and Auto setpoints' planned stop. The zone's own readings, shots, water and learned
+  gain stay its own. `verify-dashboard` sets zone 2's own trigger to 55% before the room goes to one
+  valve and checks every card draws 64 and 61. No controller, state or entity changes.
 
 ## [1.12.2] - 2026-12-13
 
