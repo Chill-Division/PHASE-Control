@@ -602,6 +602,13 @@ UNSHOWN_ROOM_PTS = 10.0  # how far under its peak of the day a zone has room for
 # GT1-AT dried from 61.9% to 49.4% by lights-on. So the next may go in once this has passed, one every
 # HOLD_WAIT_MAX_MIN at most while none shows, instead of stacking or stopping.
 HOLD_WAIT_MAX_MIN = 120
+# How long after a shot a zone's moisture reading starts to count toward its peak of the day, in minutes
+# (_drained). Until then the probe can read water still running through, and P3's dryback, a percentage
+# of that peak, held the zone short of the dryback set. On 12 Dec 2026 GT1-BP read over 88% for half an
+# hour as its ramp ran through it, peaking at 92.3%, and settled at 84.4% within the hour. Its 30%
+# dryback line was 64.6%, not 59.1%, and three hold shots held it at a 24% dryback from where it
+# settles. The quiet time Auto setpoints reads drybacks after (auto_setpoints.QUIET_MIN).
+PEAK_SETTLE_MIN = auto_setpoints.QUIET_MIN
 
 
 def _shows(start, low, reading):
@@ -2369,9 +2376,10 @@ class Controller:
             made.append(combine_readings(values, method or "Average"))
         return made[0], made[1], own, still
 
-    def _group_peak(self, room, group, own):
+    def _group_peak(self, room, group, own, now):
         """A one-valve room's peak, from its zones' own: each zone keeps its own highest moisture of the
-        room's day (`own_peak`), and the room's peak is those of the zones in its reading this pass, made
+        room's day once the last shot has drained (`own_peak`, _drained), and the room's peak is those of
+        the zones in its reading this pass, made
         one as their readings are (the first zone's moisture method), so the reading and the peak it
         dries back from are of the same zones. Taken from the room's reading, a zone that left it left a
         peak behind (GT1, 3 Nov 2026: GT1-AT's 100% made the day's peak while GT1-LMC was out, and the
@@ -2385,7 +2393,8 @@ class Controller:
                 st["own_peak"] = float(lead.get("peak") or 0.0)
             vwc = own[zone][0]
             if vwc is not None:
-                st["own_peak"] = max(st["own_peak"], vwc)
+                if self._drained(lead, now):  # the room's shots are its first zone's
+                    st["own_peak"] = max(st["own_peak"], vwc)
                 peaks.append(st["own_peak"])
         method = ha_get(f"select.crop_steering_{room.prefix}zone_{group[0]}_vwc_method")[0]
         peak = combine_readings(peaks, method or "Average")
@@ -2402,13 +2411,30 @@ class Controller:
         them all, and none dries back further than asked."""
         lead = None
         for zone in group:
-            vwc, peak = own.get(zone, (None, None))[0], room.state[zone].get("own_peak") or 0.0
-            if vwc is None or peak <= 0:
+            vwc, own_peak = own.get(zone, (None, None))[0], room.state[zone].get("own_peak") or 0.0
+            if vwc is None or own_peak <= 0:
                 continue
+            peak = max(own_peak, vwc)  # a zone wetter than its drained peak is no way into its dryback
             dried = (peak - vwc) / peak * 100.0
             if lead is None or dried > lead[3]:
                 lead = (zone, vwc, peak, dried)
         return lead
+
+    @staticmethod
+    def _drained(st, now):
+        """Whether a zone's moisture now counts toward its peak of the day: the zone has had no shot, or
+        its last was PEAK_SETTLE_MIN or more ago. A restart's anchor is no shot (as in _settled_ec)."""
+        last = st.get("last_shot")
+        return (last is None or bool(st.get("last_shot_is_anchor"))
+                or (now - last).total_seconds() >= PEAK_SETTLE_MIN * 60.0)
+
+    @staticmethod
+    def _day_peak(st, vwc, key="peak"):
+        """A zone's peak of the day as its dryback goes by and the dashboard says it: its highest drained
+        reading (`key`: "own_peak" in a one-valve room), never under its reading now (`vwc`, None
+        without one), so a zone still draining from a shot is no way into its dryback."""
+        peak = st.get(key) or 0.0
+        return max(peak, vwc) if vwc is not None else peak
 
     def _restart_own_peaks(self, room, own=None):
         """A new day for a one-valve room's peak: each zone's own starts again from its reading now (`own`,
@@ -2533,8 +2559,9 @@ class Controller:
             return None, self._params(room, zone)
         if readings is None:  # a one-valve room's zones are watched on their own readings (_loop_room)
             self._hold_watch(room, zone, vwc, now)
-        if vwc > st["peak"]:
+        if vwc > st["peak"] and self._drained(st, now):
             st["peak"] = vwc
+        peak = self._day_peak(st, vwc)
         st["win"] = (st["win"] + [(now, vwc)])[-30:]
         rate = 0.0
         if len(st["win"]) >= 3:
@@ -2551,9 +2578,9 @@ class Controller:
             vwc=vwc,
             ec=ec,
             phase=st["phase"],
-            peak_vwc=st["peak"] if dryback is None else dryback[2],
+            peak_vwc=peak if dryback is None else dryback[2],
             dryback_pct=(
-                ((st["peak"] - vwc) / st["peak"] * 100 if st["peak"] > 0 else 0)
+                ((peak - vwc) / peak * 100 if peak > 0 else 0)
                 if dryback is None else dryback[3]
             ),
             dryback_vwc=None if dryback is None else dryback[1],
@@ -6197,7 +6224,7 @@ class Controller:
                 self._apply_phase_request(room, zone, room.state[group[0]], now)
             vwc, ec, own, still = self._group_readings(room, group)
             readings = (vwc, ec)
-            self._group_peak(room, group, own)
+            self._group_peak(room, group, own, now)
             dryback = self._group_dryback(room, group, own)
             for zone in group:  # whether each zone's own probe has shown the hold shot it waits on
                 self._hold_watch(room, zone, own.get(zone, (None, None))[0], now)
@@ -6296,7 +6323,8 @@ class Controller:
                        if new_phase == "P1" else {}),
                 )
             self._publish_waiting_for(room, zone, shown, p, now,
-                                      peak=st.get("own_peak") if group else st.get("peak"))
+                                      peak=self._day_peak(st, own.get(zone, (None, None))[0], "own_peak")
+                                      if group else self._day_peak(st, snap.vwc))
             waiting[zone] = (shown, p)
             # The EC steer runs on ec_smooth, which only settled readings feed (see _settled_ec).
             if (snap.ec is not None and snap.ec_smooth is not None and p.stacking_on
@@ -6404,7 +6432,8 @@ class Controller:
                     decisions[zone] = decisions[group[0]]
                 if group[0] in waiting:
                     self._publish_waiting_for(room, zone, *waiting[group[0]], now, timer=timers.get(group[0]),
-                                              peak=room.state[zone].get("own_peak"))
+                                              peak=self._day_peak(room.state[zone],
+                                                                  own.get(zone, (None, None))[0], "own_peak"))
         if room._beat is None or not room._beat[1]:
             self._report_before_acting(room, decisions, snaps, now)
         pub = {}
