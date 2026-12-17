@@ -390,6 +390,37 @@ PLAN_HOLD_EXEMPT = frozenset({"p3_emergency", "watchdog", "blind_fallback", "bli
 # offers ["Zone total", PER_PLANT] (WATER_TODAY_VIEWS in its const.py); the vitals follow it.
 PER_PLANT = "Per plant"
 
+# ---------------------------------------------------------------- phone notifications
+# Once the integration has phone settings (Settings → Phone notifications in PHASE Control), each room's
+# descriptor publishes them as `phone_notifications`, and every push goes through its
+# crop_steering.phone_push. That sends it to the phones chosen there, as their level allows (Urgent only,
+# Everything or Off). Under an integration without them, alerts and the vitals go straight to the
+# notify_service option, as they always did.
+#
+# Urgent codes are those docs/error-codes.json marks "urgent", less CS-601 and CS-602, which the
+# integration sends because the app can't report its own stop. Every other code is routine.
+URGENT_CODES = frozenset({
+    "CS-201", "CS-202", "CS-203", "CS-204", "CS-207", "CS-301", "CS-308", "CS-704", "CS-708", "CS-709",
+    "CS-801", "CS-802",
+})
+# A problem reaches a phone once, tagged phase-<key> to match its notification's f2_<key>, and a later
+# push with that tag replaces the earlier one. An urgent problem comes again this often while its cause
+# lasts (_phone_cause). A routine one never does.
+PHONE_REMIND_MIN = 60
+# These reach a phone only once their cause has lasted this long, though their notification is raised at
+# once. A restart can raise one for a moment, as a setup is taken on again.
+PHONE_WAIT_CODES = frozenset({"CS-201", "CS-202", "CS-203", "CS-204", "CS-704"})
+PHONE_WAIT_MIN = 15
+# A problem not raised for this long is over, unless the controller can check its cause (_phone_cause).
+# Raised again after that, it is a new problem, and reaches a phone again.
+PHONE_QUIET_MIN = 120
+# Rescue shots (CS-801) and safety shots after hours without water (CS-802), by decide()'s Reason.kind,
+# with the start of their notification's key. The first in a zone each grow day (lights-on to lights-on)
+# reaches a phone at once. Any more that day come together in one update, at most this often.
+SAFETY_SHOTS = {"p3_emergency": "rescue", "watchdog": "safety"}
+SAFETY_CODES = frozenset({"CS-801", "CS-802"})
+SAFETY_UPDATE_MIN = 60
+
 
 _SIGN = {"<": "<", "<=": "≤", ">": ">", ">=": "≥"}
 
@@ -1100,6 +1131,14 @@ class Controller:
         self._last_notify = None
         # Whether a vitals notification may be up in Home Assistant. After a restart it may be.
         self._vitals_up = True
+        # And whether its copy may be on a phone (_vitals_off_phones). After a restart it may be.
+        self._vitals_phone = True
+        # What the phones have of each standing problem, by its key (_phone_alert), the copies still to
+        # be taken off them (_phone_clear), and the phone settings last read from each room's descriptor
+        # (_phone_settings). Kept in memory, as _alerted is.
+        self._phone = {}
+        self._phone_clears = {}
+        self._phone_known = {}
         self._start = datetime.now()
         self._last_discovery = self._start
         self.rediscover_seconds = float(o.get("rediscover_seconds", 300))
@@ -1350,6 +1389,26 @@ class Controller:
             # again whenever P1 does.
             "p1_at_peak": False,
             "p1_runoff_pct": 0.0,
+            # This grow day's rescue and safety shots, by decide()'s kind (SAFETY_SHOTS). Each says how
+            # many, the first and the latest, and how many of them Home Assistant's notification and the
+            # phones have been told (_safety_shot). Kept across a restart, and emptied at lights-on.
+            "safety_shots": {},
+        }
+
+    @staticmethod
+    def _saved_safety_shots(saved):
+        """The rescue and safety shots a state file kept for a zone, those that read whole."""
+        if not isinstance(saved, dict):
+            return {}
+        return {
+            kind: dict(rec)
+            for kind, rec in saved.items()
+            if kind in SAFETY_SHOTS
+            and isinstance(rec, dict)
+            and isinstance(rec.get("day"), str)
+            and _when(rec.get("first")) is not None
+            and _when(rec.get("last")) is not None
+            and all(type(rec.get(k)) is int and rec[k] >= 0 for k in ("count", "told", "pushed"))
         }
 
     def _apply_saved_zone(self, fresh, d):
@@ -1395,6 +1454,7 @@ class Controller:
                 s["p1_runoff_pct"] = runoff
         except (TypeError, ValueError):
             pass
+        s["safety_shots"] = self._saved_safety_shots(d.get("safety_shots"))
         if isinstance(d.get("last_shot_is_anchor"), bool):
             s["last_shot_is_anchor"] = d["last_shot_is_anchor"]
         else:
@@ -1824,6 +1884,7 @@ class Controller:
                 room._setup_pending = None
                 ha_call("persistent_notification", "dismiss", notification_id=f"f2_setup_{room.slug}")
                 self._alerted.pop(f"setup_{room.slug}", None)
+                self._phone_clear(f"setup_{room.slug}", room)
                 self._fused_id_cache = {
                     key: value
                     for key, value in self._fused_id_cache.items()
@@ -1869,6 +1930,7 @@ class Controller:
             "last_daily_reset": ldr.isoformat() if isinstance(ldr, date) else None,
             "p1_at_peak": bool(s.get("p1_at_peak")),
             "p1_runoff_pct": float(s.get("p1_runoff_pct") or 0.0),
+            "safety_shots": s.get("safety_shots") or {},
         }
 
     def _save_state(self):
@@ -1958,6 +2020,23 @@ class Controller:
 
     def _room_duration_cap(self, room):
         """Read the canonical room cap, or its same-room legacy entity if absent."""
+        cap, entity = self._duration_cap_read(room)
+        if cap is None:
+            self._alert(
+                f"duration_config_{room.slug}",
+                "CS-203",
+                "maximum shot length not valid, not watering",
+                "The room's maximum shot length must be a number of at least 5 seconds, and it "
+                "isn't, so no shot is started. The value set here is never replaced by a default."
+                f"\n\nSetting: {entity}",
+                room=room,
+            )
+        return cap
+
+    @staticmethod
+    def _duration_cap_read(room):
+        """The room's longest shot in seconds and the entity it was read from, as (cap, entity). The cap is
+        None when the entity is there and doesn't hold a number of at least 5 (CS-203)."""
         for suffix in ("max_shot_duration", "maximum_shot_duration"):
             entity = f"number.crop_steering_{room.prefix}{suffix}"
             raw, attributes, updated = ha_get(entity)
@@ -1968,19 +2047,10 @@ class Controller:
             except (TypeError, ValueError):
                 value = None
             if value is not None and math.isfinite(value) and value >= 5:
-                return value
-            self._alert(
-                f"duration_config_{room.slug}",
-                "CS-203",
-                "maximum shot length not valid, not watering",
-                "The room's maximum shot length must be a number of at least 5 seconds, and it "
-                "isn't, so no shot is started. The value set here is never replaced by a default."
-                f"\n\nSetting: {entity}",
-                room=room,
-            )
-            return None
+                return value, entity
+            return None, entity
         # Keep the existing installation fallback only when neither room entity exists.
-        return 900.0
+        return 900.0, None
 
     def _lead_time(self, room, key, default, top):
         """A room's Pump Prime Time or Main Line Lead Time, in seconds, from 0 to `top`. An
@@ -3185,6 +3255,7 @@ class Controller:
             self._alerted.pop(key, None)
             self._alert_codes.pop(key, None)
             ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
+            self._phone_clear(key, room)
         self._say(room, None, f"leak hold cleared: {why}")
 
     def _refill_cannot(self, room):
@@ -3386,6 +3457,7 @@ class Controller:
         self._alerted.pop(key, None)
         self._alert_codes.pop(key, None)
         ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
+        self._phone_clear(key, room)
 
     def _level_now(self, entity):
         """The level sensor's distance now, in mm (level_mm), or None when it reads nothing (unavailable,
@@ -4130,11 +4202,15 @@ class Controller:
         return room._room_active_known
 
     def _room_switched_off(self, room):
-        """Stand the room down: its standing alerts are about a room that is now deliberately idle."""
+        """Stand the room down. Its standing alerts are about a room that is now deliberately idle. They
+        go from the phones too, and so do the night's rescue and safety shots (_end_safety_shots)."""
         self._say(room, None, "room switched off: irrigation and alerts stand down")
+        for zone in room.zones:
+            self._end_safety_shots(room, zone)
         for key in [k for k in self._alerted if f"_{room.slug}_" in k or k.endswith(f"_{room.slug}")]:
             ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
             del self._alerted[key]
+            self._phone_clear(key, room)
 
     # A room switched back on within this many hours of being seen going off carries on where it was.
     ROOM_RESUME_H = 24
@@ -4205,6 +4281,7 @@ class Controller:
         up.discard(zone)
         read.add(zone)
         ha_call("persistent_notification", "dismiss", notification_id=f"f2_ec_unknown_{room.slug}_z{zone}")
+        self._phone_clear(f"ec_unknown_{room.slug}_z{zone}", room)
 
     def _heartbeat(self, room, now, hardware_fault, room_active=True, timeout=None):
         room._beat, room._beat_at = (hardware_fault, room_active), time.monotonic()
@@ -4588,10 +4665,11 @@ class Controller:
             self._versions_said = pair
 
     def _resolve_alert(self, key):
-        """Take down notification f2_{key} once what it said is over."""
+        """Take down notification f2_{key} once what it said is over, and its copy on the phones."""
         if self._alerted.pop(key, None) is not None:
             self._alert_codes.pop(key, None)
             ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
+            self._phone_clear(key)
 
     def _alert_due(self, key, code=None):
         """Whether `key` may be raised now: out of its 30-minute repeat window, or raised under a
@@ -4610,38 +4688,329 @@ class Controller:
         """Raise notification `f2_{key}` with its error code (docs/error-codes.json; the dashboard's
         Help lists the same catalog). The key, and so the notification id, never changes
         with the wording: an update replaces an old notification instead of adding a second one.
-        Returns whether Home Assistant has it now."""
+        Returns whether Home Assistant has it now.
+
+        Under an integration with phone settings the phones hear of it as _phone_alert says, also from a
+        call inside the 30 minutes, which may be when a push that waits is due, or an urgent one's
+        reminder. Without them the push goes with each notification, as it always did."""
         # A room with nothing growing raises no reservoir notification (CS-7xx): its level, refills and
         # leak check concern no one until it is switched back on, and _room_switched_off took down
         # those it had. A hardware hold (CS-301) still comes.
         if room is not None and code.startswith("CS-7") and not self._room_active(room):
             return False
+        shown, said = self._alert_words(code, title, message, room, zone)
+        phones = self._phone_settings()
         if not self._alert_due(key, code):
+            if phones is not None:
+                self._phone_alert(key, code, shown, said, room, zone, created=False)
             return False
-        where = self._where(room, zone) if room is not None else ""
-        title = f"{where}: {title} ({code})" if where else f"{title[:1].upper()}{title[1:]} ({code})"
-        log("ALERT", title, "-", " ".join(message.split()))
-        message = (
-            f"{message}\n\nCode {code}. What it means and what to do: "
-            "PHASE Control → Help → Error codes."
-        )
+        log("ALERT", shown, "-", " ".join(message.split()))
         # The 30-minute quiet period starts only once Home Assistant HAS the notification: an alert
         # raised while it is unreachable (the moment a close fails, typically) is raised again on the
         # next call, not silenced for half an hour. The phone push goes with it, never without it.
         if not ha_call(
             "persistent_notification",
             "create",
-            title=title,
-            message=message,
+            title=shown,
+            message=said,
             notification_id=f"f2_{key}",
         ):
             return False
         self._alerted[key] = datetime.now()
         self._alert_codes[key] = code
-        dom, _, svc = self.notify_service.partition("/")
-        if dom and svc:
-            ha_call(dom, svc, title=title, message=message)
+        if phones is not None:
+            self._phone_alert(key, code, shown, said, room, zone, created=True)
+        elif code not in SAFETY_CODES:  # a rescue or safety shot's pushes are _say_safety_shots's
+            dom, _, svc = self.notify_service.partition("/")
+            if dom and svc:
+                ha_call(dom, svc, title=shown, message=said)
         return True
+
+    def _alert_words(self, code, title, message, room=None, zone=None):
+        """A notification's title and message as Home Assistant and the phones show them. The title says
+        where it is and gives its code, and the message ends with a line that sends people to the code's
+        entry."""
+        where = self._where(room, zone) if room is not None else ""
+        title = f"{where}: {title} ({code})" if where else f"{title[:1].upper()}{title[1:]} ({code})"
+        message = (
+            f"{message}\n\nCode {code}. What it means and what to do: "
+            "PHASE Control → Help → Error codes."
+        )
+        return title, message
+
+    # ---------- phone notifications (see URGENT_CODES) ----------
+    def _phone_settings(self):
+        """The installation's phone settings as the integration publishes them on its rooms' descriptors
+        (`phone_notifications`), or None under an integration without them. A descriptor that reads
+        nothing keeps what was last read from it. So a moment when Home Assistant doesn't answer never
+        sends a push straight to the notify_service option, past the level chosen for the phones."""
+        known = self.__dict__.setdefault("_phone_known", {})
+        for room in getattr(self, "rooms", None) or []:
+            state, attrs = ha_get(f"sensor.crop_steering_{room.prefix}engine_config")[:2]
+            if str(state).lower() not in UNREAD_STATES:
+                found = attrs.get("phone_notifications") if isinstance(attrs, dict) else None
+                known[room.prefix] = found if isinstance(found, dict) else None
+            if known.get(room.prefix) is not None:
+                return known[room.prefix]
+        return None
+
+    def _phone_push(self, tag, title, message, urgent=False, kind="alert", clear=False):
+        """One call to the integration's crop_steering.phone_push. It sends the push to the phones chosen
+        in PHASE Control, or to this app's notify_service option (`fallback`) until any are, as the level
+        chosen there allows. `clear` takes the copy tagged `tag` off them instead. The option goes with
+        every call, empty when it is, because the integration keeps the last one it was given for its own
+        pushes (CS-601, CS-602). True once Home Assistant took the call, whether or not the level let
+        anything go."""
+        return ha_call("crop_steering", "phone_push", title=title, message=message, tag=tag, urgent=urgent,
+                       kind=kind, clear=clear, fallback=(getattr(self, "notify_service", "") or "").strip())
+
+    def _phone_send(self, tag, title, message, urgent=False, kind="alert"):
+        """A push that is not one of _alert's (the vitals, a grow day's rescue shots), through the
+        integration's phone settings when it has them, else straight to the notify_service option as
+        before. True once sent, or with nowhere to send it."""
+        if self._phone_settings() is not None:
+            return self._phone_push(tag, title, message, urgent=urgent, kind=kind)
+        dom, _, svc = (getattr(self, "notify_service", "") or "").partition("/")
+        return ha_call(dom, svc, title=title, message=message) if dom and svc else True
+
+    def _phone_alert(self, key, code, title, message, room, zone, created):
+        """The phones' side of notification f2_{key}, under an integration with phone settings. A
+        problem reaches them once, an urgent one again every PHONE_REMIND_MIN while its cause lasts, and
+        CS-201 to CS-204 and CS-704 only once theirs has lasted PHONE_WAIT_MIN (_phone_due).
+
+        `created` says Home Assistant took the notification in this call. Otherwise it still has the one
+        raised inside the last 30 minutes. A problem starts when Home Assistant takes the notification
+        under a code the phones don't have for its key, so a different code under the same key is a new
+        push. It lasts until the controller takes the notification down (_phone_clear), its cause ends
+        or it hasn't been raised for PHONE_QUIET_MIN (_phone_tick). Rescue and safety shots go by their
+        own rules (_say_safety_shots)."""
+        if code in SAFETY_CODES:
+            return
+        try:
+            phone = self.__dict__.setdefault("_phone", {})
+            now = datetime.now()
+            rec = phone.get(key)
+            if (rec is None or rec["code"] != code
+                    or (now - rec["seen"]).total_seconds() > PHONE_QUIET_MIN * 60):
+                if not created:
+                    return  # Home Assistant still shows the code it was raised with, not this one
+                rec = phone[key] = {"code": code, "since": now, "sent": None}
+            rec.update(title=title, message=message, seen=now, room=room, zone=zone)
+            self._phone_due(key, rec, now)
+        except Exception as e:  # a phone must never stop an alert, or the shot that raised it
+            log("phone notification error", key, e)
+
+    def _phone_due(self, key, rec, now):
+        """Push the problem `rec` now if it is due. That is its first push, once a code that waits
+        (PHONE_WAIT_CODES) has waited PHONE_WAIT_MIN, or an urgent one's reminder PHONE_REMIND_MIN after
+        the last. Callers send it only while its cause lasts. Only a push Home Assistant took counts as
+        sent, so a failed one goes again at the next chance."""
+        urgent = rec["code"] in URGENT_CODES
+        if rec["sent"] is None:
+            if rec["code"] in PHONE_WAIT_CODES and (now - rec["since"]).total_seconds() < PHONE_WAIT_MIN * 60:
+                return
+        elif not urgent or (now - rec["sent"]).total_seconds() < PHONE_REMIND_MIN * 60:
+            return
+        if self._phone_push(f"phase-{key}", rec["title"], rec["message"], urgent=urgent):
+            rec["sent"] = now
+            self.__dict__.setdefault("_phone_clears", {}).pop(key, None)  # this push replaced that copy
+
+    def _phone_cause(self, rec):
+        """Whether an urgent problem's cause still holds, for its hourly reminder, as True or False. None
+        for CS-207, which is raised every pass while it lasts, so its reminder comes as it is raised.
+        A hold is checked by whether it is still in place. CS-301 is raised once a fault, CS-708 once a
+        shot and CS-709 as the hold starts or holds a shot, and CS-202, CS-203, CS-204 and CS-704 only
+        as a shot comes due, so their callers can be quiet for hours while the cause lasts."""
+        room, zone, code = rec.get("room"), rec.get("zone"), rec["code"]
+        if room is None:
+            return None
+        batch = getattr(room, "batch", None) or {}
+        if code == "CS-201":  # a setup change waiting, until it is taken on
+            return getattr(room, "_setup_pending", None) in (SETUP_WAITING, SETUP_RUNNING)
+        if code == "CS-202":  # the plumbing and switches disagree
+            return plumbing_hold(room.hw, room.zones) is not None
+        if code == "CS-203":  # the room's longest shot isn't valid
+            return self._duration_cap_read(room)[0] is None
+        if code == "CS-204":  # the zone's shot can't be sized
+            if zone not in room.zones:
+                return False
+            flow, substrate = self._zone_flow_lps(room, zone), self._substrate_l(room, zone)
+            return not (math.isfinite(flow) and flow > 0 and math.isfinite(substrate) and substrate > 0)
+        if code == "CS-301":  # the hardware hold, until it is cleared (_recover_hardware_faults)
+            return bool(room.hardware_fault)
+        if code == "CS-308":  # an interrupted shot's switch not reading OFF, until its record closes
+            return getattr(room, "shot_inflight", None) is not None
+        if code == "CS-704":  # watering held for the reservoir, with nothing to refill it
+            if not room.hw.get("reservoir") or not getattr(room, "_res", None):
+                return False
+            return self._watering_held(room) is not None
+        if code == "CS-708":  # the leak warning, until a shot takes what is usual or the hold follows
+            return bool(batch.get("leaky")) and not batch.get("leak_hold")
+        if code == "CS-709":  # the leak hold, until watering is switched off or the check set not to hold
+            return bool(batch.get("leak_hold"))
+        return None
+
+    def _phone_clear(self, key, room=None, sent=False):
+        """The controller took notification f2_{key} down, so its copy goes from the phones too, when one
+        was pushed (`sent`, or the problem's phone record says so). Under an integration without phone
+        settings nothing is sent, as before. A call that fails goes again each pass (_phone_tick)."""
+        try:
+            rec = self.__dict__.setdefault("_phone", {}).pop(key, None)
+            if not (sent or (rec is not None and rec.get("sent") is not None)):
+                return
+            clears = self.__dict__.setdefault("_phone_clears", {})
+            clears[key] = room if room is not None else (rec or {}).get("room")
+            self._phone_take_off(key)
+        except Exception as e:  # a phone must never stop a notification being taken down
+            log("phone notification error", key, e)
+
+    def _phone_take_off(self, key):
+        """Send the clearing of phase-{key} that _phone_clear asked for, and forget it once sent."""
+        clears = self.__dict__.setdefault("_phone_clears", {})
+        if self._phone_settings() is None or self._phone_push(
+                f"phase-{key}", "PHASE Control", "clear_notification", clear=True):
+            clears.pop(key, None)
+
+    def _phone_tick(self):
+        """Each pass, what reaches a phone without being raised in it. Under an integration with phone
+        settings, an urgent problem's reminder while its cause holds (_phone_cause), a push whose wait
+        is over, and a push or a clearing that failed. A problem whose cause has ended, or that hasn't
+        been raised for PHONE_QUIET_MIN, is over, and its notification and phone copy stay up, as Home
+        Assistant's does. Then, with or without them, a grow day's further rescue or safety shots
+        (_safety_tick)."""
+        now = datetime.now()
+        if self._phone_settings() is not None:
+            for key in list(self.__dict__.setdefault("_phone_clears", {})):
+                self._phone_take_off(key)
+            phone = self.__dict__.setdefault("_phone", {})
+            for key, rec in list(phone.items()):
+                try:  # one problem that can't be checked never holds up the others
+                    cause = self._phone_cause(rec) if rec["code"] in URGENT_CODES else None
+                    if cause:
+                        rec["seen"] = now  # still standing, so not quiet
+                    elif cause is False or (now - rec["seen"]).total_seconds() > PHONE_QUIET_MIN * 60:
+                        del phone[key]
+                        continue
+                    if cause or rec["sent"] is None:
+                        self._phone_due(key, rec, now)
+                except Exception as e:
+                    log("phone notification error", key, e)
+        self._safety_tick(now)
+
+    # ---------- rescue and safety shots (CS-801, CS-802) ----------
+    def _safety_shot(self, room, zone, reason):
+        """A rescue shot (decide()'s p3_emergency, CS-801) or a safety shot after hours without water (its
+        watchdog, CS-802) went in. It is counted for the zone's grow day, lights-on to lights-on, and said
+        (_say_safety_shots). A zone without a reading that copies another's rescue (blind_copy_rescue)
+        says nothing of its own. On one valve it is said on the zone the shot was decided on, the zone
+        the shot's log line names."""
+        kind = reason.kind
+        st = room.state[zone]
+        at = st.get("last_shot") or datetime.now()
+        day = self._grow_day_start(room, at).isoformat()
+        shots = st.setdefault("safety_shots", {})
+        rec = shots.get(kind)
+        if rec is None or rec.get("day") != day:
+            rec = shots[kind] = {"day": day, "count": 0, "first": at.isoformat(), "told": 0, "pushed": 0,
+                                 "pushed_at": None}
+        rec["count"] += 1
+        rec["last"] = at.isoformat()
+        rec["why"] = log_words.shot(reason, self._log_names(room))[1]
+        self._save_state()
+        self._say_safety_shots(room, zone, kind)
+
+    def _say_safety_shots(self, room, zone, kind):
+        """The zone's rescue (CS-801) or safety (CS-802) shots this grow day, said. Its notification is
+        raised again at each shot, inside its 30 minutes too, so it counts them. On a phone the first comes
+        at once, and any more come together in one update, at most every SAFETY_UPDATE_MIN, with the same
+        tag. What Home Assistant or a phone didn't take goes again at the next pass (_safety_tick)."""
+        rec = (room.state[zone].get("safety_shots") or {}).get(kind)
+        if not rec:
+            return
+        key = f"{SAFETY_SHOTS[kind]}_{room.slug}_z{zone}"
+        code = "CS-801" if kind == "p3_emergency" else "CS-802"
+        title, words = self._safety_words(room, zone, kind, rec)
+        if rec["told"] < rec["count"]:
+            self._alerted.pop(key, None)  # a new shot changes the count now, not in half an hour
+            if kind == "p3_emergency":
+                told = self._alert(key, "CS-801", title, words, room=room, zone=zone)
+            else:
+                told = self._alert(key, "CS-802", title, words, room=room, zone=zone)
+            if not told:
+                return
+            rec["told"] = rec["count"]
+            self._save_state()
+        now, last = datetime.now(), _when(rec.get("pushed_at"))
+        if rec["pushed"] >= rec["told"] or (
+                rec["pushed"] and last is not None and (now - last).total_seconds() < SAFETY_UPDATE_MIN * 60):
+            return
+        shown, said = self._alert_words(code, title, words, room, zone)
+        if self._phone_send(f"phase-{key}", shown, said, urgent=True):
+            rec["pushed"], rec["pushed_at"] = rec["told"], now.isoformat()
+            self._save_state()
+
+    def _safety_words(self, room, zone, kind, rec):
+        """What a zone's rescue (CS-801) or safety (CS-802) shots this grow day say, as (title, message).
+        One shot says when and why. More say how many, when the first was, and when the latest was and
+        why."""
+        rescue = kind == "p3_emergency"
+        shot, when = ("rescue shot", "tonight") if rescue else ("safety shot", "today")
+        first, last, count = _when(rec["first"]), _when(rec["last"]), rec["count"]
+        why = f" ({rec['why']})" if rec.get("why") else ""
+        if count == 1:
+            said = f"The controller gave this zone a {shot} at {last:%H:%M}{why}."
+        elif count == 2:
+            said = (f"This zone has had 2 {shot}s {when}. The first was at {first:%H:%M}, and another "
+                    f"followed at {last:%H:%M}{why}.")
+        else:
+            said = (f"This zone has had {count} {shot}s {when}. The first was at {first:%H:%M}, and "
+                    f"{count - 1} more have followed since, the latest at {last:%H:%M}{why}.")
+        if len(self._valve_mates(room, zone)) > 1:
+            said += f" One valve waters every zone in this room, so they all got {'it' if count == 1 else 'them'}."
+        if rescue:
+            return "rescue shot fired", said + (
+                " A zone that needs one has dried further than its plan meant it to. Check its drippers, and "
+                "that their water reaches the pot. If it needs them most nights, ease its overnight dryback. "
+                "This notification counts its rescue shots tonight, and goes at lights-on.")
+        return "safety shot, no water for hours", said + (
+            " With the lights on, steering should have watered it long before this, so something kept it "
+            "from doing so. Its day on the Overview and the activity log show the shots held, and why. "
+            "This notification goes at lights-on.")
+
+    def _end_safety_shots(self, room, zone):
+        """The zone's daily reset at lights-on, or its room switched off. Its rescue and safety shot
+        notifications go from Home Assistant and the phones, and their count starts again."""
+        st = room.state.get(zone) or {}
+        shots = st.get("safety_shots") or {}
+        if not shots:
+            return
+        st["safety_shots"] = {}
+        for kind, rec in shots.items():
+            key = f"{SAFETY_SHOTS.get(kind, kind)}_{room.slug}_z{zone}"
+            self._alerted.pop(key, None)
+            self._alert_codes.pop(key, None)
+            if rec.get("told"):  # kept across a restart, so one raised before it goes too
+                ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
+            if rec.get("pushed"):
+                self._phone_clear(key, room, sent=True)
+        self._save_state()
+
+    def _safety_tick(self, now):
+        """Each pass, a rescue or safety shot whose notification Home Assistant didn't take is raised
+        again, and a grow day's further shots reach the phones once SAFETY_UPDATE_MIN has passed since
+        the last push (_say_safety_shots)."""
+        for room in getattr(self, "rooms", None) or []:
+            if getattr(room, "setup_active", True) is False:
+                continue
+            today = self._grow_day_start(room, now).isoformat()
+            for zone, st in list(room.state.items()):
+                for kind, rec in list((st.get("safety_shots") or {}).items()):
+                    if rec.get("day") != today or rec["pushed"] >= rec["told"] >= rec["count"]:
+                        continue
+                    try:
+                        self._say_safety_shots(room, zone, kind)
+                    except Exception as e:  # saying it never stops the pass
+                        log("rescue shot notice error", room.slug, zone, e)
 
     def _unreadable(self, entity, lo=0.0, hi=100.0, max_age_min=20, ec_entity=None, watered_min=None):
         """Why `_read_sensor` found no usable moisture reading at `entity`, as (code, sentence, advice).
@@ -5310,6 +5679,7 @@ class Controller:
         log(message)
         if self._alerted.pop(f"inflight_{room.slug}", None):
             ha_call("persistent_notification", "dismiss", notification_id=f"f2_inflight_{room.slug}")
+            self._phone_clear(f"inflight_{room.slug}", room)
 
     def _wait_shot(self, room, zone, duration_s, started=None):
         """Wait to a monotonic deadline, including HA latency and valve-open command time.
@@ -6040,6 +6410,10 @@ class Controller:
             all_pub[room.slug] = pub
         self._check_defaulted_setpoints()
         self._maybe_notify(all_pub, now)
+        try:  # a phone that can't be reached never stops the loop
+            self._phone_tick()
+        except Exception as e:
+            log("phone notification error", e)
 
     def _ha_answers(self, now):
         """Whether Home Assistant answers and is running (ha_running). While it restarts or updates
@@ -6098,6 +6472,7 @@ class Controller:
                 st["ec_offset"], st["last_ec_steer"] = 0.0, None
                 st["last_daily_reset"] = gds
                 st["p1_at_peak"], st["p1_runoff_pct"] = False, 0.0
+                self._end_safety_shots(room, zone)  # the night's rescue shots are said and done
             st["phase"] = new_phase
             st["last_phase_change"] = now
             self._save_state()
@@ -6304,6 +6679,8 @@ class Controller:
                     st["ec_offset"], st["last_ec_steer"] = 0.0, None
                     st["last_daily_reset"] = self._grow_day_start(room, now)
                     room._vmax_wetup[zone] = []  # fresh wet-up curve for today's ramp
+                    for mate in group or (zone,):  # the night's rescue and safety shots are said and done
+                        self._end_safety_shots(room, mate)
                 if new_phase in ("P0", "P1"):  # the ramp starts again: no peak reached, no runoff yet
                     st["p1_at_peak"], st["p1_runoff_pct"] = False, 0.0
                 if new_phase == "P1":
@@ -6483,6 +6860,12 @@ class Controller:
             if (fire and not block and getattr(reason, "kind", None) in ("p2_hold", "p3_hold") and zone in snaps
                     and room.state[zone].get("last_shot") != shot_before):  # delivered, so counted
                 self._hold_shot(room, zone, snaps[zone], now)
+            if (fire and not block and getattr(reason, "kind", None) in SAFETY_SHOTS and zone in snaps
+                    and room.state[zone].get("last_shot") != shot_before):  # delivered, so said (CS-801, CS-802)
+                try:  # saying it never stops the pass
+                    self._safety_shot(room, zone, reason)
+                except Exception as e:
+                    log("rescue shot notice error", room.slug, zone, e)
             if fire and not block:
                 room._drawn_l += self._shot_litres(room, zone, size)
             snap = snaps.get(zone)
@@ -6874,6 +7257,8 @@ class Controller:
         }
         if not sending and self._vitals_up:
             self._vitals_up = not ha_call("persistent_notification", "dismiss", notification_id="f2_vitals")
+        if not sending and getattr(self, "_vitals_phone", True):
+            self._vitals_phone = not self._vitals_off_phones()
         if (
             self._last_notify
             and (now - self._last_notify).total_seconds() < self.notify_min * 60
@@ -6942,9 +7327,10 @@ class Controller:
         sent = [block for slug, block in blocks if slug in sending]
         if sent:
             text = "\n".join(head + sent)
-            dom, _, svc = self.notify_service.partition("/")
-            if dom and svc:
-                ha_call(dom, svc, title=f"{self.instance_name} vitals", message=text)
+            # Under an integration with phone settings it goes to the phones as their vitals setting
+            # says, tagged so each one replaces the last. Without them, to the notify_service option.
+            self._phone_send("phase-vitals", f"{self.instance_name} vitals", text, kind="vitals")
+            self._vitals_phone = True
             if ha_call(
                 "persistent_notification",
                 "create",
@@ -6958,6 +7344,15 @@ class Controller:
             now.strftime("%H:%M"),
             {"vitals": msg, "live": any_live},
         )
+
+    def _vitals_off_phones(self):
+        """With every room's vitals switched off, their copy goes from the phones too (phase-vitals). One
+        kept on an Android phone can't be swiped away. Only under an integration with phone settings.
+        True once done, or with nothing to do it with."""
+        if self._phone_settings() is None:
+            return True
+        return self._phone_push("phase-vitals", f"{self.instance_name} vitals", "clear_notification",
+                                kind="vitals", clear=True)
 
     def _log_timezone(self):
         """All phase logic runs on container-local `datetime.now()`. If the Supervisor's TZ

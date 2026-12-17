@@ -18,6 +18,15 @@ A room whose *Room Active* switch is off (nothing growing) raises no watering or
 notifications. A setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still
 reported.
 
+Notifications also go to the phones chosen in the PHASE Control sidebar under **Settings →
+General → Phone notifications**. Each problem reaches a phone once, not every 30 minutes, and leaves it
+when the controller withdraws its notification. On **Urgent only**, just the codes marked
+*Urgent* below reach a phone. An urgent one comes again every hour while its cause lasts.
+CS-201 to CS-204 and CS-704 wait 15 minutes first, so a restart can't set one off. CS-601 and
+CS-602 come from the integration 15 minutes after their cause starts, or 30 minutes after the
+app was stopped for an update or a restart, and never in the first 15 minutes after Home
+Assistant starts. **Off** sends nothing to a phone.
+
 | Codes | About |
 | --- | --- |
 | CS-1xx | **Sensors**: A moisture or EC reading the controller cannot use. |
@@ -27,56 +36,59 @@ reported.
 | CS-5xx | **Checks across zones**: Advice from comparing a room's zones. |
 | CS-6xx | **Repairs cards**: Raised by the integration, under Settings → Repairs. |
 | CS-7xx | **Reservoir and nutrient batches**: The room's reservoir level, and the refills the controller fills, mixes and doses. |
+| CS-8xx | **Safety shots**: A zone dried to its rescue level, or went hours without water, and the controller watered it to keep it safe. |
 
 ## All codes
 
-| Code | What it says | Severity | Shown as |
-| --- | --- | --- | --- |
-| [CS-101](#cs-101) | Moisture reading hasn't changed | Warning | Notification |
-| [CS-102](#cs-102) | Moisture sensor not reporting | Warning | Notification |
-| [CS-103](#cs-103) | Moisture reading out of range | Warning | Notification |
-| [CS-104](#cs-104) | Root-zone EC not available | Warning | Notification |
-| [CS-105](#cs-105) | Moisture not rising after shots | Warning | Notification |
-| [CS-201](#cs-201) | Setup change waiting, not watering | Critical | Notification |
-| [CS-202](#cs-202) | Plumbing and switches disagree, not watering | Critical | Notification |
-| [CS-203](#cs-203) | Maximum shot length not valid, not watering | Critical | Notification |
-| [CS-204](#cs-204) | Shot size can't be worked out, not watering | Critical | Notification |
-| [CS-205](#cs-205) | Daily water limit reached | Information | Notification |
-| [CS-206](#cs-206) | Root-zone EC too high, not watering | Warning | Notification |
-| [CS-207](#cs-207) | URGENT, drying out and not being watered | Critical | Notification |
-| [CS-301](#cs-301) | CRITICAL hardware fault, watering stopped | Critical | Notification |
-| [CS-302](#cs-302) | Shot cancelled, the pump didn't switch on | Warning | Notification |
-| [CS-303](#cs-303) | Shot cancelled, the main-line valve didn't switch on | Warning | Notification |
-| [CS-304](#cs-304) | Shot cancelled, the zone valve didn't switch on | Warning | Notification |
-| [CS-305](#cs-305) | Shot stopped early | Information | Notification |
-| [CS-306](#cs-306) | Shot shortened to the safety limit | Warning | Notification |
-| [CS-307](#cs-307) | Shot stopped early, something else closed the feed | Warning | Notification |
-| [CS-308](#cs-308) | CRITICAL, an interrupted shot's hardware is still ON | Critical | Notification |
-| [CS-309](#cs-309) | An interrupted shot's hardware may still be ON | Warning | Notification |
-| [CS-401](#cs-401) | Setting outside the engine's range | Warning | Notification |
-| [CS-402](#cs-402) | Settings missing, running on built-in values | Critical | Notification |
-| [CS-403](#cs-403) | Lights hours now come from the integration | Information | Notification |
-| [CS-404](#cs-404) | Automatic targets paused | Warning | Notification |
-| [CS-405](#cs-405) | Timezone mismatch, the day may be shifted | Warning | Notification |
-| [CS-406](#cs-406) | Integration and controller app versions don't match | Warning | Notification |
-| [CS-501](#cs-501) | Much less water than the other zones | Information | Notification |
-| [CS-601](#cs-601) | Kill switch helper missing | Critical | Repairs card |
-| [CS-602](#cs-602) | Engine not running | Warning | Repairs card |
-| [CS-603](#cs-603) | Zone with no moisture sensor | Warning | Repairs card |
-| [CS-604](#cs-604) | Zone sensor unavailable | Warning | Repairs card |
-| [CS-605](#cs-605) | Settings not where the controller looks for them | Warning | Repairs card |
-| [CS-606](#cs-606) | Irrigation strategy is holding its zones | Critical | Repairs card |
-| [CS-607](#cs-607) | Irrigation strategy has not moved on to today | Warning | Repairs card |
-| [CS-608](#cs-608) | Stock tanks running low | Warning | Repairs card |
-| [CS-701](#cs-701) | Nutrient batch stopped part-way | Warning | Notification |
-| [CS-702](#cs-702) | The reservoir did not fill | Warning | Notification |
-| [CS-703](#cs-703) | A nutrient batch could not start | Warning | Notification |
-| [CS-704](#cs-704) | Watering held, reservoir too low | Warning | Notification |
-| [CS-705](#cs-705) | Reservoir level not reading | Warning | Notification |
-| [CS-706](#cs-706) | Reservoir low, refill it | Information | Notification |
-| [CS-707](#cs-707) | Watering held, recirculation on | Warning | Notification |
-| [CS-708](#cs-708) | A shot took far more from the reservoir than usual | Warning | Notification |
-| [CS-709](#cs-709) | Watering held, a leak? | Critical | Notification |
+| Code | What it says | Severity | Shown as | Urgent |
+| --- | --- | --- | --- | --- |
+| [CS-101](#cs-101) | Moisture reading hasn't changed | Warning | Notification | No |
+| [CS-102](#cs-102) | Moisture sensor not reporting | Warning | Notification | No |
+| [CS-103](#cs-103) | Moisture reading out of range | Warning | Notification | No |
+| [CS-104](#cs-104) | Root-zone EC not available | Warning | Notification | No |
+| [CS-105](#cs-105) | Moisture not rising after shots | Warning | Notification | No |
+| [CS-201](#cs-201) | Setup change waiting, not watering | Critical | Notification | Yes |
+| [CS-202](#cs-202) | Plumbing and switches disagree, not watering | Critical | Notification | Yes |
+| [CS-203](#cs-203) | Maximum shot length not valid, not watering | Critical | Notification | Yes |
+| [CS-204](#cs-204) | Shot size can't be worked out, not watering | Critical | Notification | Yes |
+| [CS-205](#cs-205) | Daily water limit reached | Information | Notification | No |
+| [CS-206](#cs-206) | Root-zone EC too high, not watering | Warning | Notification | No |
+| [CS-207](#cs-207) | URGENT, drying out and not being watered | Critical | Notification | Yes |
+| [CS-301](#cs-301) | CRITICAL hardware fault, watering stopped | Critical | Notification | Yes |
+| [CS-302](#cs-302) | Shot cancelled, the pump didn't switch on | Warning | Notification | No |
+| [CS-303](#cs-303) | Shot cancelled, the main-line valve didn't switch on | Warning | Notification | No |
+| [CS-304](#cs-304) | Shot cancelled, the zone valve didn't switch on | Warning | Notification | No |
+| [CS-305](#cs-305) | Shot stopped early | Information | Notification | No |
+| [CS-306](#cs-306) | Shot shortened to the safety limit | Warning | Notification | No |
+| [CS-307](#cs-307) | Shot stopped early, something else closed the feed | Warning | Notification | No |
+| [CS-308](#cs-308) | CRITICAL, an interrupted shot's hardware is still ON | Critical | Notification | Yes |
+| [CS-309](#cs-309) | An interrupted shot's hardware may still be ON | Warning | Notification | No |
+| [CS-401](#cs-401) | Setting outside the engine's range | Warning | Notification | No |
+| [CS-402](#cs-402) | Settings missing, running on built-in values | Critical | Notification | No |
+| [CS-403](#cs-403) | Lights hours now come from the integration | Information | Notification | No |
+| [CS-404](#cs-404) | Automatic targets paused | Warning | Notification | No |
+| [CS-405](#cs-405) | Timezone mismatch, the day may be shifted | Warning | Notification | No |
+| [CS-406](#cs-406) | Integration and controller app versions don't match | Warning | Notification | No |
+| [CS-501](#cs-501) | Much less water than the other zones | Information | Notification | No |
+| [CS-601](#cs-601) | Kill switch helper missing | Critical | Repairs card | Yes |
+| [CS-602](#cs-602) | Engine not running | Warning | Repairs card | Yes |
+| [CS-603](#cs-603) | Zone with no moisture sensor | Warning | Repairs card | No |
+| [CS-604](#cs-604) | Zone sensor unavailable | Warning | Repairs card | No |
+| [CS-605](#cs-605) | Settings not where the controller looks for them | Warning | Repairs card | No |
+| [CS-606](#cs-606) | Irrigation strategy is holding its zones | Critical | Repairs card | No |
+| [CS-607](#cs-607) | Irrigation strategy has not moved on to today | Warning | Repairs card | No |
+| [CS-608](#cs-608) | Stock tanks running low | Warning | Repairs card | No |
+| [CS-701](#cs-701) | Nutrient batch stopped part-way | Warning | Notification | No |
+| [CS-702](#cs-702) | The reservoir did not fill | Warning | Notification | No |
+| [CS-703](#cs-703) | A nutrient batch could not start | Warning | Notification | No |
+| [CS-704](#cs-704) | Watering held, reservoir too low | Warning | Notification | Yes |
+| [CS-705](#cs-705) | Reservoir level not reading | Warning | Notification | No |
+| [CS-706](#cs-706) | Reservoir low, refill it | Information | Notification | No |
+| [CS-707](#cs-707) | Watering held, recirculation on | Warning | Notification | No |
+| [CS-708](#cs-708) | A shot took far more from the reservoir than usual | Warning | Notification | Yes |
+| [CS-709](#cs-709) | Watering held, a leak? | Critical | Notification | Yes |
+| [CS-801](#cs-801) | Rescue shot fired | Warning | Notification | Yes |
+| [CS-802](#cs-802) | Safety shot, no water for hours | Warning | Notification | Yes |
 
 ## Sensors (CS-1xx)
 
@@ -202,7 +214,7 @@ reported.
 
 ### CS-201: Setup change waiting, not watering
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** A changed setup was saved for the room (in Settings → Rooms & hardware or Configure), or the controller is taking the room's setup on again after a restart. It checks every minute, and takes a setup on only while every pump, valve and doser it would drive reads off and, for a change that maps a switch differently, the room's watering switch too. A change that switches nothing differently, such as the tank's sensor or a name, needs no watering off. The notification lists what is still on.
 
@@ -224,7 +236,7 @@ reported.
 
 ### CS-202: Plumbing and switches disagree, not watering
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** The room was set up as having a pump (or a main-line valve) and none is mapped, or the other way round. Or its zones' valves don't fit its plumbing, with two zones on one valve where each should have its own, or zones on different valves where one valve waters them all. Rather than open a valve with no pump behind it, count a shot that delivered nothing, or water zones once for each zone on one valve, the controller holds.
 
@@ -249,7 +261,7 @@ reported.
 
 ### CS-203: Maximum shot length not valid, not watering
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** The room's Longest shot must be a number of at least 5 seconds, and it isn't. A value set here is never replaced by a default, because a default could flood a room. Only when the room has no Longest shot setting at all, under either of its ids (an older install, or one whose ids have moved, CS-605), does the controller use 900 seconds, without this notification.
 
@@ -270,7 +282,7 @@ reported.
 
 ### CS-204: Shot size can't be worked out, not watering
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** The controller sizes every shot from the zone's pot size (litres per plant), plant count, drippers per plant and dripper flow. Pot size, drippers per plant or dripper flow is set to zero or less, or to something that isn't a number, so it can't tell how long to run. A setting that is missing or reads 'unavailable' doesn't cause this. The controller uses its built-in value for it instead (CS-402).
 
@@ -335,7 +347,7 @@ reported.
 
 ### CS-207: URGENT, drying out and not being watered
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** The zone is below its maintenance trigger and hasn't been watered for longer than its Watchdog interval (3 hours by default), but something is blocking every shot. It is checked only while the lights are on, for a zone with a moisture reading, and with a Watchdog interval above 0. The notification names what is blocking.
 
@@ -360,7 +372,7 @@ reported.
 
 ### CS-301: CRITICAL hardware fault, watering stopped
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** A pump, valve, solenoid or doser did not confirm it had switched OFF. That can happen after a shot, after a shot was cancelled before its water started (CS-302, CS-303, CS-304), after a shot something else cut short (CS-307), while an interrupted shot was being closed (CS-308), or as a refill stopped (CS-701, CS-702). It may still be running. The notification, the room's alert on the Overview and the zone's status name the switch and what it read (still ON, unavailable or unknown), or say that Home Assistant returned an error when it was switched off. The controller latches a hold on that hardware, remembered across restarts. While Home Assistant isn't answering, nothing is latched. The controller checks the switches again once it is back.
 
@@ -511,7 +523,7 @@ reported.
 
 ### CS-308: CRITICAL, an interrupted shot's hardware is still ON
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** A shot never finished cleanly. The controller stopped, crashed or lost Home Assistant part-way through it, or a switch did not confirm OFF at the end of it. The controller then switched off what that shot had opened, and at least one of those switches still does not read OFF. The notification lists every switch it switched off, and the hardware hold it latches (CS-301) names the one that doesn't read OFF. It tries again every loop.
 
@@ -707,7 +719,7 @@ reported.
 
 ### CS-601: Kill switch helper missing
 
-*Critical · Repairs card*
+*Critical · Repairs card · Urgent*
 
 **What it means.** The integration can't find the switch the controller uses to decide whether it may water this room. The card names it.
 
@@ -729,7 +741,7 @@ reported.
 
 ### CS-602: Engine not running
 
-*Warning · Repairs card*
+*Warning · Repairs card · Urgent*
 
 **What it means.** The controller app reports a heartbeat every minute, and the integration hasn't seen one for more than 10 minutes. The integration only creates the settings. The app is what waters.
 
@@ -944,7 +956,7 @@ reported.
 
 ### CS-704: Watering held, reservoir too low
 
-*Warning · Notification*
+*Warning · Notification · Urgent*
 
 **What it means.** A shot would take the room's reservoir under its minimum (or, before the room's shots or a refill have shown how far a litre of shots takes its level, it already reads under it), and no refill can start by itself. Automatic refills are off, the last one did not raise it, its fill adds more than the reservoir holds above its minimum, or something stops one. A pump that runs the reservoir dry loses its prime.
 
@@ -1031,7 +1043,7 @@ reported.
 
 ### CS-708: A shot took far more from the reservoir than usual
 
-*Warning · Notification*
+*Warning · Notification · Urgent*
 
 **What it means.** Once the reservoir's level had settled after a shot, the shot had taken it down far further than this room's shots usually do for their litres. By default that is 3 times as far (Leak factor), at least 10 L further (Leak litres) and 2% of the reservoir. What is usual is learned from the room's own shots, so drippers that give more than they are set to are no leak. Until three shots have taught it, nothing is judged. A level that reads leaky is read again a minute later first, so one bad reading is no leak. Shots in a row, such as each zone's in a room with a valve for each, are judged together. The notification gives what the shot took, in litres once a refill has shown what 1% of the reservoir holds.
 
@@ -1053,7 +1065,7 @@ reported.
 
 ### CS-709: Watering held, a leak?
 
-*Critical · Notification*
+*Critical · Notification · Urgent*
 
 **What it means.** Two shots in a row took far more from the reservoir than this room's shots usually do (CS-708). Water is probably escaping, and each shot would lose more of the feed.
 
@@ -1071,3 +1083,51 @@ reported.
 - Find the leak and fix it. Check the lines, fittings and laterals.
 - Then switch the room's watering off (Watching only) and back to Steering. That ends the hold, and the count of leaky shots starts again.
 - For a room that should only be warned, untick Hold watering at the second leaky shot in a row on the Feed → Reservoir page (Leak check).
+
+## Safety shots (CS-8xx)
+
+<a id="cs-801"></a>
+
+### CS-801: Rescue shot fired
+
+*Warning · Notification · Urgent*
+
+**What it means.** A zone's moisture fell under its rescue level, so the controller gave it a rescue shot. Rescue shots come in P3, the last hours before lights-off and through the night, and the daily water limit doesn't stop them. A zone that needs one has dried further than its plan meant it to. The notification counts the zone's rescue shots that night and goes at lights-on. On a phone, the first rescue shot in a zone each night comes at once, and any more that night come together in one update, at most once an hour.
+
+**Watering meanwhile.** The zone got a shot of its Rescue shot size. It gets another each time it reads under its rescue level again, once the P3 time between shots has passed. Steering carries on as before.
+
+**Likely causes**
+
+- The zone drank more than its shots gave it, on a hot day or as the plants grew.
+- A dripper is blocked or out of its pot, so less water reached the zone than the controller counted.
+- Watering was held for a while (by a low reservoir, a suspected leak or high EC), and the zone dried meanwhile.
+- The overnight dryback target is close to the rescue level, so a fast night reaches it.
+- The probe reads low, because it moved or the substrate around it dried first.
+
+**Suggested fixes**
+
+- Check the zone's drippers, and that their water reaches the pot.
+- On the Overview, open the zone's day. Shots that didn't lift its moisture mean the water isn't reaching the probe.
+- If the zone needs rescue shots most nights, ease its overnight dryback (a smaller P3 dryback target) or set it wetter before lights-off.
+
+<a id="cs-802"></a>
+
+### CS-802: Safety shot, no water for hours
+
+*Warning · Notification · Urgent*
+
+**What it means.** With the lights on, a zone went longer than its Watchdog Hours (3 unless set otherwise) without a shot while reading under its maintenance trigger, so the controller gave it a safety shot. It goes in even over the daily water limit. Steering should have watered the zone long before this, so something kept it from doing so. The notification counts the zone's safety shots that day and goes at the next lights-on. On a phone, the first safety shot in a zone each day comes at once, and any more that day come together in one update, at most once an hour.
+
+**Watering meanwhile.** The zone got one shot of its maintenance shot size. Another follows each time it goes that long again without water while under its maintenance trigger.
+
+**Likely causes**
+
+- The daily water limit was spent, so the routine shots stopped.
+- The irrigation strategy is holding the zone's steering (CS-606), so only rescue and safety shots run.
+- Every shot was held for hours for another reason the notifications named.
+
+**Suggested fixes**
+
+- Find what stopped the routine shots. The zone's day on the Overview and the activity log show the shots held, and why.
+- If the daily water limit ran out, check the zone isn't losing water to a leak, then raise the limit if it needs more.
+- If the strategy holds the zone, see CS-606.

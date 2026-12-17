@@ -35,6 +35,11 @@
       "prefix": "CS-7",
       "name": "Reservoir and nutrient batches",
       "detail": "The room's reservoir level, and the refills the controller fills, mixes and doses."
+    },
+    {
+      "prefix": "CS-8",
+      "name": "Safety shots",
+      "detail": "A zone dried to its rescue level, or went hours without water, and the controller watered it to keep it safe."
     }
   ],
   "codes": [
@@ -139,6 +144,7 @@
       "title": "Setup change waiting, not watering",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "A changed setup was saved for the room (in Settings → Rooms & hardware or Configure), or the controller is taking the room's setup on again after a restart. It checks every minute, and takes a setup on only while every pump, valve and doser it would drive reads off and, for a change that maps a switch differently, the room's watering switch too. A change that switches nothing differently, such as the tank's sensor or a name, needs no watering off. The notification lists what is still on.",
       "watering": "Nothing in the room is watered until the controller has taken on the new setup.",
       "causes": [
@@ -157,6 +163,7 @@
       "title": "Plumbing and switches disagree, not watering",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "The room was set up as having a pump (or a main-line valve) and none is mapped, or the other way round. Or its zones' valves don't fit its plumbing, with two zones on one valve where each should have its own, or zones on different valves where one valve waters them all. Rather than open a valve with no pump behind it, count a shot that delivered nothing, or water zones once for each zone on one valve, the controller holds.",
       "watering": "Nothing in the room is watered until they agree.",
       "causes": [
@@ -178,6 +185,7 @@
       "title": "Maximum shot length not valid, not watering",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "The room's Longest shot must be a number of at least 5 seconds, and it isn't. A value set here is never replaced by a default, because a default could flood a room. Only when the room has no Longest shot setting at all, under either of its ids (an older install, or one whose ids have moved, CS-605), does the controller use 900 seconds, without this notification.",
       "watering": "No shot is started in the room.",
       "causes": [
@@ -195,6 +203,7 @@
       "title": "Shot size can't be worked out, not watering",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "The controller sizes every shot from the zone's pot size (litres per plant), plant count, drippers per plant and dripper flow. Pot size, drippers per plant or dripper flow is set to zero or less, or to something that isn't a number, so it can't tell how long to run. A setting that is missing or reads 'unavailable' doesn't cause this. The controller uses its built-in value for it instead (CS-402).",
       "watering": "The zone is not watered.",
       "causes": [
@@ -248,6 +257,7 @@
       "title": "URGENT, drying out and not being watered",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "The zone is below its maintenance trigger and hasn't been watered for longer than its Watchdog interval (3 hours by default), but something is blocking every shot. It is checked only while the lights are on, for a zone with a moisture reading, and with a Watchdog interval above 0. The notification names what is blocking.",
       "watering": "Blocked, by the reason the notification names.",
       "causes": [
@@ -267,6 +277,7 @@
       "title": "CRITICAL hardware fault, watering stopped",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "A pump, valve, solenoid or doser did not confirm it had switched OFF. That can happen after a shot, after a shot was cancelled before its water started (CS-302, CS-303, CS-304), after a shot something else cut short (CS-307), while an interrupted shot was being closed (CS-308), or as a refill stopped (CS-701, CS-702). It may still be running. The notification, the room's alert on the Overview and the zone's status name the switch and what it read (still ON, unavailable or unknown), or say that Home Assistant returned an error when it was switched off. The controller latches a hold on that hardware, remembered across restarts. While Home Assistant isn't answering, nothing is latched. The controller checks the switches again once it is back.",
       "watering": "Stopped on that hardware, in every room that shares it, until the hold is cleared.",
       "causes": [
@@ -390,6 +401,7 @@
       "title": "CRITICAL, an interrupted shot's hardware is still ON",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "A shot never finished cleanly. The controller stopped, crashed or lost Home Assistant part-way through it, or a switch did not confirm OFF at the end of it. The controller then switched off what that shot had opened, and at least one of those switches still does not read OFF. The notification lists every switch it switched off, and the hardware hold it latches (CS-301) names the one that doesn't read OFF. It tries again every loop.",
       "watering": "Stopped on that hardware (CS-301). Water may still be running through the switch that reads ON.",
       "causes": [
@@ -544,6 +556,7 @@
       "title": "Kill switch helper missing",
       "source": "repairs",
       "severity": "critical",
+      "urgent": true,
       "meaning": "The integration can't find the switch the controller uses to decide whether it may water this room. The card names it.",
       "watering": "Nothing in the room is watered while the switch is missing.",
       "causes": [
@@ -562,6 +575,7 @@
       "title": "Engine not running",
       "source": "repairs",
       "severity": "warning",
+      "urgent": true,
       "meaning": "The controller app reports a heartbeat every minute, and the integration hasn't seen one for more than 10 minutes. The integration only creates the settings. The app is what waters.",
       "watering": "No automatic watering while the controller app isn't running.",
       "causes": [
@@ -735,6 +749,7 @@
       "title": "Watering held, reservoir too low",
       "source": "notification",
       "severity": "warning",
+      "urgent": true,
       "meaning": "A shot would take the room's reservoir under its minimum (or, before the room's shots or a refill have shown how far a litre of shots takes its level, it already reads under it), and no refill can start by itself. Automatic refills are off, the last one did not raise it, its fill adds more than the reservoir holds above its minimum, or something stops one. A pump that runs the reservoir dry loses its prime.",
       "watering": "No zone in the room is watered from the reservoir until it reads enough again. Then watering goes on by itself. The dashboard says so from the moment the room's next round of shots would take the reservoir under its minimum, before a shot waits. The room's line reads Not watering, Needs you lists it, and the Reservoir card turns orange and says Watering held.",
       "causes": [
@@ -806,6 +821,7 @@
       "title": "A shot took far more from the reservoir than usual",
       "source": "notification",
       "severity": "warning",
+      "urgent": true,
       "meaning": "Once the reservoir's level had settled after a shot, the shot had taken it down far further than this room's shots usually do for their litres. By default that is 3 times as far (Leak factor), at least 10 L further (Leak litres) and 2% of the reservoir. What is usual is learned from the room's own shots, so drippers that give more than they are set to are no leak. Until three shots have taught it, nothing is judged. A level that reads leaky is read again a minute later first, so one bad reading is no leak. Shots in a row, such as each zone's in a room with a valve for each, are judged together. The notification gives what the shot took, in litres once a refill has shown what 1% of the reservoir holds.",
       "watering": "Carries on. If the next shot does the same, watering in the room is held (CS-709), unless its leak check is set only to warn. A shot that takes what is usual takes this down.",
       "causes": [
@@ -824,6 +840,7 @@
       "title": "Watering held, a leak?",
       "source": "notification",
       "severity": "critical",
+      "urgent": true,
       "meaning": "Two shots in a row took far more from the reservoir than this room's shots usually do (CS-708). Water is probably escaping, and each shot would lose more of the feed.",
       "watering": "Only rescue shots run in the room. A zone that reads at or under its rescue level gets its shot in any phase. In daylight, a zone left without water for its watchdog hours gets the watchdog's. A zone without a probe reading keeps its timer shots, and a test shot asked for by hand runs too. Better some water, even leaking, than plants left to dry out. The hold stays until the room's watering is switched off (Watching only), or the room is. Then watering can go back on. Unticking the hold, or switching the leak check off, ends it too. Meanwhile the room's line reads Not watering, with Switch watering off…, and Needs you lists the zones that are waiting.",
       "causes": [
@@ -836,6 +853,46 @@
         "Find the leak and fix it. Check the lines, fittings and laterals.",
         "Then switch the room's watering off (Watching only) and back to Steering. That ends the hold, and the count of leaky shots starts again.",
         "For a room that should only be warned, untick Hold watering at the second leaky shot in a row on the Feed → Reservoir page (Leak check)."
+      ]
+    },
+    {
+      "code": "CS-801",
+      "title": "Rescue shot fired",
+      "source": "notification",
+      "severity": "warning",
+      "urgent": true,
+      "meaning": "A zone's moisture fell under its rescue level, so the controller gave it a rescue shot. Rescue shots come in P3, the last hours before lights-off and through the night, and the daily water limit doesn't stop them. A zone that needs one has dried further than its plan meant it to. The notification counts the zone's rescue shots that night and goes at lights-on. On a phone, the first rescue shot in a zone each night comes at once, and any more that night come together in one update, at most once an hour.",
+      "watering": "The zone got a shot of its Rescue shot size. It gets another each time it reads under its rescue level again, once the P3 time between shots has passed. Steering carries on as before.",
+      "causes": [
+        "The zone drank more than its shots gave it, on a hot day or as the plants grew.",
+        "A dripper is blocked or out of its pot, so less water reached the zone than the controller counted.",
+        "Watering was held for a while (by a low reservoir, a suspected leak or high EC), and the zone dried meanwhile.",
+        "The overnight dryback target is close to the rescue level, so a fast night reaches it.",
+        "The probe reads low, because it moved or the substrate around it dried first."
+      ],
+      "fixes": [
+        "Check the zone's drippers, and that their water reaches the pot.",
+        "On the Overview, open the zone's day. Shots that didn't lift its moisture mean the water isn't reaching the probe.",
+        "If the zone needs rescue shots most nights, ease its overnight dryback (a smaller P3 dryback target) or set it wetter before lights-off."
+      ]
+    },
+    {
+      "code": "CS-802",
+      "title": "Safety shot, no water for hours",
+      "source": "notification",
+      "severity": "warning",
+      "urgent": true,
+      "meaning": "With the lights on, a zone went longer than its Watchdog Hours (3 unless set otherwise) without a shot while reading under its maintenance trigger, so the controller gave it a safety shot. It goes in even over the daily water limit. Steering should have watered the zone long before this, so something kept it from doing so. The notification counts the zone's safety shots that day and goes at the next lights-on. On a phone, the first safety shot in a zone each day comes at once, and any more that day come together in one update, at most once an hour.",
+      "watering": "The zone got one shot of its maintenance shot size. Another follows each time it goes that long again without water while under its maintenance trigger.",
+      "causes": [
+        "The daily water limit was spent, so the routine shots stopped.",
+        "The irrigation strategy is holding the zone's steering (CS-606), so only rescue and safety shots run.",
+        "Every shot was held for hours for another reason the notifications named."
+      ],
+      "fixes": [
+        "Find what stopped the routine shots. The zone's day on the Overview and the activity log show the shots held, and why.",
+        "If the daily water limit ran out, check the zone isn't losing water to a leak, then raise the limit if it needs more.",
+        "If the strategy holds the zone, see CS-606."
       ]
     }
   ]

@@ -38,16 +38,32 @@ def render(catalog):
         "notifications. A setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still",
         "reported.",
         "",
+        "Notifications also go to the phones chosen in the PHASE Control sidebar under **Settings →",
+        "General → Phone notifications**. Each problem reaches a phone once, not every 30 minutes, and leaves it",
+        "when the controller withdraws its notification. On **Urgent only**, just the codes marked",
+        "*Urgent* below reach a phone. An urgent one comes again every hour while its cause lasts.",
+        "CS-201 to CS-204 and CS-704 wait 15 minutes first, so a restart can't set one off. CS-601 and",
+        "CS-602 come from the integration 15 minutes after their cause starts, or 30 minutes after the",
+        "app was stopped for an update or a restart, and never in the first 15 minutes after Home",
+        "Assistant starts. **Off** sends nothing to a phone.",
+        "",
         "| Codes | About |",
         "| --- | --- |",
     ]
     for group in catalog["groups"]:
         lines.append(f"| {group['prefix']}xx | **{group['name']}**: {group['detail']} |")
-    lines += ["", "## All codes", "", "| Code | What it says | Severity | Shown as |", "| --- | --- | --- | --- |"]
+    lines += [
+        "",
+        "## All codes",
+        "",
+        "| Code | What it says | Severity | Shown as | Urgent |",
+        "| --- | --- | --- | --- | --- |",
+    ]
     for entry in catalog["codes"]:
         lines.append(
             f"| [{entry['code']}](#{entry['code'].lower()}) | {entry['title']} | "
-            f"{SEVERITY[entry['severity']]} | {SOURCE_NAME[entry['source']]} |"
+            f"{SEVERITY[entry['severity']]} | {SOURCE_NAME[entry['source']]} | "
+            f"{'Yes' if entry.get('urgent') else 'No'} |"
         )
     for group in catalog["groups"]:
         lines += ["", f"## {group['name']} ({group['prefix']}xx)"]
@@ -60,7 +76,8 @@ def render(catalog):
                 "",
                 f"### {entry['code']}: {entry['title']}",
                 "",
-                f"*{SEVERITY[entry['severity']]} · {SOURCE_NAME[entry['source']]}*",
+                f"*{SEVERITY[entry['severity']]} · {SOURCE_NAME[entry['source']]}"
+                f"{' · Urgent' if entry.get('urgent') else ''}*",
                 "",
                 f"**What it means.** {entry['meaning']}",
                 "",

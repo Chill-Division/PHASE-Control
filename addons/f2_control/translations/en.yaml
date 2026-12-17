@@ -31,7 +31,9 @@ configuration:
   notify_service:
     name: Notification service
     description: >-
-      Where to send vitals and alerts. Use the path form notify/<your_service>,
+      The phone that alerts and the vitals go to until phones are chosen in
+      PHASE Control, under Settings → General → Phone notifications. Which
+      alerts reach a phone is chosen there too. Use the path form notify/<your_service>,
       for example notify/mobile_app_my_phone. Find yours in
       Developer Tools > Actions by typing "notify".
   notify_min:
