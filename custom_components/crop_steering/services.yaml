@@ -398,3 +398,94 @@ whats_new_seen:
 whats_new_tour_seen:
   name: Mark the first-run tour as shown
   description: Record that the dashboard's first-run tour has started, for the whole installation, so it does not start by itself again. Help still starts it. Changes nothing else.
+phone_notifications_save:
+  name: Save the phone notifications
+  description: Which notifications reach a phone, and which phones, for the whole installation. Give only the settings to change. The rest stay as they are. Returns the settings as saved. Needs a Home Assistant administrator when a signed-in user calls it, directly or through a script they start. Automations are unaffected.
+  fields:
+    level:
+      name: What goes to the phones
+      description: Everything sends every alert. Urgent only sends the alerts marked Urgent in PHASE Control → Help → Error codes. Off sends nothing to a phone.
+      selector:
+        select:
+          options:
+            - label: Everything
+              value: everything
+            - label: Urgent only
+              value: urgent
+            - label: "Off"
+              value: "off"
+    phones:
+      name: Phones
+      description: The notify services to send to, each one Home Assistant has. With none, notifications go to the Notification service in the controller app's options.
+      example: '["notify.mobile_app_pixel_8"]'
+      selector:
+        object:
+    critical:
+      name: Ring through silent mode
+      description: Urgent notifications sound even with the phone on silent, as a critical alert on an iPhone and on the alarm volume on Android.
+      selector:
+        boolean:
+    vitals:
+      name: Send the vitals summary to the phone
+      description: The vitals summary goes to the phones as well, on Everything and on Urgent only.
+      selector:
+        boolean:
+    vitals_sticky:
+      name: Keep the vitals on the phone
+      description: On Android, the vitals notification can't be swiped away, and each new summary updates it in place.
+      selector:
+        boolean:
+phone_push:
+  name: Push to the phones
+  description: Send one notification to the phones chosen in PHASE Control's Settings, or with none chosen to the Notification service in the controller app's options, as the level allows. The controller app sends its alerts and its vitals summary this way. Returns the phones it went to, and why it went to none (off, not_urgent, vitals_off or no_phone).
+  fields:
+    title:
+      name: Title
+      description: The notification's title.
+      selector:
+        text:
+    message:
+      name: Message
+      description: The notification's text. Not needed to clear one.
+      selector:
+        text:
+          multiline: true
+    tag:
+      name: Tag
+      description: Names what the notification is about. A later push with the same tag replaces it on the phone, and a clear with it takes it off.
+      required: true
+      example: phase-engine_offline
+      selector:
+        text:
+    urgent:
+      name: Urgent
+      description: An urgent alert. It goes on Urgent only as well, arrives at once, and sounds even on silent while Ring through silent mode is on.
+      default: false
+      selector:
+        boolean:
+    kind:
+      name: Kind
+      description: An alert, or the vitals summary, which goes only while the vitals summary is sent to the phone.
+      default: alert
+      selector:
+        select:
+          options:
+            - label: Alert
+              value: alert
+            - label: Vitals summary
+              value: vitals
+    clear:
+      name: Clear
+      description: Take the notification with this tag off the phones instead, whatever the level.
+      default: false
+      selector:
+        boolean:
+    fallback:
+      name: The controller app's phone
+      description: The Notification service in the controller app's options, as notify/x or notify.x. Used while no phone is chosen, and kept for the notifications the integration sends itself.
+      example: notify/mobile_app_pixel_8
+      selector:
+        text:
+phone_test:
+  name: Test the phones
+  description: Send each phone a test as an urgent notification, whatever the level, to see how one arrives. It sounds even on silent while Ring through silent mode is on. Returns the phones it went to, and each one that failed with why. Needs a Home Assistant administrator when a signed-in user calls it, directly or through a script they start. Automations are unaffected.

@@ -270,12 +270,18 @@ class CropSteeringEngineConfigSensor(SensorEntity):
     async def async_added_to_hass(self) -> None:
         from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+        from .phone_notifications import SIGNAL as PHONE_SIGNAL
         from .room_order import SIGNAL
         from .shutdown import shutting_down_signal
 
         # A new room order: publish this room's place in it.
         self.async_on_remove(
             async_dispatcher_connect(self.hass, SIGNAL, self.async_write_ha_state)
+        )
+        # When phone notifications are saved, the app's own phone changes, or a phone signs in to
+        # the Home Assistant app or out of it, publish them again.
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, PHONE_SIGNAL, self.async_write_ha_state)
         )
         # Home Assistant shutting down: say so before the room's hardware is switched off.
         self.async_on_remove(
@@ -306,6 +312,16 @@ class CropSteeringEngineConfigSensor(SensorEntity):
         # Where the dashboard lists this room (room_order.py): None until an order names it.
         order = self.hass.data.get(DOMAIN, {}).get("_room_order") if self.hass else None
         attributes["room_position"] = order.position(self._prefix) if order else None
+        # The installation's phone notifications (phone_notifications.py), the same in every room.
+        # Left out while they can't be read. The controller app then sends its notifications as it
+        # did before them, and the dashboard shows no phone settings.
+        phones = (
+            self.hass.data.get(DOMAIN, {}).get("_phone_notifications")
+            if self.hass
+            else None
+        )
+        if phones is not None:
+            attributes["phone_notifications"] = phones.published()
         # Only while Home Assistant shuts down: the controller then takes a switch going off for
         # Home Assistant switching it off (shutdown.py), not a person.
         if self._shutting_down_at:

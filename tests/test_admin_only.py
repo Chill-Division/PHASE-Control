@@ -23,6 +23,7 @@ ha_stubs.install()
 from custom_components.crop_steering import (  # noqa: E402
     run_api,
     feed_api,
+    phone_notifications,
     room_order,
     selftest,
     services,
@@ -47,6 +48,9 @@ READ_ONLY = {
 # Changes nothing but whether the dashboard's What's new window shows again, or its first-run tour
 # starts by itself again: whoever opens the dashboard first may dismiss them, administrator or not.
 NOTICES = {"whats_new_seen": {"version": "2.0.0"}, "whats_new_tour_seen": {}}
+# Sends one notification to the phones, and keeps nothing but the controller app's own phone when
+# it names one. The controller app calls it for every alert.
+PUSHES = {"phone_push": {"title": "Leak?", "message": "Held.", "tag": "phase-leak"}}
 SETUP = {"setup_read", "setup_create", "setup_save", "setup_remove"}
 # Every other service changes something. What each is called with:
 CHANGES = {
@@ -69,6 +73,8 @@ CHANGES = {
     "test_shot": {"room_id": ROOM, "zone": 1},
     "relearn_peak": {"room_id": ROOM, "zone": 1},
     "room_order_save": {"rooms": [ROOM]},
+    "phone_notifications_save": {"level": "urgent"},
+    "phone_test": {},
 }
 
 
@@ -90,6 +96,12 @@ def rig(monkeypatch):
     for name, value in (("ALLOW_EXTRA", object()), ("Length", lambda **_: None)):
         if not hasattr(vol, name):
             monkeypatch.setattr(vol, name, value, raising=False)
+    const = sys.modules["homeassistant.const"]
+    for name, value in (
+        ("EVENT_SERVICE_REGISTERED", "service_registered"),
+        ("EVENT_SERVICE_REMOVED", "service_removed"),
+    ):
+        monkeypatch.setattr(const, name, value, raising=False)
 
     override = SimpleNamespace(
         entity_id=f"switch.{DOMAIN}_zone_1_manual_override",
@@ -140,6 +152,14 @@ def rig(monkeypatch):
         async_init=AsyncMock(), save=AsyncMock(return_value={"order": [ROOM]})
     )
     monkeypatch.setattr(room_order, "RoomOrder", lambda hass: order)
+    phones = SimpleNamespace(
+        async_init=AsyncMock(),
+        save=AsyncMock(return_value={"level": "urgent"}),
+        test=AsyncMock(return_value={"sent": [], "failed": []}),
+        push=AsyncMock(return_value={"sent": [], "skipped": None}),
+        remember_app_phone=AsyncMock(),
+    )
+    monkeypatch.setattr(phone_notifications, "PhoneNotifications", lambda hass: phones)
     setup = {
         "read_setup": MagicMock(return_value={}),
         "create_setup": AsyncMock(return_value={}),
@@ -163,6 +183,7 @@ def rig(monkeypatch):
         },
     )
     hass.services = Services()
+    hass.bus.async_listen = lambda event_type, listener: lambda: None
     users = {
         ADMIN: SimpleNamespace(is_admin=True),
         STAFF: SimpleNamespace(is_admin=False),
@@ -177,6 +198,9 @@ def rig(monkeypatch):
     asyncio.run(setup_api.async_setup_setup_services(hass))
     asyncio.run(whats_new.async_setup_whats_new(hass, ha_stubs.FakeEntry(), False))
     asyncio.run(room_order.async_setup_room_order(hass, ha_stubs.FakeEntry()))
+    asyncio.run(
+        phone_notifications.async_setup_phone_notifications(hass, ha_stubs.FakeEntry())
+    )
 
     def effects():
         """Everything a handler could have done: events, service calls, writes."""
@@ -193,6 +217,8 @@ def rig(monkeypatch):
             setup["save_setup"],
             setup["remove_setup"],
             order.save,
+            phones.save,
+            phones.test,
         )
         return (
             len(hass.bus.events),
@@ -205,19 +231,23 @@ def rig(monkeypatch):
         handler = hass.services.registered[(DOMAIN, name)]
         request = SimpleNamespace(
             service=name,
-            data=dict({**CHANGES, **NOTICES}.get(name, {}) if data is None else data),
+            data=dict(
+                {**CHANGES, **NOTICES, **PUSHES}.get(name, {}) if data is None else data
+            ),
             context=SimpleNamespace(user_id=user),
             return_response=True,
         )
         return asyncio.run(handler(request))
 
-    return SimpleNamespace(hass=hass, call=call, effects=effects, notice=notice)
+    return SimpleNamespace(
+        hass=hass, call=call, effects=effects, notice=notice, phones=phones
+    )
 
 
 def test_every_service_is_either_read_only_or_checked(rig):
     """A new service has to be put in one list or the other here, on purpose."""
     registered = {name for _domain, name in rig.hass.services.registered}
-    assert registered == READ_ONLY | SETUP | set(CHANGES) | set(NOTICES)
+    assert registered == READ_ONLY | SETUP | set(CHANGES) | set(NOTICES) | set(PUSHES)
 
 
 @pytest.mark.parametrize("user", [STAFF, ADMIN, None])
@@ -235,6 +265,14 @@ def test_anyone_may_say_the_first_run_tour_has_started_and_it_changes_nothing_el
     before = rig.effects()
     assert rig.call("whats_new_tour_seen", user) == {"tour": False}
     rig.notice.mark_toured.assert_awaited_once_with()
+    assert rig.effects() == before
+
+
+@pytest.mark.parametrize("user", [STAFF, ADMIN, GHOST, None])
+def test_anyone_may_push_to_the_phones_and_it_changes_nothing_else(rig, user):
+    before = rig.effects()
+    assert rig.call("phone_push", user) == {"sent": [], "skipped": None}
+    rig.phones.push.assert_awaited_once()
     assert rig.effects() == before
 
 

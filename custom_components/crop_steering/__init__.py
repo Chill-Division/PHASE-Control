@@ -221,6 +221,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ) as err:  # pragma: no cover - never block setup on the order of a list
         _LOGGER.warning("Room order unavailable: %s", err)
 
+    # Phone notifications (Settings) load before the room's entities too, as its descriptor
+    # publishes them. Without them, the controller app sends its notifications as it did before.
+    try:
+        from .phone_notifications import async_setup_phone_notifications
+
+        await async_setup_phone_notifications(hass, entry)
+    except Exception as err:  # pragma: no cover - never block setup on phone settings
+        _LOGGER.warning("Phone notifications unavailable: %s", err)
+
     # Set up platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_zone_devices(hass, entry)
@@ -250,12 +259,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
-    from .health import run_health_check
+    from .health import phone_watch, run_health_check
 
     @callback
     def _hc(_now=None):
         run_health_check(hass, entry)
 
+    # From now, CS-601 and CS-602 reach a phone only after 15 minutes (health.py).
+    phone_watch(hass, entry)
     hass.data[DOMAIN].setdefault("_hc_unsubs", {})[entry.entry_id] = [
         async_call_later(hass, 60, _hc),  # first check once the add-on has booted
         async_track_time_interval(hass, _hc, timedelta(minutes=5)),  # then periodically
@@ -335,6 +346,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data.get(DOMAIN, {}).get("_hc_unsubs", {}).pop(entry.entry_id, [])
     ):
         unsub()
+    # A push still on the phones stays kept (phone_notifications.py), and the next check after a
+    # reload takes it off once its cause has ended.
+    hass.data.get(DOMAIN, {}).get("_phone_watch", {}).pop(entry.entry_id, None)
     try:
         from .health import clear_all
 
@@ -363,6 +377,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .room_order import async_unload_room_order
 
     await async_unload_room_order(hass, entry)
+    from .phone_notifications import async_unload_phone_notifications
+
+    await async_unload_phone_notifications(hass, entry)
     hass.data[DOMAIN].pop(entry.entry_id, None)
 
     # Unload services only when the last loaded room goes away â€” other loaded

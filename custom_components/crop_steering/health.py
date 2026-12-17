@@ -2,18 +2,22 @@
 
 Runs shortly after setup and every few minutes, per room (config entry). Each problem becomes
 an actionable card in Settings -> Repairs with a plain-language description; it clears itself
-when fixed. Read-only (never changes config or hardware)."""
+when fixed. Read-only (never changes config or hardware).
+
+Two of the cards also go to the phones (phone_notifications.py), because their cause keeps the
+controller app from sending anything itself: the app not running (CS-602), and the kill switch it
+checks gone missing (CS-601)."""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .const import DOMAIN, REPAIRS_DOCS_URL
+from .const import DOMAIN, PRODUCT_NAME, REPAIRS_DOCS_URL
 from .room import room_prefix
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +42,21 @@ ISSUE_IDS = (
 # can map them. The descriptor is found by scanning; the heartbeat is the controller's own.
 _READ_BY_ID = ("number", "switch", "select")
 _MOVED_SHOWN = 6
+
+# The cards pushed to the phones, as urgent alerts tagged phase-{issue id}.
+PHONE_CARDS = ("kill_switch_missing", "engine_offline")
+# After the room sets up (Home Assistant starting or updating), the app needs a minute or two to
+# report again and Home Assistant to load every helper. No card reaches a phone in this time.
+_PHONE_QUIET = timedelta(minutes=15)
+# How long a cause lasts before its card reaches a phone, so a restart's moment never does.
+_PHONE_AFTER = timedelta(minutes=15)
+# An app that said it stopped (its heartbeat reads "stopped") is most often being updated or
+# restarted, which takes minutes. Its card waits longer.
+_PHONE_AFTER_STOPPED = timedelta(minutes=30)
+# Again each hour while the cause lasts.
+_PHONE_AGAIN = timedelta(hours=1)
+# The checks run every 5 minutes, and one that comes a moment early still counts as on time.
+_PHONE_EARLY = timedelta(seconds=30)
 
 
 def _iid(base: str, slug: str) -> str:
@@ -188,8 +207,126 @@ def _check_moved(hass: HomeAssistant, entry: ConfigEntry, slug: str) -> None:
     )
 
 
-def run_health_check(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def phone_watch(hass: HomeAssistant, entry: ConfigEntry, now=None) -> dict:
+    """This room's record for its phone pushes, of when it set up and when each card's cause was
+    first seen. Made at setup (__init__.py), else by the room's first check."""
+    watches = hass.data.setdefault(DOMAIN, {}).setdefault("_phone_watch", {})
+    if entry.entry_id not in watches:
+        watches[entry.entry_id] = {
+            "started": now or datetime.now(timezone.utc),
+            "seen": {},
+        }
+    return watches[entry.entry_id]
+
+
+def phone_due(now, started, since, pushed, after) -> bool:
+    """PURE. Whether a card whose cause has lasted since `since` goes to the phones at `now`.
+
+    Never within 15 minutes of the room setting up (`started`). The first push once the cause has
+    lasted `after`, then a reminder each hour after the last (`pushed`, None while none of this
+    card is on the phones). After a restart that hour runs on from the push before it.
+    """
+    if now - started < _PHONE_QUIET - _PHONE_EARLY:
+        return False
+    if pushed is not None:
+        return now - pushed >= _PHONE_AGAIN - _PHONE_EARLY
+    return now - since >= after - _PHONE_EARLY
+
+
+def _offline_cause(hb):
+    """When CS-602's cause began and how long it lasts before a push, as (since, after). It began
+    at the app's last report while its heartbeat is there. While the heartbeat is missing `since`
+    is None, and the check that first found it missing counts. A last report that said the app
+    stopped waits longer."""
+    if hb is None:
+        return None, _PHONE_AFTER
+    since = hb.last_updated if isinstance(hb.last_updated, datetime) else None
+    stopped = str(hb.state).lower() == "stopped"
+    return since, _PHONE_AFTER_STOPPED if stopped else _PHONE_AFTER
+
+
+def _room_name(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
+    """The room's name for its pushes where the installation has more than one room, each of which
+    sends these cards in the same words. None for an installation of one room."""
+    if len(hass.config_entries.async_entries(DOMAIN)) < 2:
+        return None
+    data = {**(entry.data or {}), **(getattr(entry, "options", None) or {})}
+    return data.get("room_name") or data.get("name") or getattr(entry, "title", None)
+
+
+async def _push_card(hass, manager, tag, base, placeholders, room, now) -> None:
+    """Push a card to the phones in its own words, the title and description Repairs shows. In an
+    installation of several rooms, the room's name takes the place of the product's at the start
+    of the title, as the controller app's alerts name it."""
+    try:
+        from homeassistant.helpers.translation import async_get_translations
+
+        words = await async_get_translations(
+            hass, hass.config.language, "issues", [DOMAIN]
+        )
+        key = f"component.{DOMAIN}.issues.{base}"
+        title, message = words.get(f"{key}.title"), words.get(f"{key}.description")
+        if not title or not message:
+            _LOGGER.warning("The %s card has no words to push to the phones", base)
+            return
+        for name, value in placeholders.items():
+            title = title.replace(f"{{{name}}}", str(value))
+            message = message.replace(f"{{{name}}}", str(value))
+        if room:
+            lead = f"{PRODUCT_NAME}: "
+            title = f"{room}: {title[len(lead):] if title.startswith(lead) else title}"
+        await manager.async_raise_card(tag, title, message, now)
+    except Exception as error:  # said in the log, and tried again at the next check
+        _LOGGER.warning("The %s card was not pushed to the phones: %s", base, error)
+
+
+async def _clear_card(manager, tag) -> None:
+    try:
+        await manager.async_clear_card(tag)
+    except Exception as error:  # pragma: no cover - defensive
+        _LOGGER.warning("%s was not taken off the phones: %s", tag, error)
+
+
+def _phone(hass: HomeAssistant, entry: ConfigEntry, slug: str, now, causes) -> None:
+    """Push CS-601 and CS-602 to the phones once their cause has lasted, again each hour while it
+    lasts, and take them off the phones once it ends.
+
+    `causes` gives each card's cause as (since, after, placeholders) while it lasts, else None.
+    `since` is when it began, where that is known, and otherwise the check that first found it.
+    """
+    manager = hass.data.get(DOMAIN, {}).get("_phone_notifications")
+    if manager is None:
+        return
+    watch = phone_watch(hass, entry, now)
+    for base, cause in causes.items():
+        issue_id = _iid(base, slug)
+        tag = f"phase-{issue_id}"
+        if cause is None:
+            watch["seen"].pop(issue_id, None)
+            if tag in manager.pushed:
+                hass.async_create_task(_clear_card(manager, tag))
+            continue
+        since, after, placeholders = cause
+        seen = watch["seen"].setdefault(issue_id, now)
+        if phone_due(
+            now, watch["started"], since or seen, manager.pushed.get(tag), after
+        ):
+            hass.async_create_task(
+                _push_card(
+                    hass,
+                    manager,
+                    tag,
+                    base,
+                    placeholders,
+                    _room_name(hass, entry),
+                    now,
+                )
+            )
+
+
+def run_health_check(hass: HomeAssistant, entry: ConfigEntry, now=None) -> None:
     """Evaluate one room's setup health and create/clear its Repairs issues."""
+    now = now or datetime.now(timezone.utc)
     try:
         prefix = room_prefix(entry)
         slug = entry.data.get("room_slug", "default")
@@ -207,16 +344,19 @@ def run_health_check(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 # raises that card again.
                 if base not in ("entities_moved", "stock_low"):
                     _issue(hass, False, _iid(base, slug), ir.IssueSeverity.WARNING)
+            # Nor does a phone hear of them, and one still on the phones is taken off.
+            _phone(hass, entry, slug, now, dict.fromkeys(PHONE_CARDS))
             return
 
         # Kill switch + engine heartbeat are per-room: the engine drives EVERY configured
         # room, each with its own kill switch and prefixed heartbeat. Resolve them per room
         # so a custom default kill switch and additional rooms are all monitored.
         kill = _kill_switch(hass, prefix)
+        kill_missing = hass.states.get(kill) is None
         # The card names the switch, because what to do differs by which one it is.
         _issue(
             hass,
-            hass.states.get(kill) is None,
+            kill_missing,
             _iid("kill_switch_missing", slug),
             ir.IssueSeverity.ERROR,
             {"switch": kill},
@@ -225,13 +365,23 @@ def run_health_check(hass: HomeAssistant, entry: ConfigEntry) -> None:
         offline = hb is None
         if hb is not None:
             try:
-                age_min = (
-                    datetime.now(timezone.utc) - hb.last_updated
-                ).total_seconds() / 60.0
+                age_min = (now - hb.last_updated).total_seconds() / 60.0
                 offline = age_min > _STALE_MIN or str(hb.state).lower() in _DEAD
             except Exception:  # pragma: no cover - defensive
                 offline = False
         _issue(hass, offline, _iid("engine_offline", slug), ir.IssueSeverity.WARNING)
+        _phone(
+            hass,
+            entry,
+            slug,
+            now,
+            {
+                "kill_switch_missing": (
+                    (None, _PHONE_AFTER, {"switch": kill}) if kill_missing else None
+                ),
+                "engine_offline": (*_offline_cause(hb), {}) if offline else None,
+            },
+        )
 
         # A zone with no VWC sensor mapped -> it can't be steered.
         no_sensor = []

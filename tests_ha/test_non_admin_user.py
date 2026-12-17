@@ -38,6 +38,8 @@ CHANGES = {
     "relearn_peak": {"room_id": ROOM, "zone": 1},
     "set_manual_override": {"zone": 1},
     "room_order_save": {"rooms": [ROOM]},
+    "phone_notifications_save": {"level": "urgent"},
+    "phone_test": {},
     "setup_read": {},
     "setup_create": {},
     "setup_save": {},
@@ -54,6 +56,9 @@ READS = {
 # Changes nothing but whether the dashboard's What's new window shows again, or its first-run tour
 # starts by itself again: whoever opens the dashboard first may dismiss them, administrator or not.
 NOTICES = {"whats_new_seen": {"version": "2.0.0"}, "whats_new_tour_seen": {}}
+# Sends one notification to the phones, and keeps nothing but the controller app's own phone when
+# it names one. The controller app calls it for every alert.
+PUSHES = {"phone_push": {"title": "Test", "message": "From the staff phone.", "tag": "phase-staff"}}
 EVENTS = ("crop_steering_manual_override",)
 
 
@@ -80,7 +85,9 @@ async def test_an_ordinary_user_can_look_and_changes_nothing(hass):
     assert not staff.is_admin
     assert hass.data[frontend.DATA_PANELS]["crop-steering"].require_admin is False  # still shown
     # Every service the integration registers is one or the other: nothing new slips through.
-    assert set(hass.services.async_services()[DOMAIN]) == set(CHANGES) | set(READS) | set(NOTICES)
+    assert set(hass.services.async_services()[DOMAIN]) == (
+        set(CHANGES) | set(READS) | set(NOTICES) | set(PUSHES)
+    )
     fired = []
     for event in EVENTS:
         hass.bus.async_listen(event, fired.append)
@@ -89,6 +96,8 @@ async def test_an_ordinary_user_can_look_and_changes_nothing(hass):
     for name, data in CHANGES.items():
         with pytest.raises(HomeAssistantError, match=REFUSED):
             await _call(hass, staff, name, data)
+    for name, data in PUSHES.items():  # no phone chosen and none named, so nothing is sent
+        assert await _call(hass, staff, name, data) == {"sent": [], "skipped": "no_phone"}
     answers = {"whats_new_seen": "seen", "whats_new_tour_seen": "tour"}
     for name, data in NOTICES.items():
         assert answers[name] in await _call(hass, staff, name, data)
