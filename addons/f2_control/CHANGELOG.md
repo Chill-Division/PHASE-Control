@@ -1,6 +1,8 @@
 # Unreleased
 
 - In a room one valve waters, a zone whose own probe has no reading is now named in the room's status line, which says whose reading the room is watered on, instead of "all zones in band". Coming up and the Today clock follow a zone that has a reading, so they still show the room's next shots.
+- Phone notifications have three levels, chosen with the phones in PHASE Control under Settings → General: Urgent only, Everything or Off. Each problem reaches a phone once instead of every 30 minutes, an urgent one again every hour while it lasts, and the phone's copy goes when the controller takes the notification down. Urgent ones can ring through silent mode. The vitals summary has its own switch for the phone and can stay on an Android phone. Until phones are chosen there, the notify_service option is used, as before.
+- A rescue shot (CS-801) and a safety shot after hours without water (CS-802) now raise a notification, and the first in a zone reaches the phone at once.
 
 # 1.12.3
 

@@ -21,6 +21,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The status line now names the zones in band, says which zone has no moisture reading and whose
   reading the room is watered on, and says it between shots too. Coming up and the Today clock
   follow the first zone that has a reading.
+- **Phone notifications have three levels, and each problem reaches a phone once.** Every alert went
+  to the one phone named in the app's options, and most came again every 30 minutes for as long as
+  their cause lasted. In one room a probe stuck at 100% raised 71 in three days, and none needed
+  anyone right then. Settings → General now has Phone notifications, for the whole installation.
+  Choose the phones there, from Home Assistant's mobile apps, and one of three levels. **Urgent
+  only** sends what needs someone now, which is a suspected leak, a pump or valve left on, watering
+  stopped or held, a rescue or safety shot, and the controller app stopping. **Everything** sends
+  the rest too, and **Off** sends nothing. A problem reaches a phone once, an urgent one again every
+  hour while it lasts, and the phone's copy goes when the controller takes the notification down.
+  Urgent ones can ring through silent mode, if that is switched on. The vitals summary has its own
+  switch for the phone, and on Android it can stay on the phone and update in place. Until phones
+  are chosen, the phone in the app's options is used, on Everything, as before.
+- **A rescue shot or a safety shot now says so.** A rescue shot, given when a zone dries under its
+  rescue level, and the safety shot given after hours without water raised nothing. Each now raises
+  a notification (CS-801, CS-802) that counts the zone's shots and is taken down at the next
+  lights-on. On a phone, the first in a zone comes at once, and any more before the next lights-on
+  come in one update, at most once an hour.
+- **The controller app stopping, or a room's kill switch going missing, reaches the phone.** Both
+  were Repairs cards only (CS-602, CS-601). The integration now sends them as urgent once they have
+  lasted 15 minutes. When the app was stopped for an update or a restart it waits 30 minutes for the
+  app to come back, and it sends neither in the first 15 minutes after Home Assistant starts, so an
+  update sets neither off.
 
 ### 🔧 Technical notes
 
@@ -33,6 +55,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unread zones, after "Between shots" and "Holding" alike. The tone stays holding, since the room is
   still steered and Needs you already says the zone's sensor is out. `steeredZones()` is taken out of
   `underLevels()` for both. No controller, state or entity changes.
+- Integration: `phone_notifications.py` keeps the installation's phone settings in Store
+  `crop_steering.phone_notifications`, set up with the first room as `room_order.py` is: `level`
+  (`everything`, `urgent` or `off`), `phones`, `critical`, `vitals` and `vitals_sticky`, with
+  `app_phone` (the last `fallback` the controller app sent) and `pushed` (what it has on the
+  phones). Every room's `engine_config` descriptor publishes them as `phone_notifications`, with
+  `choices` (Home Assistant's mobile_app notify services, named and typed from their registration),
+  and publishes again on a save, a new `app_phone` or a phone signing in or out. Services
+  `phone_notifications_save` and `phone_test` need an administrator. `phone_push`, the controller
+  app's, needs none and never calls a `fallback` that isn't a notify service. It filters by level and
+  kind, and sends a mobile_app phone `tag`, `group`, `url` and `clickAction` (the panel), `ttl` 0 and
+  `priority` high when urgent, the iPhone critical sound and Android's `alarm_stream` when `critical`
+  is on, and `alert_once` and a passive interruption level for the vitals, with `persistent` and
+  `sticky` when sticky. A save that stops the vitals reaching a phone clears `phase-vitals` from it.
+  `health.py` sends CS-601 and CS-602 as urgent pushes tagged `phase-{issue id}`, never in the first
+  15 minutes after setup: CS-602 15 minutes after the heartbeat's last report (30 when its state is
+  `stopped`), CS-601 15 minutes after the kill switch went missing, again hourly, and cleared when
+  the card goes. With several rooms, the title names the room. `tests_ha/test_phone_notifications.py`
+  proves the contract in a real Home Assistant.
+- Controller: with `phone_notifications` on its descriptor, `_alert` and every place that takes a
+  notification down push through `crop_steering.phone_push`, tagged `phase-{key}`, with `fallback` =
+  `notify_service`. A problem reaches the phones once a code (`_phone_alert`). An urgent code
+  (`URGENT_CODES`, the catalogue's `urgent` codes less CS-601 and CS-602) comes again every
+  `PHONE_REMIND_MIN` (60) while `_phone_cause` finds its cause, CS-201 to CS-204 and CS-704
+  (`PHONE_WAIT_CODES`) only after `PHONE_WAIT_MIN` (15), and a failed push or clear goes again at the
+  next pass (`_phone_tick`). A problem not raised for `PHONE_QUIET_MIN` (120) is over. CS-801
+  (`p3_emergency`) and CS-802 (`watchdog`) are raised once the shot has delivered water, counted for
+  the zone's grow day in its state (`safety_shots`, read with a default, so an old state file loads),
+  pushed first at once and then at most every `SAFETY_UPDATE_MIN` (60), and taken down at the zone's
+  P0 reset or when the room is switched off. `blind_copy_rescue` raises neither. `_maybe_notify` sends
+  the vitals with `kind: vitals` and tag `phase-vitals`. Without the attribute it does what 1.12.3
+  did, except that CS-801 and CS-802 reach the `notify_service` phone first at once and then hourly.
+- Dashboard: `phone-notifications.tsx` on Settings → General shows a descriptor's
+  `phone_notifications` for the whole installation, saves through `phone_notifications_save` and
+  tests through `phone_test` (both in `client.ts`'s allowlist and the demo). Help → Error codes
+  badges the `urgent` codes. `verify-dashboard` and `verify-live` check the section, a refused save
+  and a phone the test didn't reach.
+- Catalogue: `docs/error-codes.json` marks 14 codes `urgent` and adds group CS-8, Safety shots, with
+  CS-801 and CS-802. `render_error_codes.py` writes an Urgent column and marker, and a paragraph on
+  phones, into `docs/ERROR_CODES.md`.
 
 ## [1.12.3] - 2026-12-13
 

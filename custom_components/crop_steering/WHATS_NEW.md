@@ -24,6 +24,8 @@ version being released.
 ## Unreleased
 
 - In a room one valve waters, the status line now says when a zone has no moisture reading, and Coming up still shows the room's next shots.
+- Phone notifications can be set to Urgent only, Everything or Off for the phones you choose in Settings, and urgent ones can ring through silent mode.
+- Rescue shots and safety shots now send a notification, and the first in each zone reaches your phone straight away.
 
 ## 1.12.3 - 2026-12-13
 
