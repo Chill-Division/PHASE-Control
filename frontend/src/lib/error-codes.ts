@@ -9,6 +9,8 @@ export interface ErrorCode {
   title: string;
   source: "notification" | "repairs";
   severity: Severity;
+  /** It reaches a phone set to Urgent only too (Settings → Phone notifications). */
+  urgent?: boolean;
   meaning: string;
   watering: string;
   causes: string[];

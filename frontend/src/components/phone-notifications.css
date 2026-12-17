@@ -1,0 +1,85 @@
+/* Settings › Phone notifications, with the phones, what goes to them, three switches and a test. */
+.phone-options button {
+  text-align: left;
+}
+.phone-options button > svg {
+  flex-shrink: 0;
+}
+.phone-option-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phone-option-text small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+/* The three levels, one a row, each with what it sends. */
+.phone-levels {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+}
+.phone-levels button {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 12px;
+  text-align: left;
+}
+.phone-levels button > svg {
+  flex-shrink: 0;
+}
+.phone-levels button > svg:last-child {
+  margin-left: auto;
+}
+.phone-levels .chosen {
+  border-color: var(--primary-strong);
+  background: var(--secondary);
+  color: var(--primary-strong);
+}
+.phone-level-text {
+  display: grid;
+  gap: 3px;
+}
+.phone-level-text strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.phone-level-text span {
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.phone-levels .chosen .phone-level-text span {
+  color: var(--foreground);
+}
+/* Each on/off setting on a row, with its name and what it does, then the switch. */
+.phone-switches {
+  display: grid;
+  gap: 20px;
+  max-width: 640px;
+}
+.phone-switch {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.appearance-options .phone-switch h3 {
+  margin-bottom: 4px;
+}
+.phone-switch p {
+  line-height: 1.55;
+}
+.phone-test {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 640px;
+}

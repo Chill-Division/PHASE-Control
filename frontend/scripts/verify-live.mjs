@@ -45,7 +45,19 @@ let failStates = false,
   ignoreWrite = "",
   noEntities = false,
   /** What crop_steering.whats_new_get answers; null: an integration without What's new. */
-  whatsNew = null;
+  whatsNew = null,
+  /** The installation's phone notifications, which every room's descriptor publishes, and whether
+   * a save is refused. Null for an integration without them. */
+  phones = null;
+/** Every room's descriptor publishes the installation's phone notifications, as the integration does. */
+const publishPhones = () => {
+  for (const entity of Object.values(states))
+    if (entity.entity_id.endsWith("engine_config"))
+      entity.attributes = {
+        ...entity.attributes,
+        phone_notifications: structuredClone(phones.settings),
+      };
+};
 const put = (entity_id, state, attributes = {}) =>
   (states[entity_id] = {
     entity_id,
@@ -145,6 +157,35 @@ await context.route("**/*", async (route) => {
       changed_states: [],
       service_response: action === "whats_new_get" ? whatsNew : { seen: whatsNew.seen },
     });
+  }
+  if (phones && url.pathname.startsWith("/api/services/crop_steering/phone_")) {
+    const action = url.pathname.split("/").pop(),
+      body = req.postDataJSON() ?? {};
+    calls.push({ path: url.pathname + url.search, ...body });
+    // Over REST, Home Assistant answers a refused call (a user who isn't an administrator) with a
+    // bare 500, and the reason reaches only its log.
+    if (phones.refuse)
+      return route.fulfill({
+        status: 500,
+        contentType: "text/plain",
+        body: "500 Internal Server Error\n\nServer got itself in trouble",
+      });
+    if (action === "phone_test")
+      return reply({
+        changed_states: [],
+        service_response: {
+          sent: ["notify.mobile_app_pixel_8"],
+          failed: [
+            {
+              phone: "notify.mobile_app_iphone_15",
+              error: "Device not registered for push notifications",
+            },
+          ],
+        },
+      });
+    Object.assign(phones.settings, body);
+    publishPhones();
+    return reply({ changed_states: [], service_response: phones.settings });
   }
   if (url.pathname.startsWith("/api/services/crop_steering/"))
     return reply({ message: "Fixture has no workspace API" }, 404);
@@ -746,6 +787,88 @@ try {
     assert.equal(told().length, 1);
     whatsNew = null;
   });
+  await check(
+    "phone notifications: an older integration says so, and a save and a test go to the integration",
+    async () => {
+      // Every check above ran against an integration without phone notifications.
+      await page.goto(`${base}/dashboard.html?room=room:f1_#/settings`, {
+        waitUntil: "networkidle",
+      });
+      const section = page.getByRole("region", { name: "Phone notifications", exact: true });
+      await visible(
+        section.getByText(/^Choosing phones here needs the updated PHASE Control integration\./),
+      );
+      assert.equal(await section.getByRole("group").count(), 0);
+      // An integration with them, which no phone has been chosen in, and whose controller app has
+      // sent no phone of its own yet.
+      phones = {
+        refuse: false,
+        settings: {
+          level: "everything",
+          phones: [],
+          critical: false,
+          vitals: true,
+          vitals_sticky: false,
+          app_phone: null,
+          choices: [
+            { service: "notify.mobile_app_pixel_8", name: "Pixel 8", os: "Android" },
+            { service: "notify.mobile_app_iphone_15", name: "iPhone 15", os: "iOS" },
+          ],
+        },
+      };
+      publishPhones();
+      const before = calls.length;
+      try {
+        await page.reload({ waitUntil: "networkidle" });
+        await visible(
+          section.getByText(/^None chosen\. Until one is, notifications go to the Notification service/),
+        );
+        // No phone to send a test to.
+        const test = section.getByRole("button", { name: "Send a test", exact: true });
+        assert.equal(await test.isDisabled(), true);
+        const phone = (name, pressed) =>
+          section
+            .getByRole("group", { name: "Phones", exact: true })
+            .getByRole("button", { name: new RegExp(`^${name}`), pressed });
+        await phone("Pixel 8", false).click();
+        await visible(phone("Pixel 8", true));
+        // A refusal is said under the setting changed, which stays as it was.
+        phones.refuse = true;
+        const level = section.getByRole("group", { name: "What goes to the phones", exact: true });
+        await level.getByRole("button", { name: "Off", exact: true }).click();
+        await visible(section.getByRole("alert").filter({ hasText: /could not complete that \(500\)/ }));
+        await visible(level.getByRole("button", { name: "Everything", exact: true, pressed: true }));
+        phones.refuse = false;
+        // A test says the phones it went to, and Home Assistant's reason for one it didn't.
+        await phone("iPhone 15", false).click();
+        await visible(phone("iPhone 15", true));
+        await test.click();
+        await visible(section.getByRole("status").filter({ hasText: "Sent to Pixel 8." }));
+        await visible(
+          section
+            .getByRole("alert")
+            .filter({
+              hasText:
+                "Not sent to iPhone 15. Home Assistant said “Device not registered for push notifications”.",
+            }),
+        );
+        const save = "/api/services/crop_steering/phone_notifications_save?return_response";
+        assert.deepEqual(
+          calls.slice(before).map(({ path, ...data }) => [path, data]),
+          [
+            [save, { phones: ["notify.mobile_app_pixel_8"] }],
+            [save, { level: "off" }],
+            [save, { phones: ["notify.mobile_app_pixel_8", "notify.mobile_app_iphone_15"] }],
+            ["/api/services/crop_steering/phone_test?return_response", {}],
+          ],
+        );
+      } finally {
+        phones = null;
+        for (const entity of Object.values(states)) delete entity.attributes.phone_notifications;
+        calls.splice(before);
+      }
+    },
+  );
   await check("explicit missing room never falls through to default controls", async () => {
     await page.goto(`${base}/dashboard.html?room=missing-room#/strategy`, {
       waitUntil: "networkidle",

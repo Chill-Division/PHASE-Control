@@ -32,6 +32,8 @@ import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
 import { RoomPower } from "@/components/room-controls";
 import { RoomOrder } from "@/components/room-order";
+import { PhoneNotifications } from "@/components/phone-notifications";
+import { phoneNotifications } from "@/lib/phone-notifications";
 import { canRefill } from "@/lib/feed";
 import { descriptor } from "@/lib/model";
 import type { ThemePreference, ThemeSource } from "@/lib/ha-theme";
@@ -93,6 +95,9 @@ export function Settings({
       setVitalsBusy(false);
     }
   }
+  // Whether the vitals reach a phone is set for the whole installation, under Phone notifications,
+  // where the integration has them.
+  const phones = phoneNotifications(controller.states, controller.room.room.prefix) !== null;
   const predictions = controller.room.notifyPredictions;
   const [predictBusy, setPredictBusy] = useState(false);
   const [predictError, setPredictError] = useState("");
@@ -367,6 +372,7 @@ export function Settings({
             <p>
               The controller&rsquo;s vitals notification, for {controller.room.room.name}. Alerts
               still come when something needs you.
+              {phones && " Phone notifications sets which of them reach a phone."}
             </p>
           </div>
           <div className="appearance-options">
@@ -410,8 +416,8 @@ export function Settings({
                 {!vitals.entityId
                   ? "This needs the updated PHASE Control integration. Until then the controller sends it."
                   : controller.rooms.length > 1
-                    ? `Each zone's phase, VWC, EC and water today, every 30 minutes unless the controller app's options say otherwise. Off leaves ${controller.room.room.name} out of it, and with every room off there is none, in Home Assistant or on a phone. Settings → Cards can put a room's readings on a Home Assistant dashboard instead.`
-                    : "Each zone's phase, VWC, EC and water today, every 30 minutes unless the controller app's options say otherwise. With it off there is none, in Home Assistant or on a phone. Settings → Cards can put the room's readings on a Home Assistant dashboard instead."}
+                    ? `Each zone's phase, VWC, EC and water today, every 30 minutes unless the controller app's options say otherwise. Off leaves ${controller.room.room.name} out of it, and with every room off there is none, in Home Assistant or on a phone. ${phones ? "A phone gets it only with Send the vitals summary to the phone on, under Phone notifications. " : ""}Settings → Cards can put a room's readings on a Home Assistant dashboard instead.`
+                    : `Each zone's phase, VWC, EC and water today, every 30 minutes unless the controller app's options say otherwise. With it off there is none, in Home Assistant or on a phone. ${phones ? "A phone gets it only with Send the vitals summary to the phone on, under Phone notifications. " : ""}Settings → Cards can put the room's readings on a Home Assistant dashboard instead.`}
               </p>
             </div>
             <div>
@@ -462,6 +468,7 @@ export function Settings({
             </div>
           </div>
         </section>
+        <PhoneNotifications controller={controller} />
         {refills && (
           <section className="panel settings-section">
             <div className="settings-label">

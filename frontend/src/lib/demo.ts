@@ -31,6 +31,23 @@ const DEMO_RESERVOIR = {
   recirc_switch: "switch.demo_recirc",
   ...Object.fromEntries(Object.entries(DOSER_SWITCHES).map(([n, e]) => [`doser_${n}_switch`, e])),
 };
+/** Settings → Phone notifications as the integration publishes it. Two phones have the Home
+ * Assistant app, and none is chosen yet, so notifications go to the one in the controller app's
+ * options. */
+export function demoPhoneNotifications() {
+  return {
+    level: "everything",
+    phones: [] as string[],
+    critical: false,
+    vitals: true,
+    vitals_sticky: false,
+    app_phone: "notify.mobile_app_pixel_8",
+    choices: [
+      { service: "notify.mobile_app_pixel_8", name: "Pixel 8", os: "Android" },
+      { service: "notify.mobile_app_iphone_15", name: "iPhone 15", os: "iOS" },
+    ],
+  };
+}
 export function createDemo(now = Date.now()): States {
   const states: States = {};
   const stamp = new Date(now - 18_000).toISOString();
@@ -85,6 +102,8 @@ export function createDemo(now = Date.now()): States {
       setup_revision: 1,
       // No room order has been chosen in Settings yet.
       room_position: null,
+      // The installation's phone notifications, the same on every room's descriptor.
+      phone_notifications: demoPhoneNotifications(),
     });
     put(`switch.demo_${prefix}pump`, index ? "off" : "on");
     // A probe's three EC readings as some probe firmware publishes them, its estimated pore EC

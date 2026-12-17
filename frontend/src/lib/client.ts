@@ -206,6 +206,8 @@ export class HaClient {
       "whats_new_seen",
       "whats_new_tour_seen",
       "room_order_save",
+      "phone_notifications_save",
+      "phone_test",
     ];
     if (!allowed.includes(action)) throw new Error("Unsupported workspace action.");
     const outdated = new Error(

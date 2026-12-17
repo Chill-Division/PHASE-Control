@@ -2369,6 +2369,55 @@ try {
     await page.goto("about:blank");
     await go("settings");
   });
+  await check("settings: phone notifications, once for every room, with a phone, what goes to it and a test", async () => {
+    // Every alert went to the one phone in the controller app's options, most of them every 30
+    // minutes while their cause lasted. The phones and what reaches them are chosen here, once for
+    // every room.
+    await page.goto("about:blank");
+    await go("settings");
+    const section = page.getByRole("region", { name: "Phone notifications", exact: true });
+    await expectVisible(section);
+    const phones = section.getByRole("group", { name: "Phones", exact: true });
+    const phone = (name, pressed) => phones.getByRole("button", { name: new RegExp(`^${name}`), pressed });
+    // None is chosen yet, so the page names the phone in the controller app's options.
+    await expectVisible(
+      section.getByText(
+        "None chosen, so notifications go to Pixel 8, the Notification service in the controller app's options.",
+      ),
+    );
+    await expectVisible(phone("Pixel 8", false).getByText("Android", { exact: true }));
+    await expectVisible(phone("iPhone 15", false).getByText("iPhone", { exact: true }));
+    await phone("iPhone 15", false).click();
+    await expectVisible(phone("iPhone 15", true));
+    await expectVisible(section.getByText(/^Notifications go to the phone chosen here\./));
+    // Everything, as before, until another level is chosen.
+    const level = section.getByRole("group", { name: "What goes to the phones", exact: true });
+    const choice = (name, pressed) => level.getByRole("button", { name, exact: true, pressed });
+    await expectVisible(choice("Everything", true));
+    await choice("Urgent only", false).click();
+    await expectVisible(choice("Urgent only", true));
+    // Urgent ones ring through silent mode once that is on.
+    const ring = (checked) =>
+      section.getByRole("switch", { name: "Ring through silent mode", exact: true, checked });
+    await ring(false).click();
+    await expectVisible(ring(true));
+    // The room's vitals switch says where the phone's copy is set.
+    await expectVisible(
+      page.getByText(/A phone gets it only with Send the vitals summary to the phone on, under Phone notifications\./),
+    );
+    // The same for every room. Flower 1 shows what was chosen in Flower 2.
+    await chooseRoom("Flower 1");
+    await expectVisible(choice("Urgent only", true));
+    await expectVisible(phone("iPhone 15", true));
+    await expectVisible(ring(true));
+    // A test goes to the phone chosen, whatever the level, and says so.
+    await section.getByRole("button", { name: "Send a test", exact: true }).click();
+    await expectVisible(section.getByRole("status").filter({ hasText: "Sent to iPhone 15." }));
+    await axe("settings phone notifications");
+    // The next check starts from a fresh demo, with no phone chosen.
+    await page.goto("about:blank");
+    await go("settings");
+  });
   await check(
     "state pills: the connection in Settings, the room and its watering on the Overview",
     async () => {
@@ -2492,6 +2541,14 @@ try {
       await codes.evaluateAll((all) => all.map((d) => d.id)),
       catalog.codes.map((entry) => entry.code.toLowerCase()),
       "Help must list exactly the codes in docs/error-codes.json",
+    );
+    // The codes that reach a phone set to Urgent only are marked Urgent, as the catalogue says.
+    await expectVisible(page.getByText(/^The codes marked Urgent are the ones that reach a phone/));
+    assert.deepEqual(
+      await codes.evaluateAll((all) =>
+        all.filter((d) => d.querySelector(".error-code-urgent")).map((d) => d.id),
+      ),
+      catalog.codes.filter((entry) => entry.urgent).map((entry) => entry.code.toLowerCase()),
     );
     const search = page.getByRole("textbox", { name: "Search error codes" });
     await search.fill("101");

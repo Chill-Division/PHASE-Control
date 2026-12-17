@@ -30,6 +30,12 @@ import { compareVersions } from "./whats-new";
 import { RESERVOIR_KEYS } from "./feed";
 import { changesSwitches, type SwitchedRoom } from "./setup-changes";
 import { DEMO_PASS_MS } from "./demo";
+import {
+  PHONE_LEVELS,
+  phoneNotifications,
+  testPhones,
+  type PhoneSettings,
+} from "./phone-notifications";
 
 const clone = <T>(value: T): T => structuredClone(value);
 export class OperatorDemo {
@@ -296,6 +302,40 @@ export class OperatorDemo {
     });
     return { ...clone(doc), plan: clone(plan), preview: { date, zones } };
   }
+  /** As the integration's phone_notifications_save does it. Any of the five settings is checked,
+   * then published on every room's descriptor. */
+  private savePhones(data: Record<string, unknown>): PhoneSettings {
+    const states = { ...this.getStates() };
+    const saved = phoneNotifications(states);
+    if (!saved) throw new Error("Unsupported demo action.");
+    for (const [key, value] of Object.entries(data)) {
+      if (key === "level") {
+        const level = PHONE_LEVELS.find((option) => option.value === value);
+        if (!level) throw new Error("level must be urgent, everything or off");
+        saved.level = level.value;
+      } else if (key === "phones") {
+        if (!Array.isArray(value)) throw new Error("phones must be a list of notify services");
+        for (const phone of value)
+          if (!saved.choices.some((choice) => choice.service === phone))
+            throw new Error(`${String(phone)} is not a notify service`);
+        saved.phones = [...new Set(value.map(String))];
+      } else if (key === "critical" || key === "vitals" || key === "vitals_sticky") {
+        if (typeof value !== "boolean") throw new Error(`${key} must be true or false`);
+        saved[key] = value;
+      } else throw new Error(`extra keys not allowed @ data['${key}']`);
+    }
+    for (const [id, entity] of Object.entries(states))
+      if (
+        /^sensor\.crop_steering_.*engine_config$/.test(id) &&
+        "phone_notifications" in entity.attributes
+      )
+        states[id] = {
+          ...entity,
+          attributes: { ...entity.attributes, phone_notifications: clone(saved) },
+        };
+    this.updateStates(states);
+    return clone(saved);
+  }
   async call<T>(action: OperatorAction, data: Record<string, unknown>): Promise<T> {
     if (action === "whats_new_get")
       return clone({ ...DEMO_WHATS_NEW, seen: this.whatsNewSeen, tour: this.tour }) as T;
@@ -331,6 +371,14 @@ export class OperatorDemo {
       }
       this.updateStates(states);
       return { order } as T;
+    }
+    if (action === "phone_notifications_save") return this.savePhones(data) as T;
+    if (action === "phone_test") {
+      // As the integration's phone_test does it, an urgent test goes to each phone, whatever the
+      // level. Every demo phone gets it.
+      const settings = phoneNotifications(this.getStates());
+      if (!settings) throw new Error("Unsupported demo action.");
+      return { sent: testPhones(settings), failed: [] } as T;
     }
     if (action.startsWith("runs_")) {
       this.runDemo ||= new RunDemo(this.getStates);
@@ -507,10 +555,13 @@ export class OperatorDemo {
             states[id]?.attributes.enable_flag ||
               "switch.crop_steering_" + target.prefix + "engine_enabled",
           );
+          const phones = phoneNotifications(states);
           states[id] = {
             entity_id: id,
             state: "ready",
             attributes: {
+              // A new room's descriptor publishes the installation's phone notifications too.
+              ...(phones ? { phone_notifications: clone(phones) } : {}),
               ...(states[id]?.attributes || {}),
               prefix: target.prefix,
               slug: target.slug,

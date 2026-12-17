@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Compass, Search } from "lucide-react";
+import { BellRing, ChevronRight, Compass, Search } from "lucide-react";
 import { RunningVersions } from "@/components/shell";
 import { WhatsNewButton } from "@/components/whats-new";
 import { Button } from "@/components/ui/button";
@@ -198,6 +198,10 @@ function ErrorCodes() {
             controller's regular status summary has none). Look it up here for what it means, what
             happens to watering meanwhile, and what to do.
           </p>
+          <p data-urgent-meaning>
+            The codes marked Urgent are the ones that reach a phone set to Urgent only, under
+            Settings → General → Phone notifications.
+          </p>
         </div>
       </div>
       <div className="error-codes-body">
@@ -235,6 +239,12 @@ function ErrorCodes() {
                   <summary>
                     <code>{entry.code}</code>
                     <span className="error-code-title">{entry.title}</span>
+                    {entry.urgent && (
+                      <Badge variant="outline" className="error-code-urgent">
+                        <BellRing aria-hidden="true" />
+                        Urgent
+                      </Badge>
+                    )}
                     <Badge variant="outline" className={`severity-${entry.severity}`}>
                       {severityLabel[entry.severity]}
                     </Badge>

@@ -99,6 +99,29 @@ describe("workspace response transport", () => {
       { room_id: "room:f1_", zone: 2 },
     );
   });
+  it("sends the phone notification actions to the integration, with no room", async () => {
+    // Settings → Phone notifications, for the whole installation.
+    const callApi = vi.fn().mockResolvedValue({
+      changed_states: [],
+      service_response: { sent: ["notify.mobile_app_pixel_8"], failed: [] },
+    });
+    const client = new HaClient("http://ha.test", "", { callApi, callService: vi.fn() } as never);
+    await client.operator("phone_notifications_save", { level: "urgent" });
+    expect(callApi).toHaveBeenLastCalledWith(
+      "POST",
+      "services/crop_steering/phone_notifications_save?return_response",
+      { level: "urgent" },
+    );
+    expect(await client.operator("phone_test", {})).toEqual({
+      sent: ["notify.mobile_app_pixel_8"],
+      failed: [],
+    });
+    expect(callApi).toHaveBeenLastCalledWith(
+      "POST",
+      "services/crop_steering/phone_test?return_response",
+      {},
+    );
+  });
   it("rejects ordinary acknowledgements and unrecognized operations", async () => {
     const callApi = vi.fn().mockResolvedValue([]),
       callService = vi.fn();
