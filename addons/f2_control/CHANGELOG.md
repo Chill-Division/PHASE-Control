@@ -1,3 +1,7 @@
+# Unreleased
+
+- In a room one valve waters, a zone whose own probe has no reading is now named in the room's status line, which says whose reading the room is watered on, instead of "all zones in band". Coming up and the Today clock follow a zone that has a reading, so they still show the room's next shots.
+
 # 1.12.3
 
 Pair with integration 1.12.3.

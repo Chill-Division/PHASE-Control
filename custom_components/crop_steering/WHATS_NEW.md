@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- In a room one valve waters, the status line now says when a zone has no moisture reading, and Coming up still shows the room's next shots.
+
 ## 1.12.3 - 2026-12-13
 
 - While Auto setpoints is on, the targets it sets are locked on Today's targets, with a note saying why, instead of quietly changing back.

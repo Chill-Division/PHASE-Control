@@ -10,6 +10,30 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **On one valve, a zone with no moisture reading is said, and Coming up keeps the room's shots.**
+  One valve waters every zone in the room, and a zone whose own probe stops reading is left out of
+  the room's reading while the others steer it. The room's status line still said "all zones in
+  band", and Coming up and the Today clock showed nothing ahead, because they followed the first
+  zone, the one without a reading. In one room the first zone's probe stuck at 100% for hours while
+  four maintenance shots went in on the second zone's reading, and Coming up showed only Lights off.
+  The status line now names the zones in band, says which zone has no moisture reading and whose
+  reading the room is watered on, and says it between shots too. Coming up and the Today clock
+  follow the first zone that has a reading.
+
+### 🔧 Technical notes
+
+- Dashboard: `roomLane()` (`overview-parts.tsx`) is a one-valve room's lane, the first zone with a
+  moisture reading, else the first zone. `comingUp()` and `dialZones()` take the room's shots and
+  phase changes from it, so Coming up and the Today clock keep the room's next shot while the first
+  zone's probe is out. `unreadZones()` (`model.ts`) finds a one-valve room's zones whose
+  `safety_status` `vwc` attribute is null while another zone's is a number. `roomStatus()` then
+  names the zones in band in place of the decision's "all zones in band" and adds a sentence on the
+  unread zones, after "Between shots" and "Holding" alike. The tone stays holding, since the room is
+  still steered and Needs you already says the zone's sensor is out. `steeredZones()` is taken out of
+  `underLevels()` for both. No controller, state or entity changes.
+
 ## [1.12.3] - 2026-12-13
 
 Integration and controller **1.12.3**.

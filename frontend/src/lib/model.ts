@@ -1322,13 +1322,19 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   // The controller says "all zones in band" whenever nothing fired, held or went blind this pass,
   // which is also every pass a zone under its level waits out the time between shots.
   const under = underLevels(states, room, now);
-  if (under) return say("holding", under.timed ? "Between shots" : "Holding", under.text);
+  // On one valve, a zone whose own probe is out leaves the room watered on the others' readings, and
+  // the line says so. GT1, 17 Dec 2026: GT1-AT's probe stuck at 100% for hours, and the room said
+  // "all zones in band" beside "GT1-AT: sensor data unavailable".
+  const unread = unreadZones(states, room);
+  const also = (text: string) => (unread ? `${text.replace(/\.?$/, ".")} ${unread.words}` : text);
+  if (under) return say("holding", under.timed ? "Between shots" : "Holding", also(under.text));
+  const said = readable(decision)
+    ? decision!.state.replace(/^Holding\s*[—,-]\s*/, "")
+    : "No decision reported yet.";
   return say(
     "holding",
     "Holding",
-    readable(decision)
-      ? decision!.state.replace(/^Holding\s*[—,-]\s*/, "")
-      : "No decision reported yet.",
+    also(unread && said === "all zones in band" ? `${unread.read} in band` : said),
   );
 }
 
@@ -1357,17 +1363,8 @@ const SHOT_LEVELS: [string, (item: WaitingCondition, n: (value: number) => strin
   ],
 ];
 
-/** Each zone under the moisture level a shot fires at: who, its reading and the level, and when the
- * next shot comes, once the time between shots has passed (`timed`: one does). Null when no zone is
- * under one. GT1, 6 Dec 2026: 13 points under its dryback line, a shot every 30 minutes, and between
- * them the room said "all zones in band". A one-valve room has one reading and one next shot, said
- * once. Under a level with no wait left and no shot, something the controller checks beyond these
- * rules holds it, so no shot is promised. */
-function underLevels(
-  states: States,
-  room: Room,
-  now: number,
-): { text: string; timed: boolean } | null {
+/** The zones the controller steers in a room (its descriptor's active ones), and each one's name. */
+function steeredZones(states: States, room: Room) {
   const config = descriptor(states, room);
   const names = config?.attributes.zone_names as Record<string, unknown> | undefined;
   const name = (id: number) => {
@@ -1380,6 +1377,44 @@ function underLevels(
   const active = Array.isArray(listed)
     ? configured.filter((id) => (listed as unknown[]).includes(id))
     : configured;
+  return { active, name };
+}
+
+/** On one valve, the zones still in the room's reading (`read`, by name) while another's own probe is
+ * out of it, and that in words. The controller then waters the room on their readings
+ * (_group_readings), and its "all zones in band" is of them alone. Each zone's safety status carries
+ * its own reading, null while it is out. Null in any other room, and in one with every zone out,
+ * which is blind and says so itself. */
+function unreadZones(states: States, room: Room): { read: string; words: string } | null {
+  if (!oneValveRoom(states, room)) return null;
+  const { active, name } = steeredZones(states, room);
+  const own = (id: number) =>
+    resolve(states, room, "sensor", `zone_${id}_safety_status`)?.attributes.vwc;
+  const out = active.filter((id) => own(id) === null).map(name);
+  const read = active.filter((id) => typeof own(id) === "number").map(name);
+  if (!out.length || !read.length) return null;
+  const list = (items: string[]) =>
+    items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  return {
+    read: list(read),
+    words:
+      `${list(out)} ${out.length === 1 ? "has" : "have"} no moisture reading, so the room is ` +
+      `watered on ${read.length === 1 ? `${read[0]}'s reading` : "the other zones' readings"}.`,
+  };
+}
+
+/** Each zone under the moisture level a shot fires at: who, its reading and the level, and when the
+ * next shot comes, once the time between shots has passed (`timed`: one does). Null when no zone is
+ * under one. GT1, 6 Dec 2026: 13 points under its dryback line, a shot every 30 minutes, and between
+ * them the room said "all zones in band". A one-valve room has one reading and one next shot, said
+ * once. Under a level with no wait left and no shot, something the controller checks beyond these
+ * rules holds it, so no shot is promised. */
+function underLevels(
+  states: States,
+  room: Room,
+  now: number,
+): { text: string; timed: boolean } | null {
+  const { active, name } = steeredZones(states, room);
   const one = oneValveRoom(states, room);
   const n = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 1 });
   const clock = (at: number) =>

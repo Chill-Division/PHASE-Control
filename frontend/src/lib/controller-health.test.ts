@@ -914,6 +914,28 @@ describe("room status line", () => {
       ]);
       expect(status(old)).toMatchObject({ text: "Holding", detail: "all zones in band" });
     });
+    it("says which zones are in band when one's own probe is out of the room's reading", () => {
+      // GT1, 17 Dec 2026: GT1-AT's probe stuck at 100% for hours left the room watered on GT1-BP's
+      // reading, and its line said "all zones in band" beside "GT1-AT: sensor data unavailable".
+      const own = (vwc: number | null) => [
+        entity("sensor.crop_steering_zone_1_safety_status", "safe", { vwc }),
+        entity("sensor.crop_steering_zone_2_safety_status", "safe", { vwc: 85.1 }),
+      ];
+      const band = [vwc("p2_topup", 84, 85.1)];
+      const words = "GT1-AT has no moisture reading, so the room is watered on GT1-BP's reading.";
+      expect(status(gt1(band, own(null)))).toMatchObject({
+        tone: "holding",
+        text: "Holding",
+        detail: `GT1-BP in band. ${words}`,
+      });
+      // With both zones' own readings in, both are in band.
+      expect(status(gt1(band, own(84.6))).detail).toBe("all zones in band");
+      // Between shots, the line says whose reading the room reads.
+      expect(status(gt1([vwc("p2_topup", 84, 83.9, { in_min: 3 })], own(null)))).toMatchObject({
+        text: "Between shots",
+        detail: `The room reads 83.9%, under the 84% maintenance trigger. The next shot is at ${at(3)}. ${words}`,
+      });
+    });
   });
   it("says a zone without a moisture reading, and whose shots it takes", () => {
     const blind = ["Z2 P2 no moisture reading: watered with Z1's shots"];

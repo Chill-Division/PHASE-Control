@@ -453,13 +453,22 @@ export function NeedsYou({
 }
 
 // ------------------------------------------------------------------ the clock
+/** The lane a one-valve room's day is told by, as its one shot waters every zone: the first zone's,
+ * whose pass decides for them all, unless its own probe is out of the room's reading. The room is then
+ * watered on the others' readings, so it is the first zone with one. GT1, 17 Dec 2026: GT1-AT's probe
+ * stuck at 100% left Coming up with only Lights off and nothing ahead on the clock, while GT1-BP's
+ * card drew the afternoon's shots. */
+export function roomLane(lanes: Lane[]): Lane {
+  return lanes.find((lane) => lane.zone.vwc.value !== null) ?? lanes[0];
+}
 /** Each zone's grow-day for the clock: its phases so far, the rest as projected, its shots, and when
- * it was held for something that needs someone. In a one-valve room (`shared`) the first zone's
- * projection is every zone's: one shot waters them all. */
+ * it was held for something that needs someone. In a one-valve room (`shared`) the room's projection
+ * (roomLane) is every zone's: one shot waters them all. */
 export function dialZones(lanes: Lane[], day: GrowDay, now: number, shared = false): DialZone[] {
+  const told = shared ? roomLane(lanes) : null;
   return lanes.map((lane, index) => {
     const ahead: DialBand[] = [];
-    const room = shared ? lanes[0] : lane;
+    const room = told ?? lane;
     for (const point of room.projection?.points ?? []) {
       if (point.time < now) continue;
       const hour = hoursOf(day, point.time),
@@ -789,12 +798,10 @@ export function controllerShot(
  * projection expects after it (as its chart draws them), and the lights. What the zones do
  * together, at about the same time, is one line. */
 export function comingUp(lanes: Lane[], day: GrowDay, now: number, shared = false): Upcoming[] {
-  // One valve for every zone (`shared`): the first zone's lane is the room's, and its shots and
-  // phase changes are every zone's.
-  const rows =
-    shared && lanes.length > 1
-      ? [{ ...lanes[0], zone: { ...lanes[0].zone, name: "All zones" } }]
-      : lanes;
+  // One valve for every zone (`shared`): the room's lane (roomLane) is every zone's, its shots and
+  // phase changes theirs.
+  const room = shared && lanes.length > 1 ? roomLane(lanes) : null;
+  const rows = room ? [{ ...room, zone: { ...room.zone, name: "All zones" } }] : lanes;
   const items: Upcoming[] = [];
   const merged = new Map<
     string,

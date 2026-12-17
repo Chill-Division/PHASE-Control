@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comingUp } from "../components/overview-parts";
+import { comingUp, dialZones } from "../components/overview-parts";
 import type { Lane } from "../components/day-timeline";
 import type { GrowDay } from "./day-timeline";
 
@@ -13,7 +13,7 @@ const NOW = at(10.87); // 17:52
 /** A zone's lane, as much of it as Coming up reads. */
 function lane(name: string, extra: Partial<Record<keyof Lane, unknown>> = {}): Lane {
   return {
-    zone: { name },
+    zone: { name, vwc: { value: 78.3 } },
     stopped: null,
     target: 78.2,
     p1Shots: 6,
@@ -274,6 +274,32 @@ describe("Coming up", () => {
         .filter((item) => item.who !== "Room")
         .map((item) => [item.time, "All zones", item.text]),
     );
+  });
+  it("takes a one-valve room's shots from a zone whose probe is in its reading", () => {
+    // GT1, 17 Dec 2026: GT1-AT's probe stuck at 100% left the room watered on GT1-BP's reading, and
+    // Coming up, which took GT1-AT's lane for the room's, said only Lights off.
+    const day = { bands: [], shots: [], blocks: [] };
+    const out = lane("GT1-AT", {
+      ...day,
+      zone: { name: "GT1-AT", vwc: { value: null } },
+      next: { at: null, basis: "no-reading" },
+      projection: null,
+    });
+    const lanes = [out, lane("GT1-BP", day)];
+    expect(comingUp(lanes, DAY, NOW, true).map((item) => [item.time, item.who, item.text])).toEqual(
+      comingUp([lane("GT1-BP")], DAY, NOW).map((item) => [
+        item.time,
+        item.who === "Room" ? "Room" : "All zones",
+        item.text,
+      ]),
+    );
+    // The clock draws the shots ahead on every zone's ring, as one shot waters them all.
+    expect(dialZones(lanes, DAY, NOW, true).map((ring) => ring.planned?.length)).toEqual([4, 4]);
+    // With its probe in the room's reading, the first zone's lane is still the room's.
+    const first = lane("GT1-AT", { ...day, projection: { points: [], shots: [] } });
+    expect(
+      dialZones([first, lane("GT1-BP", day)], DAY, NOW, true).map((ring) => ring.planned?.length),
+    ).toEqual([0, 0]);
   });
   it("expects no shot from a zone that is stopped or held", () => {
     // Held, the controller still says what it waits for (here a P2 top-up under its trigger).
