@@ -832,7 +832,8 @@
       ],
       "fixes": [
         "Check the room's lines, fittings and laterals while a shot runs.",
-        "If nothing leaks and it keeps saying so, raise the Leak factor or Leak litres on the Feed → Reservoir page (Leak check), or set the factor to 0 to switch the check off."
+        "If nothing leaks and the shots take what they always have, press Learn again on the Feed → Reservoir page (Leak check). The check forgets what it learned for the room and learns it again from the next three shots.",
+        "If nothing leaks and it keeps saying so, raise the Leak factor or Leak litres there, or set the factor to 0 to switch the check off."
       ]
     },
     {
@@ -842,7 +843,7 @@
       "severity": "critical",
       "urgent": true,
       "meaning": "Two shots in a row took far more from the reservoir than this room's shots usually do (CS-708). Water is probably escaping, and each shot would lose more of the feed.",
-      "watering": "Only rescue shots run in the room. A zone that reads at or under its rescue level gets its shot in any phase. In daylight, a zone left without water for its watchdog hours gets the watchdog's. A zone without a probe reading keeps its timer shots, and a test shot asked for by hand runs too. Better some water, even leaking, than plants left to dry out. The hold stays until the room's watering is switched off (Watching only), or the room is. Then watering can go back on. Unticking the hold, or switching the leak check off, ends it too. Meanwhile the room's line reads Not watering, with Switch watering off…, and Needs you lists the zones that are waiting.",
+      "watering": "Only rescue shots run in the room. A zone that reads at or under its rescue level gets its shot in any phase. In daylight, a zone left without water for its watchdog hours gets the watchdog's. A zone without a probe reading keeps its timer shots, and a test shot asked for by hand runs too. Better some water, even leaking, than plants left to dry out. The hold stays until the room's watering is switched off (Watching only), or the room is. Then watering can go back on. Learn again, unticking the hold or switching the leak check off ends it too. Meanwhile the room's line reads Not watering, with Switch watering off…, and Needs you lists the zones that are waiting.",
       "causes": [
         "A line burst, or a fitting came loose.",
         "A lateral or a dripper came off its clip or out of its pot, so the water runs to waste.",
@@ -852,7 +853,29 @@
       "fixes": [
         "Find the leak and fix it. Check the lines, fittings and laterals.",
         "Then switch the room's watering off (Watching only) and back to Steering. That ends the hold, and the count of leaky shots starts again.",
+        "If nothing leaks and the shots take what they always have, press Learn again on the Feed → Reservoir page (Leak check) instead. That ends the hold, and the check learns again from the next three shots what the room's shots take.",
         "For a room that should only be warned, untick Hold watering at the second leaky shot in a row on the Feed → Reservoir page (Leak check)."
+      ]
+    },
+    {
+      "code": "CS-710",
+      "title": "A shot took almost nothing from the reservoir",
+      "source": "notification",
+      "severity": "warning",
+      "urgent": true,
+      "meaning": "Once the reservoir's level had settled after a shot, the shot had taken it down a third as far as this room's shots usually do for their litres, or less. It was also at least the Leak litres (10 L by default) and 2% of the reservoir short of that. Its water most likely didn't reach the plants. A level that reads that way is read again a minute later first, so a level sensor slow to show the drop is no dry shot. A shot like that teaches the leak check nothing, so what it learned for the room stays as it was.",
+      "watering": "Carries on. A shot that takes what is usual takes this down.",
+      "causes": [
+        "The pump lost its prime, after the reservoir ran dry or with air in its line.",
+        "A valve didn't open, or a tap on the line is closed.",
+        "A filter or the pump's intake is blocked.",
+        "The level sensor stopped following the water, twice in a row.",
+        "The room's shots take less from the reservoir than they did, after a change to its drippers or plants."
+      ],
+      "fixes": [
+        "Check that water comes out of the drippers while a shot runs, and prime the pump if it has lost its prime.",
+        "Check the valves, taps and filters on the line.",
+        "If the plants are getting their water, press Learn again on the Feed → Reservoir page (Leak check), so the check learns what the room's shots take now."
       ]
     },
     {

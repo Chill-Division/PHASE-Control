@@ -401,7 +401,7 @@ PER_PLANT = "Per plant"
 # integration sends because the app can't report its own stop. Every other code is routine.
 URGENT_CODES = frozenset({
     "CS-201", "CS-202", "CS-203", "CS-204", "CS-207", "CS-301", "CS-308", "CS-704", "CS-708", "CS-709",
-    "CS-801", "CS-802",
+    "CS-710", "CS-801", "CS-802",
 })
 # A problem reaches a phone once, tagged phase-<key> to match its notification's f2_<key>, and a later
 # push with that tag replaces the earlier one. An urgent problem comes again this often while its cause
@@ -728,6 +728,19 @@ DRAW_MIN_L = 2.0  # what a shot (or shots in a row) must give to be judged on th
 # it takes this many times its usual and at least this many litres more; watering holds at the second.
 LEAK_FACTOR, LEAK_MIN_L = 3.0, 10.0
 LEAK_NOISE_PCT = 2.0  # ...and more than this many points of the level over its usual: a level's wobble
+# A shot that takes almost nothing from the reservoir, this share of what this room's shots usually take
+# for their litres or less, and the leak litres (and LEAK_NOISE_PCT) short of it or more, is dry: its
+# water most likely didn't reach the plants. A pump that lost its prime, a valve that didn't open or a
+# blocked filter does that. GR1, 17 Dec 2026: the reservoir ran dry at 07:18, and the 13 ramp shots after
+# its refill took nothing from it while every probe kept drying. Each taught the check that GR1's shots
+# take less, until it held a sixth of what they take, and the next two normal shots read as a leak. A dry
+# shot is said at once (CS-710), and it teaches nothing. Neither does one that takes this share or less but
+# is within the margin of it, a small shot on a level that wobbles, which nothing says.
+DRY_SHARE = 1 / 3
+# Under this many litres from the reservoir for each litre of shots, a usual can't be what a room's shots
+# take: it most likely came from dry shots, learned before they taught nothing. Forgotten once
+# (_draw_plausible), and the check learns it again.
+DRAW_PLAUSIBLE_L = 0.5
 # Why a shot waits while two shots in a row took far more from the reservoir than usual. Still run: the
 # shots a plan hold never stops (PLAN_HOLD_EXEMPT: the rescues and a test shot), and any shot for a zone
 # at or under its rescue level, or whose watchdog is due (_leak_block). Better to try and get some water
@@ -827,9 +840,14 @@ def fresh_batch():
         "draw_pct_per_l": None,
         "draw_n": 0,
         "leaky": 0,  # shots in a row that took far more than usual (CS-708 at the first)
+        "dry": 0,  # shots in a row that took almost nothing (CS-710 at the first)
         # Watering held for a leak, from the second such shot (CS-709): when, and what it took. None
         # while not held. Switching the room's watering off clears it.
         "leak_hold": None,
+        # The room's Relearn Leak Check press last dealt with (_draw_relearn), and whether a usual
+        # learned before dry shots taught nothing has had its one check (_draw_plausible).
+        "draw_relearned": None,
+        "draw_checked": False,
     }
 
 
@@ -838,7 +856,8 @@ def restore_batch(saved):
     batch = fresh_batch()
     if not isinstance(saved, dict):
         return batch
-    kinds = {"step": str, "index": int, "dosed": dict, "low_seen": int, "armed": bool, "draw_n": int, "leaky": int}
+    kinds = {"step": str, "index": int, "dosed": dict, "low_seen": int, "armed": bool, "draw_n": int, "leaky": int,
+             "dry": int, "draw_checked": bool}
     for key, default in batch.items():
         value = saved.get(key, default)
         wanted = kinds.get(key)
@@ -848,7 +867,9 @@ def restore_batch(saved):
             type(value) in (int, float) and math.isfinite(value) and (value > 0 or key == "start_pct")
         ):
             continue
-        if key in ("fill_end", "reminded_at", "away", "app_stopped") and value is not None and not isinstance(value, str):
+        if key in ("fill_end", "reminded_at", "away", "app_stopped", "draw_relearned") and value is not None and not isinstance(
+            value, str
+        ):
             continue
         if key in ("plan", "last", "interrupted", "switches", "leak_hold") and value is not None and not isinstance(
             value, dict
@@ -3039,6 +3060,7 @@ class Controller:
         pending = getattr(room, "_draw", None)
         if pending and (now - (pending["closed"] or pending["at"])).total_seconds() < DRAW_STALE_S:
             pending.pop("after", None)  # this shot joins it: a reading taken before it says nothing now
+            pending.pop("first", None)
             return
         room._draw = None
         if self._tank_shared(room):  # another room's shots would count as this one's
@@ -3071,10 +3093,11 @@ class Controller:
     def _draw_judge(self, room, now):
         """How far the shot (or shots in a row) took the reservoir's level down, once it has settled,
         against how far this room's shots usually take it for their litres: far further is leaky
-        (_leaky_shot), anything else teaches the usual (_normal_draw). The first DRAW_LEARN_SHOTS only
-        teach it. One that reads leaky is read again a pass later and judged on the fuller of the two
-        readings, so one bad echo is no leak. Nothing is judged with the room's leak check off, across a
-        refill, when the level rose, or on a shot too small to show."""
+        (_leaky_shot), almost nothing is dry (_dry_shot), anything else teaches the usual (_normal_draw).
+        The first DRAW_LEARN_SHOTS only teach it. One that reads leaky or dry is read again a pass later.
+        A leak is judged on the fuller of the two readings, so one bad echo is no leak, and a dry shot on
+        the emptier, so a level slow to show the drop is no dry shot. Nothing is judged with the room's
+        leak check off, across a refill, when the level rose, or on a shot too small to show."""
         pending = getattr(room, "_draw", None)
         if not pending:
             return
@@ -3085,42 +3108,67 @@ class Controller:
             return
         batch = room.batch
         plan = (getattr(room, "_res", None) or {}).get("plan") or _leak_settings({})
-        refilled, after = _when(batch.get("started")), self._reservoir_pct_now(room)
-        if (plan["leak_factor"] <= 0 or batch.get("step") != "idle" or after is None
+        refilled, reading = _when(batch.get("started")), self._reservoir_pct_now(room)
+        if (plan["leak_factor"] <= 0 or batch.get("step") != "idle" or reading is None
                 or (refilled is not None and refilled >= pending["at"]) or pending["litres"] < DRAW_MIN_L):
             room._draw = None
             return
-        after = max(after, pending.get("after", after))  # read twice: the fuller reading
-        took, litres = pending["before"] - after, pending["litres"]  # points of the level, litres of shots
-        if took < 0:  # the level rose: water went in, by hand or otherwise
-            room._draw = None
-            return
+        litres, before, first = pending["litres"], pending["before"], pending.get("after")
         per_l, per_pct = self._usual_draw(batch), batch.get("litres_per_pct")
         usual = litres * per_l if per_l else None
-        # The litres over the usual a leak must take, in points: by what 1% holds once a refill has shown
-        # it, else as this room's own shots take the level down.
-        over = plan["leak_min_l"] / per_pct if per_pct else plan["leak_min_l"] * (per_l or 0.0)
-        leaky = (usual is not None and took >= usual * plan["leak_factor"]
-                 and took - usual >= max(over, LEAK_NOISE_PCT))
-        if leaky and "after" not in pending:
-            pending["after"] = after  # read again next pass
-            return
+        # The litres over the usual a leak must take, or under it a dry shot must fall, in points: by what
+        # 1% holds once a refill has shown it, else as this room's own shots take the level down.
+        margin = max(plan["leak_min_l"] / per_pct if per_pct else plan["leak_min_l"] * (per_l or 0.0),
+                     LEAK_NOISE_PCT)
+
+        def leaky(took):  # points of the level
+            return usual is not None and took >= usual * plan["leak_factor"] and took - usual >= margin
+
+        def low(took):  # a dry shot's share or less: it teaches nothing, whatever the margin
+            return usual is not None and took <= usual * DRY_SHARE
+
+        if first is None:
+            took = before - reading
+            if took < 0:  # the level rose: water went in, by hand or otherwise
+                room._draw = None
+                return
+            verdict = "leaky" if leaky(took) else "low" if low(took) else None
+            if verdict:  # read again next pass
+                pending["after"], pending["first"] = reading, verdict
+                return
+        else:  # read twice
+            if before - max(first, reading) < 0:
+                room._draw = None
+                return
+            if pending.get("first", "leaky") == "leaky":  # by the fuller reading
+                took = before - max(first, reading)
+                verdict = "leaky" if leaky(took) else None
+            else:  # by the emptier
+                took = before - min(first, reading)
+                verdict = "low" if low(took) else None
         room._draw = None
         what = {"litres": litres, "shots": pending.get("shots", 1), "took": took, "usual": usual,
                 "per_pct": per_pct}
-        if leaky:
+        if verdict == "leaky":
             self._leaky_shot(room, now, what, plan)
+        elif verdict == "low":
+            # Dry once it is the margin short too. Within it, a small shot on a level that wobbles: said
+            # by no one, and still taught nothing, as it would pull the usual down.
+            if usual - took >= margin:
+                self._dry_shot(room, what)
         else:
             self._normal_draw(room, what)
         self._save_state()
 
     def _normal_draw(self, room, what):
-        """A shot that took what this room's shots usually do: it ends a leak warning, and teaches the
-        usual, unless watering is held for a leak (only a rescue or a test runs then)."""
+        """A shot that took what this room's shots usually do: it ends a leak warning or a dry-shot
+        warning, and teaches the usual, unless watering is held for a leak (only a rescue or a test runs
+        then)."""
         batch = room.batch
-        if batch.get("leaky"):
-            batch["leaky"] = 0
+        if batch.get("leaky") or batch.get("dry"):
+            batch["leaky"] = batch["dry"] = 0
             self._resolve_alert(f"leak_{room.slug}")
+            self._resolve_alert(f"dry_{room.slug}")
             self._say(room, None, f"the reservoir's drop is back to normal: {self._leak_words(what)}")
         if batch.get("leak_hold"):
             return
@@ -3136,8 +3184,12 @@ class Controller:
 
     def _leaky_shot(self, room, now, what, plan):
         """A shot that took far more from the reservoir than usual: said at the first (CS-708), and at the
-        second in a row watering is held (CS-709), when the room's leak check holds (its default)."""
+        second in a row watering is held (CS-709), when the room's leak check holds (its default). Water
+        left the reservoir, so a dry-shot warning ends."""
         batch = room.batch
+        if batch.get("dry"):
+            batch["dry"] = 0
+            self._resolve_alert(f"dry_{room.slug}")
         batch["leaky"] = (batch.get("leaky") or 0) + 1
         self._say(room, None, f"leak warning: {self._leak_words(what)}")
         if batch["leaky"] >= 2 and plan["leak_hold"]:
@@ -3158,6 +3210,99 @@ class Controller:
                else "Watering carries on, because this room's leak check is set not to hold it."),
             room=room,
         )
+
+    def _dry_shot(self, room, what):
+        """A shot that took almost nothing from the reservoir (DRY_SHARE): its water most likely didn't
+        reach the plants. Said at once (CS-710), with each one after it as the notification's repeat
+        allows, until a shot takes what is usual. It teaches nothing and holds nothing. If the shots
+        water the plants after all, Learn again (_draw_relearn) teaches the check what they take now. A
+        leak warning ends, its leaky shots no longer in a row."""
+        batch = room.batch
+        batch["dry"] = (batch.get("dry") or 0) + 1
+        if batch.get("leaky"):
+            batch["leaky"] = 0
+            self._resolve_alert(f"leak_{room.slug}")
+        self._say(room, None, f"dry shot: {self._leak_words(what)}")
+        self._alert(
+            f"dry_{room.slug}",
+            "CS-710",
+            "a shot took almost nothing from the reservoir",
+            f"{self._leak_words(what, start=True)}, so its water most likely didn't reach the plants. Check the "
+            "pump, which may have lost its prime if the reservoir ran dry, and that the valves open and water "
+            "comes out of the drippers. If the plants are getting their water, the room's shots now take less "
+            "from the reservoir than before. Press Learn again under Feed → Reservoir → Leak check, and the "
+            "check learns what they take now.",
+            room=room,
+        )
+
+    def _draw_relearn(self, room, now):
+        """A new press of the room's Relearn Leak Check button (the dashboard's Learn again): the check
+        forgets how far this room's shots usually take the reservoir down (_draw_forget), and the next
+        DRAW_LEARN_SHOTS teach it again. The press is kept with the room's batch record, so a restart
+        never takes an old one for new, and one older than RELEARN_REQUEST_S when first seen is noted, not
+        acted on. It waters nothing."""
+        entity = f"button.crop_steering_{room.prefix}relearn_leak_check"
+        pressed = ha_get(entity)[0]
+        batch = room.batch
+        if pressed in (None, "", "unknown", "unavailable") or pressed == batch.get("draw_relearned"):
+            return
+        batch["draw_relearned"] = pressed
+        at = _local(pressed)
+        if at is None or abs((now - at).total_seconds()) > RELEARN_REQUEST_S:
+            self._say(room, None, f"Relearn Leak Check pressed at {pressed[:16]} was not acted on: too long ago")
+            self._save_state()
+            return
+        who = self._who_changed(entity, pressed, at - timedelta(minutes=1))
+        usual, per_pct = self._usual_draw(batch), batch.get("litres_per_pct")
+        if usual is None:
+            forgot = "It had learned nothing yet."
+        elif per_pct:
+            forgot = (f"It forgot that this room's shots take about {usual * per_pct:.2f} L from the reservoir "
+                      "for each litre they give.")
+        else:
+            forgot = (f"It forgot that this room's shots take its level down about {usual:.2f}% for each litre "
+                      "they give.")
+        self._draw_forget(room, f"{who or 'Someone'} asked the leak check to learn again. {forgot}")
+
+    def _draw_plausible(self, room):
+        """Once for each room's batch record: a usual under DRAW_PLAUSIBLE_L litres from the reservoir for
+        each litre of shots is forgotten (_draw_forget). Dry shots most likely taught it, before they
+        taught nothing. GR1's was 0.24 L on 18 Dec 2026, where its shots take about 1.45 L."""
+        batch = room.batch
+        if batch.get("draw_checked"):
+            return
+        batch["draw_checked"] = True
+        usual, per_pct = self._usual_draw(batch), batch.get("litres_per_pct")
+        if usual is not None and per_pct and usual * per_pct < DRAW_PLAUSIBLE_L:
+            self._draw_forget(
+                room,
+                f"The leak check had learned that this room's shots take only {usual * per_pct:.2f} L from the "
+                "reservoir for each litre they give. Under half a litre, that most likely came from shots that "
+                "gave no water, so it learns again.",
+            )
+        else:
+            self._save_state()
+
+    def _draw_forget(self, room, said):
+        """The leak check forgets the room's usual, and the next DRAW_LEARN_SHOTS shots teach it again,
+        none judged until then. Its warnings go, and so does a leak hold: what they were judged by is
+        gone. A shot waiting to be judged is judged as the first of the new ones."""
+        batch = room.batch
+        held = bool(batch.get("leak_hold"))
+        batch.update(draw_pct_per_l=None, draw_n=0, leaky=0, dry=0, leak_hold=None)
+        self._save_state()
+        self._leak_alerts_down(room, (f"leak_hold_{room.slug}", f"leak_{room.slug}", f"dry_{room.slug}"))
+        self._say(room, None, f"{said} The next {DRAW_LEARN_SHOTS} shots teach it again, and none is judged "
+                  "until then." + (" Watering is no longer held." if held else ""))
+
+    def _leak_alerts_down(self, room, keys):
+        """Take the leak check's notifications `keys` down, and their copies on the phones, also those up
+        since before a restart, which _resolve_alert doesn't know of."""
+        for key in keys:
+            self._alerted.pop(key, None)
+            self._alert_codes.pop(key, None)
+            ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
+            self._phone_clear(key, room)
 
     @staticmethod
     def _leak_words(what, start=False):
@@ -3194,7 +3339,9 @@ class Controller:
             + " Water is probably escaping, from a burst line, a loose fitting or a lateral off its clip, so "
             "only rescue shots run in this room: for a zone at its rescue level, the watchdog's for a zone "
             "left dry too long, and a zone without a probe reading on its timer. Fix the leak, then switch "
-            "the room's watering off (Watching only) and back on to carry on.",
+            "the room's watering off (Watching only) and back on to carry on. If nothing is leaking and the "
+            "shots take what they always have, press Learn again under Feed → Reservoir → Leak check. That "
+            "ends the hold, and the check learns again what this room's shots take.",
             room=room,
         )
 
@@ -3251,11 +3398,7 @@ class Controller:
             why = "the room's leak check was set not to hold"
         batch.update(leak_hold=None, leaky=0)
         self._save_state()
-        for key in (f"leak_hold_{room.slug}", f"leak_{room.slug}"):  # up since before a restart, too
-            self._alerted.pop(key, None)
-            self._alert_codes.pop(key, None)
-            ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
-            self._phone_clear(key, room)
+        self._leak_alerts_down(room, (f"leak_hold_{room.slug}", f"leak_{room.slug}"))
         self._say(room, None, f"leak hold cleared: {why}")
 
     def _refill_cannot(self, room):
@@ -3343,6 +3486,8 @@ class Controller:
             )
         room._res = self._reservoir_reading(room, res) if res is not None else None
         try:  # the leak check must never stop a refill's next step
+            self._draw_plausible(room)
+            self._draw_relearn(room, now)
             self._draw_judge(room, now)
             self._leak_hold_cleared(room)
         except Exception as e:
@@ -4818,9 +4963,9 @@ class Controller:
     def _phone_cause(self, rec):
         """Whether an urgent problem's cause still holds, for its hourly reminder, as True or False. None
         for CS-207, which is raised every pass while it lasts, so its reminder comes as it is raised.
-        A hold is checked by whether it is still in place. CS-301 is raised once a fault, CS-708 once a
-        shot and CS-709 as the hold starts or holds a shot, and CS-202, CS-203, CS-204 and CS-704 only
-        as a shot comes due, so their callers can be quiet for hours while the cause lasts."""
+        A hold is checked by whether it is still in place. CS-301 is raised once a fault, CS-708 and
+        CS-710 once a shot and CS-709 as the hold starts or holds a shot, and CS-202, CS-203, CS-204 and
+        CS-704 only as a shot comes due, so their callers can be quiet for hours while the cause lasts."""
         room, zone, code = rec.get("room"), rec.get("zone"), rec["code"]
         if room is None:
             return None
@@ -4848,6 +4993,8 @@ class Controller:
             return bool(batch.get("leaky")) and not batch.get("leak_hold")
         if code == "CS-709":  # the leak hold, until watering is switched off or the check set not to hold
             return bool(batch.get("leak_hold"))
+        if code == "CS-710":  # the dry-shot warning, until a shot takes what is usual
+            return bool(batch.get("dry"))
         return None
 
     def _phone_clear(self, key, room=None, sent=False):

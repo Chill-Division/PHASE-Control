@@ -248,7 +248,8 @@ ROUTINE_HOLD = re.compile(
     r"|waiting for a reservoir refill: )"
 )
 LEAK_WORDS = ("Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch "
-              "watering off and back on to carry on. Until then, only rescue shots run.")
+              "watering off and back on to carry on. If nothing is leaking, Learn again on Feed → Reservoir "
+              "ends the hold. Until then, only rescue shots run.")
 RECIRC_WORDS = "A shot would only go back into the reservoir. Switch it off, and watering carries on by itself."
 SEVERITY_RANK = {"critical": 0, "warning": 1, "info": 2}
 

@@ -2557,7 +2557,7 @@ try {
     assert.equal(await found.getAttribute("open"), "", "A code typed in full opens by itself");
     await expectVisible(found.getByText("Likely causes", { exact: true }));
     await expectVisible(found.getByText(/No plant in the cube/));
-    await search.fill("nothing like this");
+    await search.fill("zebra crossing");  // words no code uses (every word must be found)
     await expectVisible(page.getByText(/No code matches/));
     await page.goto(`${base}/dashboard.html?demo&room=room:#/help?code=CS-605`, {
       waitUntil: "networkidle",
