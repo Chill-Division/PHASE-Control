@@ -437,13 +437,15 @@
       "title": "Setting outside the engine's range",
       "source": "notification",
       "severity": "warning",
-      "meaning": "A setting accepts a wider range than the engine will use, and it is set outside the engine's range. The notification names the setting, its value and the range. A check that compares two settings (a minimum above its maximum) names both.",
+      "meaning": "A setting is set outside the range the engine uses. Each setting's box takes no more than that range, so the value was saved before its range changed, or set some other way. The notification names the setting, its value and the range. A check that compares two settings (a minimum above its maximum) names both.",
       "watering": "Carries on, using the nearest value inside the range.",
       "causes": [
-        "The setting was set to an extreme value, for example a Latest first shot of 300 minutes, where the engine allows up to 240."
+        "A value saved before its setting's range changed, for example a Maximum EC under 3, from before its box started at 3.",
+        "A value written by an automation or a script instead of the setting's box.",
+        "Minimum P1 shots set above Maximum P1 shots."
       ],
       "fixes": [
-        "Set it inside the range shown. The notification then stops.",
+        "Set it inside the range shown. The notification then stops coming back. Dismiss the one on screen.",
         "Where two settings are compared, change either one."
       ]
     },

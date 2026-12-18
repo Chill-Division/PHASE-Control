@@ -2393,9 +2393,10 @@ class Controller:
                 "CS-401",
                 "setting outside the engine's range",
                 "A setting is outside what the engine accepts, so the engine uses the nearest "
-                "allowed value instead. The setting itself accepts a wider range than the engine "
-                "does. Set it inside the range shown to clear this. Where the detail compares two "
-                "settings (a minimum above its maximum), change either one."
+                "allowed value instead. Each setting's box takes no more than the engine does, so "
+                "this value was saved before its range changed, or set some other way. Set it "
+                "inside the range shown, then dismiss this. Where the detail compares two settings "
+                "(a minimum above its maximum), change either one."
                 f"\n\nDetail: {w}",
                 room=room,
                 zone=zone,
