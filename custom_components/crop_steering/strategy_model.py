@@ -32,27 +32,27 @@ PARAMETERS = REQUIRED_PARAMETERS + (
     "maximum_ec",
     "watchdog_hours",
 )
-# Canonical strategy keys mapped to the engine's validate_params limits.
-# Existing HA entities retain their historical ranges; only new plans intersect these.
+# Canonical strategy keys mapped to the engine's validate_params limits. Each takes at least what
+# its Home Assistant setting accepts, so a plan's range is the setting's own.
 ENGINE_BOUNDS = {
     "p1_target_vwc": MOISTURE_RANGES["p1_target_vwc"],
     "p2_vwc_threshold": MOISTURE_RANGES["p2_vwc_threshold"],
-    "ec_target_p0": (0.5, 9.0),
-    "ec_target_p1": (0.5, 9.0),
-    "ec_target_p2": (0.5, 9.0),
-    "dryback_target": (2.0, 60.0),
+    "ec_target_p0": (0.5, 20.0),
+    "ec_target_p1": (0.5, 20.0),
+    "ec_target_p2": (0.5, 20.0),
+    "dryback_target": (2.0, 80.0),
     "p3_emergency_vwc_threshold": MOISTURE_RANGES["p3_emergency_vwc_threshold"],
     "field_capacity": MOISTURE_RANGES["field_capacity"],
-    "maximum_ec": (3.0, 15.0),
+    "maximum_ec": (3.0, 20.0),
     "watchdog_hours": (0.0, 12.0),
-    "p2_shot_size": (0.5, 20.0),
-    "p1_initial_shot_size": (0.5, 15.0),
-    "p1_shot_size_increment": (0.0, 5.0),
+    "p2_shot_size": (0.5, 30.0),
+    "p1_initial_shot_size": (0.1, 20.0),
+    "p1_shot_size_increment": (0.0, 10.0),
     "p1_maximum_shots": (1.0, 40.0),
     "p1_time_between_shots": (1.0, 120.0),
-    "p0_maximum_wait_time": (5.0, 240.0),
-    "p3_emergency_shot_size": (0.5, 15.0),
-    "max_daily_volume": (10.0, 2000.0),
+    "p0_maximum_wait_time": (5.0, 600.0),
+    "p3_emergency_shot_size": (0.1, 15.0),
+    "max_daily_volume": (0.0, 2000.0),
 }
 MODE_KEYS = {
     "dryback_target": ("vegetative_dryback_target", "generative_dryback_target"),

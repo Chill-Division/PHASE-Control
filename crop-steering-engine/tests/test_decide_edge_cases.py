@@ -571,11 +571,11 @@ def test_ec_adjust_tiers():
 
 
 # ---------------------------------------------------------------------------
-# validate_params — clamping incl. the 12.2-EC fat-finger + extended bounds
+# validate_params, clamping a value outside what its setting takes
 # ---------------------------------------------------------------------------
-def test_validate_ec_fat_finger():
-    vp, w = validate_params(P(ec_target_p2=12.2, max_ec=9))
-    assert vp.ec_target_p2 == 9.0 and len(w) >= 1
+def test_validate_ec_target_over_its_range():
+    vp, w = validate_params(P(ec_target_p2=22.2, max_ec=9))
+    assert vp.ec_target_p2 == 20.0 and len(w) >= 1
     vp2, w2 = validate_params(P())
     assert w2 == []
 
@@ -584,21 +584,21 @@ def test_validate_extended_clamps():
     vp, w = validate_params(
         P(
             p2_shot_size=50,
-            p1_initial=0.1,
-            p1_incr=9,
+            p1_initial=0.05,
+            p1_incr=12,
             p1_time_between_min=999,
             p0_max_wait_min=1,
             p3_emergency_shot=99,
-            max_daily_volume=5,
+            max_daily_volume=2500,
         )
     )
-    assert vp.p2_shot_size == 20.0
-    assert vp.p1_initial == 0.5
-    assert vp.p1_incr == 5.0
+    assert vp.p2_shot_size == 30.0
+    assert vp.p1_initial == 0.1
+    assert vp.p1_incr == 10.0
     assert vp.p1_time_between_min == 120.0
     assert vp.p0_max_wait_min == 5.0
     assert vp.p3_emergency_shot == 15.0
-    assert vp.max_daily_volume == 10.0
+    assert vp.max_daily_volume == 2000.0
     assert len(w) == 7
 
 

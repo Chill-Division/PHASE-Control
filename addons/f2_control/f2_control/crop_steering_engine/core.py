@@ -718,9 +718,14 @@ def detect_vmax(wetup_vwc, min_points=4, plateau_delta=0.6, plateau_runs=2):
     return round(vmax, 1), round(max(0.0, min(1.0, conf)), 2)
 
 
-# clamp ranges for config validation (the 12.2-EC fat-finger class). (lo, hi) per field.
-# The four moisture levels take exactly the range their Home Assistant setting accepts, so the
-# engine never clips a value the setting took. Their tops are 100: what bounds the water is the
+# clamp ranges for config validation, (lo, hi) per field. Each takes the whole range its Home
+# Assistant setting accepts, so the engine never clips a value the setting took (a Maximum EC of 20
+# once ran as 15, with CS-401 saying so). What the clamp still catches is a value the setting never
+# took, one saved before its range changed or written some other way.
+# Maximum EC keeps its floor of 3, and its setting starts there too. Set under the feed's EC, it
+# would hold every shot, rescue and watchdog included, while the substrate EC sat between the two
+# (PRIORITY 1 in decide), and for good under a probe that reads low.
+# The four moisture levels take exactly their setting's range. Their tops are 100: what bounds the
 # order between them (the ramp stops at field capacity; the P2 trigger stays at least 1 point
 # under the peak and 3 over the rescue level), not a fixed number. A probe reads on its own scale
 # (a THC-S in coco peaks in the 80s; Athena's examples put field capacity at 50% and a saturated
@@ -728,14 +733,14 @@ def detect_vmax(wetup_vwc, min_points=4, plateau_delta=0.6, plateau_runs=2):
 # where they were, so a room steering low (a peak of 20, a trigger of 15) waters as set.
 _PARAM_BOUNDS = {
     "p1_target": (20.0, 100.0), "p2_threshold": (10.0, 100.0),
-    "ec_target_p0": (0.5, 9.0), "ec_target_p1": (0.5, 9.0), "ec_target_p2": (0.5, 9.0),
-    "dryback_target": (2.0, 60.0), "p3_emergency_floor": (10.0, 65.0),
-    "field_capacity": (40.0, 100.0), "max_ec": (3.0, 15.0), "watchdog_hours": (0.0, 12.0),
-    "p2_shot_size": (0.5, 20.0), "p1_initial": (0.5, 15.0), "p1_incr": (0.0, 5.0),
+    "ec_target_p0": (0.5, 20.0), "ec_target_p1": (0.5, 20.0), "ec_target_p2": (0.5, 20.0),
+    "dryback_target": (2.0, 80.0), "p3_emergency_floor": (10.0, 65.0),
+    "field_capacity": (40.0, 100.0), "max_ec": (3.0, 20.0), "watchdog_hours": (0.0, 12.0),
+    "p2_shot_size": (0.5, 30.0), "p1_initial": (0.1, 20.0), "p1_incr": (0.0, 10.0),
     "p1_max_shots": (1.0, 40.0), "p1_time_between_min": (1.0, 120.0),
     "p2_time_between_min": (0.0, 120.0), "p3_time_between_min": (0.0, 120.0),
-    "p0_max_wait_min": (5.0, 240.0), "p3_emergency_shot": (0.5, 15.0),
-    "max_daily_volume": (10.0, 2000.0), "additional_dryback": (1.0, 40.0),
+    "p0_max_wait_min": (5.0, 600.0), "p3_emergency_shot": (0.1, 15.0),
+    "max_daily_volume": (0.0, 2000.0), "additional_dryback": (1.0, 40.0),
     "p1_additional_runoff": (0.0, 25.0),
 }
 

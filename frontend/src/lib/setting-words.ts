@@ -491,29 +491,30 @@ export function settingWords(param: string): SettingWords | undefined {
 }
 
 /** The range the controller uses for each setting, by the engine's own name: crop-steering-engine
- * core.py `_PARAM_BOUNDS`, which setting-words.test.ts holds this to. Home Assistant's box can take
- * more. A value outside this range is used as its nearest end, and CS-401 says so. */
+ * core.py `_PARAM_BOUNDS`, which setting-words.test.ts holds this to. Each takes at least what the
+ * setting's box in Home Assistant takes. A value outside it is used as its nearest end, and CS-401
+ * says so. */
 export const CONTROLLER_RANGE: Record<string, readonly [number, number]> = {
   p1_target: [20, 100],
   p2_threshold: [10, 100],
-  ec_target_p0: [0.5, 9],
-  ec_target_p1: [0.5, 9],
-  ec_target_p2: [0.5, 9],
-  dryback_target: [2, 60],
+  ec_target_p0: [0.5, 20],
+  ec_target_p1: [0.5, 20],
+  ec_target_p2: [0.5, 20],
+  dryback_target: [2, 80],
   p3_emergency_floor: [10, 65],
   field_capacity: [40, 100],
-  max_ec: [3, 15],
+  max_ec: [3, 20],
   watchdog_hours: [0, 12],
-  p2_shot_size: [0.5, 20],
-  p1_initial: [0.5, 15],
-  p1_incr: [0, 5],
+  p2_shot_size: [0.5, 30],
+  p1_initial: [0.1, 20],
+  p1_incr: [0, 10],
   p1_max_shots: [1, 40],
   p1_time_between_min: [1, 120],
   p2_time_between_min: [0, 120],
   p3_time_between_min: [0, 120],
-  p0_max_wait_min: [5, 240],
-  p3_emergency_shot: [0.5, 15],
-  max_daily_volume: [10, 2000],
+  p0_max_wait_min: [5, 600],
+  p3_emergency_shot: [0.1, 15],
+  max_daily_volume: [0, 2000],
   additional_dryback: [1, 40],
   p1_additional_runoff: [0, 25],
 };
@@ -543,8 +544,8 @@ export const ENGINE_NAME: Record<string, string> = {
   p1_additional_runoff: "p1_additional_runoff",
 };
 
-/** What a setting's box takes, and the narrower range the controller uses where it has one, for the
- * "?" beside the field. "30-600 min · step 15. The controller uses at most 240 min." */
+/** What a setting's box takes, and the narrower range the controller uses should it have one, for
+ * the "?" beside the field. "1-900 min · step 15. The controller uses 5-600 min." */
 export function limitsText(
   param: string,
   field: { min: number; max: number; step: number; unit: string },

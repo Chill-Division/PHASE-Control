@@ -169,20 +169,20 @@ describe("setting words", () => {
       step,
       unit,
     });
-    expect(limitsText("p0_maximum_wait_time", field(30, 600, 15, "min"))).toBe(
-      "30-600 min · step 15. The controller uses at most 240 min.",
+    expect(limitsText("p0_maximum_wait_time", field(1, 900, 15, "min"))).toBe(
+      "1-900 min · step 15. The controller uses 5-600 min.",
     );
-    expect(limitsText("max_daily_volume", field(0, 200, 0.5, "L"))).toBe(
-      "0-200 L · step 0.5. The controller uses at least 10 L.",
+    expect(limitsText("max_daily_volume", field(0, 5000, 0.5, "L"))).toBe(
+      "0-5000 L · step 0.5. The controller uses at most 2000 L.",
     );
     expect(limitsText("maximum_ec", field(1, 20, 0.1, "mS/cm"))).toBe(
-      "1-20 mS/cm · step 0.1. The controller uses 3-15 mS/cm.",
+      "1-20 mS/cm · step 0.1. The controller uses at least 3 mS/cm.",
     );
-    expect(limitsText("ec_target_gen_p1", field(0.5, 20, 0.1, "mS/cm"))).toMatch(
-      /uses at most 9 mS\/cm\.$/,
+    expect(limitsText("ec_target_gen_p1", field(0.5, 25, 0.1, "mS/cm"))).toMatch(
+      /uses at most 20 mS\/cm\.$/,
     );
-    expect(limitsText("vegetative_dryback_target", field(5, 80, 1, "% below peak"))).toMatch(
-      /uses at most 60 % below peak\.$/,
+    expect(limitsText("vegetative_dryback_target", field(5, 90, 1, "% below peak"))).toMatch(
+      /uses at most 80 % below peak\.$/,
     );
     // The same range, or a setting the engine does not bound: what the box takes, alone.
     expect(limitsText("p1_target_vwc", field(20, 100, 1, "%"))).toBe("20-100 % · step 1");

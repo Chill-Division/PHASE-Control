@@ -443,7 +443,7 @@ def test_strategy_catalog_respects_actual_controller_clamps(monkeypatch):
     fields = manager.catalog()[1]
     assert fields["p1_target_vwc"]["min"] == 20
     assert fields["p1_target_vwc"]["max"] == 100
-    assert fields["dryback_target"]["max"] == 60
+    assert fields["dryback_target"]["max"] == 80
     invalid = plan()
     invalid["profiles"][0]["vegetative"]["p1_target_vwc"] = 101
     with pytest.raises(ValueError, match="bounds"):
