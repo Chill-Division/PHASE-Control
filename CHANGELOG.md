@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the setting was fixed until someone dismissed it. It now goes within a minute of the setting
   being back in range, from the phones too. Any that an earlier version left up go within a minute
   of the update.
+- **The export for an AI assistant lists the notifications up now.** Its Notifications now section
+  held only the dashboard's own notices, so GT4's export on 18 Dec said "None." while CS-401 had
+  been up since 11:59. It now lists the controller's notifications showing in Home Assistant, for
+  the room and for the controller as a whole, each with when it was last raised. The dashboard's
+  notices follow. The log in it now leaves out the alerts of the controller's other rooms, as it
+  already left out their other lines.
 
 ### 🔧 Technical notes
 
@@ -53,10 +59,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: `CONTROLLER_RANGE` in `setting-words.ts` and `coreWaterBounds` in `water-delivery.ts`
   follow the engine, so no setting's "?" says the controller uses less than its box takes, and the
   water estimates use each value as set. The demo's Maximum EC starts at 3.
+- Dashboard: `collectExport` reads Home Assistant's notifications over its websocket
+  (`persistent_notification/get`, open to any signed-in user). `phaseNotifications` keeps the
+  controller's (`f2_` ids), newest first, without the vitals summary or those about another room.
+  `logLines` leaves out another room's `ALERT` lines. Outside Home Assistant, or in the demo, the
+  export says the notifications couldn't be read, and why.
 - `tests_ha/test_setting_ranges.py` sets each of a zone's settings to either end of its box, in
   both steering modes, and checks the real controller raises no CS-401.
 - Docs: CS-401 in `docs/error-codes.json` and `docs/ERROR_CODES.md`, which now lists it with the
-  codes the controller withdraws, and Maximum EC and the engine ranges in `docs/ENTITIES.md`.
+  codes the controller withdraws, Maximum EC and the engine ranges in `docs/ENTITIES.md`, and what
+  the export holds in `docs/USER_GUIDE.md`.
 
 ## [1.13.1] - 2026-12-18
 
