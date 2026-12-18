@@ -171,15 +171,16 @@ export function estimatePercent(
       : null;
   return estimateRuntime(flow, seconds);
 }
-// Matches crop-steering-engine/core.py _PARAM_BOUNDS. HA field limits can be wider.
+// Matches crop-steering-engine/core.py _PARAM_BOUNDS, which takes at least what each setting's box
+// in Home Assistant takes. A value outside it was saved before its range changed, or set some other way.
 export const coreWaterBounds = {
-  p1_initial_shot_size: [0.5, 15],
-  p1_shot_size_increment: [0, 5],
+  p1_initial_shot_size: [0.1, 20],
+  p1_shot_size_increment: [0, 10],
   p1_maximum_shots: [1, 40],
   p1_time_between_shots: [1, 120],
-  p2_shot_size: [0.5, 20],
-  p3_emergency_shot_size: [0.5, 15],
-  max_daily_volume: [10, 2000],
+  p2_shot_size: [0.5, 30],
+  p3_emergency_shot_size: [0.1, 15],
+  max_daily_volume: [0, 2000],
 } as const;
 export type PhaseShotKey = "p1_initial_shot_size" | "p2_shot_size" | "p3_emergency_shot_size";
 export function coreWaterValue(key: keyof typeof coreWaterBounds, configured: number | null) {

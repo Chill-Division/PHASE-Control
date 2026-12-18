@@ -205,20 +205,21 @@ it("shows configured phase sizes separately from the engine's narrower percentag
     dripper_flow_rate: 10,
     max_shot_duration: 3600,
   };
-  const p1 = estimatePhaseShot({ ...inputs, p1_initial_shot_size: 20 }, "p1_initial_shot_size");
-  expect(p1.configured.requested!.seconds).toBeCloseTo(720);
-  expect(p1.configured.requested!.zoneL).toBeCloseTo(4);
-  expect(p1.limit).toMatchObject({ configured: 20, value: 15, min: 0.5, max: 15, changed: true });
-  expect(p1.controlled.effective!.seconds).toBe(540);
-  expect(p1.controlled.effective!.zoneL).toBeCloseTo(3);
-  const p2 = estimatePhaseShot({ ...inputs, p2_shot_size: 25 }, "p2_shot_size");
-  expect(p2.limit.value).toBe(20);
-  expect(p2.controlled.effective!.zoneL).toBeCloseTo(4);
+  const p1 = estimatePhaseShot({ ...inputs, p1_initial_shot_size: 25 }, "p1_initial_shot_size");
+  expect(p1.configured.requested!.seconds).toBeCloseTo(900);
+  expect(p1.configured.requested!.zoneL).toBeCloseTo(5);
+  expect(p1.limit).toMatchObject({ configured: 25, value: 20, min: 0.1, max: 20, changed: true });
+  expect(p1.controlled.effective!.seconds).toBe(720);
+  expect(p1.controlled.effective!.zoneL).toBeCloseTo(4);
+  const p2 = estimatePhaseShot({ ...inputs, p2_shot_size: 35 }, "p2_shot_size");
+  expect(p2.limit.value).toBe(30);
+  expect(p2.controlled.effective!.zoneL).toBeCloseTo(6);
+  // 50 L a plant, so the 0.1% it runs as is 50 mL, a shot longer than the 5 s shortest.
   const p3 = estimatePhaseShot(
-    { ...inputs, p3_emergency_shot_size: 0.1 },
+    { ...inputs, substrate_volume: 50, p3_emergency_shot_size: 0.05 },
     "p3_emergency_shot_size",
   );
-  expect(p3.limit.value).toBe(0.5);
+  expect(p3.limit.value).toBe(0.1);
   expect(p3.controlled.effective!.mlPerPlant).toBeCloseTo(50);
   expect(
     estimatePhaseShot({ ...inputs, p2_shot_size: NaN }, "p2_shot_size").controlled.effective,
@@ -231,24 +232,24 @@ it("applies initial/increment core limits before summing a P1 ramp, not to each 
     plant_count: 2,
     dripper_flow_rate: 10,
     max_shot_duration: 3600,
-    p1_initial_shot_size: 20,
-    p1_shot_size_increment: 10,
+    p1_initial_shot_size: 25,
+    p1_shot_size_increment: 12,
     p1_maximum_shots: 3,
   })!;
-  expect(result.requestedZoneL).toBeCloseTo(18);
-  expect(result.effectiveZoneL).toBeCloseTo(12);
-  expect(result.initial.value).toBe(15);
-  expect(result.increment.value).toBe(5);
-  expect(result.coreLastPercent).toBe(25);
-  expect(result.lastPercent).toBe(40);
+  expect(result.requestedZoneL).toBeCloseTo(22.2);
+  expect(result.effectiveZoneL).toBeCloseTo(18);
+  expect(result.initial.value).toBe(20);
+  expect(result.increment.value).toBe(10);
+  expect(result.coreLastPercent).toBe(40);
+  expect(result.lastPercent).toBe(49);
   const count = p1WaterBudget({ ...config, p1_maximum_shots: 41 })!;
   expect(count.count).toBe(40);
   expect(count.shotsLimit).toMatchObject({ configured: 41, value: 40, changed: true });
 });
-it("surfaces a configured daily budget outside the core's 10–2000 litre limits", () => {
-  expect(coreWaterValue("max_daily_volume", 1)).toMatchObject({
-    configured: 1,
-    value: 10,
+it("surfaces a configured daily budget outside the core's 0 to 2000 litre limits", () => {
+  expect(coreWaterValue("max_daily_volume", -5)).toMatchObject({
+    configured: -5,
+    value: 0,
     changed: true,
   });
   expect(coreWaterValue("max_daily_volume", 2500)).toMatchObject({

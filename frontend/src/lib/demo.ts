@@ -313,7 +313,7 @@ export function createDemo(now = Date.now()): States {
       number(prefix, key + "p3_emergency_shot_size", 3, 0.5, 15, 0.5, "%");
       number(prefix, key + "p3_time_between_shots", 10, 0, 60, 1, "min");
       number(prefix, key + "field_capacity", 70, 40, 100, 1, "%");
-      number(prefix, key + "maximum_ec", 9, 1, 20, 0.1, "mS/cm");
+      number(prefix, key + "maximum_ec", 9, 3, 20, 0.1, "mS/cm");
       number(prefix, key + "watchdog_hours", 3, 0, 12, 0.5, "h");
       const supervisor = index ? "off" : (["tracking", "learning", "frozen"][id - 1] ?? "off");
       // Home Assistant keeps a button's last press as its state. Flower 2's zone 1 had its peak
