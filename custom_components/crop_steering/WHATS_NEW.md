@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.13.0 - 2026-12-18
 
 - In a room one valve waters, the status line now says when a zone has no moisture reading, and Coming up still shows the room's next shots.
 - Phone notifications can be set to Urgent only, Everything or Off for the phones you choose in Settings, and urgent ones can ring through silent mode.

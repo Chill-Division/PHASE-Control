@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.13.0] - 2026-12-18
+
+Integration and controller **1.13.0**.
 
 - **On one valve, a zone with no moisture reading is said, and Coming up keeps the room's shots.**
   One valve waters every zone in the room, and a zone whose own probe stops reading is left out of
