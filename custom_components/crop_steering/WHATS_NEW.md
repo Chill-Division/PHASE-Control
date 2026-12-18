@@ -21,6 +21,11 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- A shot that takes almost nothing from the reservoir now sends a notification, because its water most likely didn't reach the plants.
+- The leak check has Learn again on Feed → Reservoir, for when nothing is leaking but it keeps saying so.
+
 ## 1.13.0 - 2026-12-18
 
 - In a room one valve waters, the status line now says when a zone has no moisture reading, and Coming up still shows the room's next shots.

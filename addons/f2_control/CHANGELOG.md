@@ -1,3 +1,8 @@
+# Unreleased
+
+- A shot that takes a third of what the room's shots usually take from the reservoir, or less, no longer teaches the leak check, and one that falls well short raises CS-710 (a shot took almost nothing from the reservoir), an urgent code. On 17 Dec 13 ramp shots that gave no water had taught GR1's leak check a sixth of what its shots take, and the next normal shots held watering for a leak.
+- The leak check learns again on a press of the room's Relearn Leak Check, which is Learn again in PHASE Control under Feed → Reservoir → Leak check, and a leak hold ends with it. On updating, a leak check that had learned under half a litre from the reservoir for each litre of shots learns again by itself, once.
+
 # 1.13.0
 
 Pair with integration 1.13.0.

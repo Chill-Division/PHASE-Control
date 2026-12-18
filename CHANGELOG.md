@@ -10,6 +10,57 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **Shots that gave no water no longer teach the leak check, and say so.** The leak check learns how
+  far each room's shots usually take its reservoir down, from every shot that isn't a leak. On 17
+  Dec GR1's reservoir ran dry during the morning ramp, and the 13 ramp shots after its refill gave
+  no water, most likely because the pump had lost its prime. The level didn't move and every probe
+  kept drying, but each of those shots counted as normal, until the check had learned that GR1's
+  shots take a sixth of what they do. The next two normal shots then read as a leak, and watering
+  was held that afternoon and again the next morning. A shot that takes a third of the usual or less
+  now teaches nothing. One that falls well short raises a notification (CS-710), so a pump that has
+  lost its prime is caught at its first dry shot. It is urgent, so it reaches a phone set to Urgent
+  only.
+- **The leak check can learn again.** Feed → Reservoir → Leak check has Learn again, for when
+  nothing is leaking but the check keeps saying so. The check forgets what the room's shots take and
+  learns it again from the next three shots, and a leak hold ends with it. The room's new Relearn
+  Leak Check button in Home Assistant does the same. On updating, a room whose leak check had
+  learned that its shots take under half a litre from the reservoir for each litre they give learns
+  again by itself, and a leak hold ends with it.
+
+### 🔧 Technical notes
+
+- Controller: `_draw_judge` reads a shot that took `DRY_SHARE` (a third) of the usual or less again
+  a pass later, as it does a leaky one, and judges it on the emptier of the two readings. A shot
+  still that low teaches nothing. It is dry (`_dry_shot`, CS-710, counted in the batch's `dry`) when
+  it is also the leak margin short of the usual, the margin a leak must be over it (Leak litres, 10
+  L by default, and `LEAK_NOISE_PCT`). Within the margin, a small shot on a level that wobbles,
+  nothing says so. A dry shot holds nothing and ends a run of leaky shots (CS-708), and a leaky or
+  normal shot ends the dry warning. `_phone_cause` reminds CS-710 hourly while `dry` is set, and
+  CS-710 joins `URGENT_CODES`. `_draw_relearn` acts on a new press of
+  `button.crop_steering_<prefix>relearn_leak_check`, kept as `draw_relearned`, and notes one first
+  seen more than `RELEARN_REQUEST_S` (30 minutes) after it was made without acting on it.
+  `_draw_plausible` runs once for each batch record (`draw_checked`). It forgets a usual under
+  `DRAW_PLAUSIBLE_L` (0.5) litres from the reservoir for each litre of shots, where a refill's
+  `litres_per_pct` can judge it. Both forget through `_draw_forget`, which clears `draw_pct_per_l`,
+  `draw_n`, `leaky`, `dry` and `leak_hold` and takes CS-708, CS-709 and CS-710 down from Home
+  Assistant and the phones. The CS-709 notification and the leak hold's Needs you words
+  (`cards.LEAK_WORDS`) point to Learn again. `restore_batch` reads the three new fields with their
+  defaults, so an old state file loads.
+- Integration: `button.py` adds the room's Relearn Leak Check
+  (`button.crop_steering_<prefix>relearn_leak_check`, on the room's device), and `feed_api.py` adds
+  `feed_relearn`, which needs an administrator and presses it. `tests_ha/test_leak_check.py` proves
+  the press reaches the real controller in a real Home Assistant.
+- Dashboard: `relearn-leak-check.tsx` is the leak check's Learn again, with a confirm that says what
+  the check forgets, and when the button was last pressed (`leakRelearnedAt` in `feed-status.ts`).
+  The leak check's words, its held message, the leak hold's Needs you words and Leak litres' help
+  say what a dry shot is and where Learn again is. The demo's `feed_relearn` forgets the usual and
+  the hold as the controller would. Help lists CS-710 as Urgent.
+- Docs: CS-710 is in `docs/error-codes.json` and `docs/ERROR_CODES.md`, and CS-708's and CS-709's
+  fixes give Learn again. `docs/USER_GUIDE.md` and `docs/ENTITIES.md` say what Learn again and the
+  button do.
+
 ## [1.13.0] - 2026-12-18
 
 Integration and controller **1.13.0**.
