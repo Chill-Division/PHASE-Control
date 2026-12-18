@@ -1,4 +1,6 @@
-# Unreleased
+# 1.13.2
+
+Pair with integration 1.13.2.
 
 - Every setting is used as set across the whole range its box takes. Some boxes took more than the controller used, so a value past the controller's range ran as its nearest end and raised CS-401. On 18 Dec GT4's Maximum EC of 20 ran as 15. A value that ran as the old range's end now runs as set. Maximum EC's box starts at 3 mS/cm, where the controller's range does.
 - CS-401 goes by itself within a minute once its setting is back in range, and its copy on the phones with it. Any that an earlier version left up go at the first pass after the update.

@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 1.13.2 - 2026-12-19
 
 - Every setting now works across the whole range its box takes, so a Maximum EC of 20 is used as 20, not 15.
 - The notification about a setting outside its range now goes by itself once the setting is fixed.
