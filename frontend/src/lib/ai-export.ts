@@ -1,15 +1,15 @@
 /**
  * Insights › Export for an AI assistant: one Markdown file with what an assistant needs to review a
- * room. Its setup and settings, what Auto setpoints has learned, every probe's readings and the
- * controller's log, over the last 24 hours, 72 hours or 7 days, with a brief on how PHASE works so
- * the assistant can read them. Pure, apart from collectExport, which reads them through the
- * controller.
+ * room. Its setup and settings, what Auto setpoints has learned, the notifications up now, every
+ * probe's readings and the controller's log, over the last 24 hours, 72 hours or 7 days, with a
+ * brief on how PHASE works so the assistant can read them. Pure, apart from collectExport, which
+ * reads them through the controller.
  */
 import { descriptor, runningVersions } from "./model";
 import { isPlumbingLayout, PLUMBING_LABELS } from "./plumbing";
 import { mappedProbes } from "./probes";
 import { waitingText } from "./waiting-for";
-import type { Controller, RoomView, Series, States, Zone } from "./types";
+import type { Controller, HaNotification, RoomView, Series, States, Zone } from "./types";
 
 /** The spans the export offers, in hours, and the one it starts on. */
 export const EXPORT_HOURS = [24, 72, 168] as const;
@@ -34,6 +34,8 @@ export interface Readings {
 /** The controller's log over the span, or why it could not be read. */
 export type LogPart =
   { lines: string[]; from: string | null; complete: boolean } | { error: string };
+/** The controller's notifications Home Assistant shows now, or why they could not be read. */
+export type NotificationsPart = { list: HaNotification[] } | { error: string };
 export interface ExportData {
   room: RoomView;
   states: States;
@@ -45,6 +47,7 @@ export interface ExportData {
   ec: Readings;
   reservoir: Readings;
   log: LogPart;
+  notifications: NotificationsPart;
 }
 
 const num = (value: number, digits: number) => String(Number(value.toFixed(digits)));
@@ -117,10 +120,19 @@ const STATUS = /^(?:(.*?) · )?(P[0-3]) · (?:VWC \d|no probe reading)/;
 // The app's web server says every page it serves.
 const ACCESS = /^\S+ - \S+ \[[^\]]+\] "[A-Z]+ /;
 
+/** Whether a line of the log, or a notification's title, is about one of the controller's other
+ * rooms (`others`, as the log names them). Each starts with where it is, "GT3 · Zone 1 · " or
+ * "GT3: ", and an alert's line in the log with "ALERT " before that. */
+function aboutOthers(words: string, others: string[]): boolean {
+  const where = words.startsWith("ALERT ") ? words.slice(6) : words;
+  return others.some((name) => where.startsWith(`${name} · `) || where.startsWith(`${name}: `));
+}
+
 /** The log's lines from `since` ("2026-12-13 09:53", the controller's local time) on: every line,
  * but a zone's line of the minute only every STATUS_EVERY_MIN minutes and at a change of phase, and
- * none about the controller's other rooms (`others`, as the log names them) or its web server.
- * `from` is the earliest time the log holds, and `complete` whether it reaches back to `since`. */
+ * none about the controller's other rooms (`others`, as the log names them), their alerts included,
+ * or its web server. `from` is the earliest time the log holds, and `complete` whether it reaches
+ * back to `since`. */
 export function logLines(
   text: string,
   since: string,
@@ -139,7 +151,7 @@ export function logLines(
     }
     const [, minute, words] = stamped;
     from ??= minute;
-    keep = minute >= since && !others.some((name) => words.startsWith(`${name} · `));
+    keep = minute >= since && !aboutOthers(words, others);
     if (!keep) continue;
     const status = STATUS.exec(words);
     if (status) {
@@ -155,6 +167,30 @@ export function logLines(
     lines.push(line);
   }
   return { lines, from, complete: from !== null && from <= since };
+}
+
+/** The controller's notifications among those Home Assistant shows (ids starting "f2_"), newest
+ * first. Those about the controller's other rooms (`others`, as the log names them) are left out,
+ * and so is the vitals summary, whose readings the tables give in full. */
+export function phaseNotifications(list: HaNotification[], others: string[]): HaNotification[] {
+  return list
+    .filter(
+      (item) =>
+        item.id.startsWith("f2_") && item.id !== "f2_vitals" && !aboutOthers(item.title, others),
+    )
+    .sort((a, b) => (b.raised ?? 0) - (a.raised ?? 0));
+}
+
+// The line every one of the controller's notifications ends with, which points to Help.
+const HELP_LINE =
+  /\s*Code CS-\d{3}\. What it means and what to do: PHASE Control → Help → Error codes\.\s*$/;
+
+/** A notification as the export lists it: its title, when it was last raised and its message, on
+ * one line and without its line that points to Help. */
+function notificationLine(item: HaNotification, timeZone: string): string {
+  const when = item.raised === null ? "" : `Last raised ${stamp(item.raised, timeZone)}. `;
+  const words = item.message.replace(HELP_LINE, "").replace(/\s+/g, " ").trim();
+  return `- **${item.title || item.id}.** ${when}${words}`;
 }
 
 /** The log, read through `read` (its last N lines), far enough back to reach `since`, or as far as
@@ -174,7 +210,7 @@ export async function readLog(
 
 const BRIEF = `## How to read this
 
-This file comes from PHASE Control, crop-steering irrigation for Home Assistant. It holds one room's setup, its settings, what the controller has learned about each zone, every probe's readings and the controller's log, so that an assistant can review how the room is watering and suggest what to change. Shot sizes, targets and readings are the controller's own numbers.
+This file comes from PHASE Control, crop-steering irrigation for Home Assistant. It holds one room's setup, its settings, what the controller has learned about each zone, the notifications up now, every probe's readings and the controller's log, so that an assistant can review how the room is watering and suggest what to change. Shot sizes, targets and readings are the controller's own numbers.
 
 How PHASE waters, in brief:
 
@@ -184,6 +220,8 @@ How PHASE waters, in brief:
 - Each zone's moisture and EC come from its probes, combined by the zone's choice (Average, Median, Lowest or Highest). In a room whose zones share one valve, every zone gets the same shots, and each zone dries back from its own peak of the day.
 - EC shot sizing scales ramp and maintenance shots by root-zone EC against the phase's EC target. Under half the target they go in at half size, under 0.8 of it at 0.7, and over it they get bigger, up to double over 1.5 times it. A ramp relearning its peak goes in at full size.
 - Auto setpoints learns each zone from its own shots. It records what each shot kept (its rise 20 minutes on, or just before the next shot), how many points a 1% shot lifts the zone (its gain), how fast the zone dries by day and by night, and its peak, where two ramp shots in a row stop lifting it (a plateau). A plateau's peak is held for 3 days, then the ramp aims a point higher. Relearn peak forgets the peak, and the next ramp finds a new one, which has to hold for two more shots. With Auto setpoints on, it sets the Peak target, Full saturation and the maintenance trigger from what it has learned.
+
+Notifications now gives the controller's notifications showing in Home Assistant, each title ending in its error code, then what the dashboard's Overview lists under Needs you.
 
 The log's lines start with the controller's local time. A line about a zone names its room and zone, "GT4 · GT4 (Z1)". Every minute each zone logs its reading and what it waits for next. This export keeps one of those lines every ${STATUS_EVERY_MIN} minutes and at each change of phase, and every other line about this room or the whole controller. The readings tables give moisture each minute in which a reading changed, and EC and the reservoir every 5 minutes. A cell is the reading at the end of that minute, and a blank cell means no reading.`;
 
@@ -334,6 +372,15 @@ export function buildExport(data: ExportData): string {
   const alerts = room.alerts.length
     ? room.alerts.map((alert) => `- **${alert.title}.** ${alert.detail}`).join("\n")
     : "None.";
+  const raised =
+    "error" in data.notifications
+      ? `Home Assistant's notifications could not be read. ${data.notifications.error}`
+      : data.notifications.list.length
+        ? [
+            "The controller's notifications for this room and for the controller as a whole, newest first. The time on each is when it was last raised. Most are raised again every 30 minutes while their cause lasts.",
+            data.notifications.list.map((item) => notificationLine(item, data.timeZone)).join("\n"),
+          ].join("\n\n")
+        : "None.";
   const log =
     "error" in data.log
       ? `The controller's log could not be read. ${data.log.error} It can be downloaded from Home Assistant, under Settings → Apps → PHASE Controller → Log.`
@@ -366,6 +413,9 @@ export function buildExport(data: ExportData): string {
       ],
     ),
     "## Notifications now",
+    "### In Home Assistant",
+    raised,
+    "### Needs you, on the Overview",
     alerts,
     "## Readings",
     readingsSection("Moisture (VWC %)", data.moisture, data, 1, 1),
@@ -475,6 +525,14 @@ export async function collectExport(
   } catch (error) {
     log = { error: error instanceof Error ? error.message : String(error) };
   }
+  step("the notifications");
+  let notifications: NotificationsPart;
+  try {
+    if (!controller.notifications) throw new Error("This dashboard can't read them.");
+    notifications = { list: phaseNotifications(await controller.notifications(), others) };
+  } catch (error) {
+    notifications = { error: error instanceof Error ? error.message : String(error) };
+  }
   const data: ExportData = {
     room,
     states,
@@ -486,6 +544,7 @@ export async function collectExport(
     ec,
     reservoir,
     log,
+    notifications,
   };
   return { text: buildExport(data), name: exportName(room.room.name, end, hours, timeZone) };
 }

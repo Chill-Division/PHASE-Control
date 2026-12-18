@@ -5,7 +5,7 @@ import {
   type TimelineRequest,
   type TimelineRows,
 } from "./day-timeline";
-import type { EntityState, States } from "./types";
+import type { EntityState, HaNotification, States } from "./types";
 import { statisticSamples, type CounterSample, type WaterRecordRequest } from "./water-use";
 
 /** The part of Home Assistant's frontend websocket connection (`hass.connection`, from
@@ -44,6 +44,31 @@ export async function liveAppSlug(
     (running.find((app) => version !== null && app.version === version) ?? running[0] ?? apps[0])
       ?.slug ?? null
   );
+}
+
+/** The notifications Home Assistant shows now, as its websocket lists them to any signed-in user. An
+ * entry without an id is left out. */
+export async function liveNotifications(connection: LiveConnection): Promise<HaNotification[]> {
+  const result = await connection.sendMessagePromise!<unknown>({
+    type: "persistent_notification/get",
+  });
+  return (Array.isArray(result) ? result : []).flatMap((item: unknown) => {
+    if (!item || typeof item !== "object") return [];
+    const { notification_id: id, title, message, created_at: created } = item as Record<
+      string,
+      unknown
+    >;
+    if (typeof id !== "string" || !id) return [];
+    const raised = typeof created === "string" ? Date.parse(created) : NaN;
+    return [
+      {
+        id,
+        title: typeof title === "string" ? title : "",
+        message: typeof message === "string" ? message : "",
+        raised: Number.isFinite(raised) ? raised : null,
+      },
+    ];
+  });
 }
 
 /** Home Assistant's compressed state, as `subscribe_entities` sends it (times in epoch seconds;

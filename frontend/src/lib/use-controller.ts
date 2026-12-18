@@ -39,6 +39,7 @@ import {
   liveConnection,
   liveHistory,
   liveLogbook,
+  liveNotifications,
   liveStatistics,
   watchedEntities,
   whileVisible,
@@ -148,6 +149,7 @@ export class ControllerStore {
       logbook: this.logbook,
       appLog: this.appLog,
       timeZone: this.timeZone,
+      notifications: this.notifications,
       viewer: this.viewer,
       waterRecord: this.waterRecord,
       operator: this.operator,
@@ -614,6 +616,15 @@ export class ControllerStore {
   };
   /** Home Assistant's time zone, or null when it can't be read (the demo: none). */
   timeZone = async () => (this.demo || !this.client ? null : this.client.timeZone());
+  /** The notifications Home Assistant shows now. Inside Home Assistant only, over its websocket. */
+  notifications = async () => {
+    if (this.demo) throw new Error("The demo has none.");
+    if (!this.client || this.connection !== "live")
+      throw new Error("Connect to Home Assistant to read them.");
+    if (!this.live?.sendMessagePromise)
+      throw new Error("They can only be read with this dashboard open in Home Assistant.");
+    return liveNotifications(this.live);
+  };
   /** The selected room's grow-day, once: over Home Assistant's websocket inside Home Assistant,
    * over REST standalone. Live updates extend it from there (day-timeline.ts appendLive). */
   timeline = async (request: TimelineRequest) => {

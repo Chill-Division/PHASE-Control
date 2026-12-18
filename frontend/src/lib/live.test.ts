@@ -349,6 +349,41 @@ describe("inside Home Assistant", () => {
     expect(await snapshot.timeZone!()).toBe("Pacific/Auckland");
     store.stop();
   });
+  it("reads the notifications Home Assistant shows, any it can't use left out", async () => {
+    vi.useFakeTimers();
+    const home = homeAssistant();
+    home.connection.sendMessagePromise.mockImplementation(async (message) =>
+      message.type === "persistent_notification/get"
+        ? [
+            {
+              notification_id: "f2_cfg_gt4_z1_max_ec",
+              title: "GT4 · GT4 (Z1): setting outside the engine's range (CS-401)",
+              message: "Detail: max_ec=20 out of [3,15] -> clamped to 15",
+              created_at: "2026-12-18T06:35:00.123456+00:00",
+            },
+            { notification_id: "f2_versions", title: null, message: "Apart.", created_at: "soon" },
+            { title: "No id" },
+            null,
+          ]
+        : {},
+    );
+    const store = new ControllerStore(false);
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await store.getSnapshot().notifications!()).toEqual([
+      {
+        id: "f2_cfg_gt4_z1_max_ec",
+        title: "GT4 · GT4 (Z1): setting outside the engine's range (CS-401)",
+        message: "Detail: max_ec=20 out of [3,15] -> clamped to 15",
+        raised: Date.parse("2026-12-18T06:35:00.123Z"),
+      },
+      { id: "f2_versions", title: "", message: "Apart.", raised: null },
+    ]);
+    expect(home.connection.sendMessagePromise).toHaveBeenCalledWith({
+      type: "persistent_notification/get",
+    });
+    store.stop();
+  });
   it("says reading the controller app's log needs an administrator when the Supervisor refuses", async () => {
     vi.useFakeTimers();
     const home = homeAssistant();

@@ -4,6 +4,7 @@ import {
   collectExport,
   exportName,
   logLines,
+  phaseNotifications,
   readingRows,
   readLog,
   stamp,
@@ -11,7 +12,7 @@ import {
   type ExportData,
 } from "./ai-export";
 import { ControllerStore } from "./use-controller";
-import type { Series } from "./types";
+import type { HaNotification, Series } from "./types";
 
 const NZ = "Pacific/Auckland";
 // 13 Dec 2026 09:00 in Auckland (NZDT, UTC+13).
@@ -114,6 +115,22 @@ describe("the controller's log", () => {
     expect(got.complete).toBe(true);
   });
 
+  it("leaves out another room's alerts, as it does that room's other lines", () => {
+    const alert = (time: string, where: string, what: string) =>
+      `2026-12-13 ${time} ALERT ${where}: ${what} - What it says.`;
+    const got = logLines(
+      [
+        alert("09:01:00", "GT1 · GT1-AT (Z1)", "moisture not rising after shots (CS-105)"),
+        alert("09:02:00", "Unit 10", "reservoir down to 15%, refill it (CS-706)"),
+        alert("09:03:00", "Unit 10 · GT1 (Z1)", "moisture not rising after shots (CS-105)"),
+        alert("09:04:00", "GT1", "watering held, reservoir too low (CS-704)"),
+      ].join("\n"),
+      "2026-12-13 09:00",
+      ["Unit 10"],
+    );
+    expect(got.lines.map((line) => line.slice(11, 19))).toEqual(["09:01:00", "09:04:00"]);
+  });
+
   it("keeps the zone lines of a controller with one unnamed room", () => {
     const got = logLines(
       [status("09:00:10", "Zone 1", "P3", 61), "2026-12-13 09:00:12 P3 · VWC 61% · EC 1.2"].join(
@@ -193,11 +210,91 @@ describe("the export", () => {
       ec: empty,
       reservoir: empty,
       log: { lines: ["2026-12-14 06:00:00 a line"], from: "2026-12-14 06:00", complete: false },
+      notifications: { list: [] },
     };
     const text = buildExport(data);
     expect(text).toContain(
       "The log reaches back only to 2026-12-14 06:00. Here is all of it, 1 line.",
     );
     expect(text).not.toContain("### Moisture");
+  });
+});
+
+// GT4 at 19:35 on 18 Dec, in Auckland. Its export said "None." under Notifications now while CS-401
+// had been up since 11:59, because the list held only the dashboard's own notices.
+const RANGE: HaNotification = {
+  id: "f2_cfg_gt4_z1_max_ec",
+  title: "GT4 · GT4 (Z1): setting outside the engine's range (CS-401)",
+  message:
+    "A setting is outside what the engine accepts, so the engine uses the nearest allowed value instead.\n\nDetail: max_ec=20 out of [3,15] -> clamped to 15\n\nCode CS-401. What it means and what to do: PHASE Control → Help → Error codes.",
+  raised: Date.parse("2026-12-18T06:35:00Z"),
+};
+const VERSIONS: HaNotification = {
+  id: "f2_versions",
+  title: "Integration and controller app versions don't match (CS-406)",
+  message: "The integration is 1.13.1 and the controller app 1.12.3.",
+  raised: Date.parse("2026-12-18T01:00:00Z"),
+};
+const SHOWING: HaNotification[] = [
+  VERSIONS,
+  {
+    id: "f2_res_low_gt3",
+    title: "GT3: reservoir down to 15%, refill it (CS-706)",
+    message: "The reservoir is down to 15%.",
+    raised: Date.parse("2026-12-18T07:00:00Z"),
+  },
+  { id: "f2_vitals", title: "PHASE Control vitals", message: "GT4 Z1 84%", raised: null },
+  { id: "config_entry_discovery", title: "New devices discovered", message: "", raised: null },
+  RANGE,
+];
+
+describe("the notifications", () => {
+  it("are the controller's in Home Assistant, for this room and the whole controller, newest first", () => {
+    expect(phaseNotifications(SHOWING, ["GT3"])).toEqual([RANGE, VERSIONS]);
+  });
+
+  it("are listed with when each was last raised and what it says, on one line", () => {
+    const store = new ControllerStore(true);
+    const snapshot = store.getSnapshot();
+    const empty = { columns: [], series: [] };
+    const data: ExportData = {
+      room: snapshot.room,
+      states: snapshot.states,
+      timeZone: NZ,
+      start: T0,
+      end: T0 + 72 * 3_600_000,
+      hours: 72,
+      moisture: empty,
+      ec: empty,
+      reservoir: empty,
+      log: { error: "None here." },
+      notifications: { list: [RANGE, { ...VERSIONS, raised: null }] },
+    };
+    const text = buildExport(data);
+    expect(text).toContain(
+      "- **GT4 · GT4 (Z1): setting outside the engine's range (CS-401).** Last raised 2026-12-18 19:35. A setting is outside what the engine accepts, so the engine uses the nearest allowed value instead. Detail: max_ec=20 out of [3,15] -> clamped to 15\n- **Integration and controller app versions don't match (CS-406).** The integration is 1.13.1 and the controller app 1.12.3.",
+    );
+    expect(text).not.toContain("Help → Error codes");
+    expect(text.indexOf("### In Home Assistant")).toBeLessThan(
+      text.indexOf("### Needs you, on the Overview"),
+    );
+    expect(buildExport({ ...data, notifications: { list: [] } })).toMatch(
+      /### In Home Assistant\n\nNone\./,
+    );
+    expect(buildExport({ ...data, notifications: { error: "No websocket." } })).toContain(
+      "Home Assistant's notifications could not be read. No websocket.",
+    );
+  });
+
+  it("are read through the controller, and the demo says it has none", async () => {
+    const store = new ControllerStore(true);
+    const snapshot = store.getSnapshot();
+    const read = vi.fn(async () => SHOWING);
+    const { text } = await collectExport({ ...snapshot, notifications: read }, 24);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(text).toContain("setting outside the engine's range (CS-401).** Last raised");
+    expect(text).not.toContain("PHASE Control vitals");
+    const demo = await collectExport(snapshot, 24);
+    expect(demo.text).toContain("Home Assistant's notifications could not be read. The demo has none.");
   });
 });

@@ -59,8 +59,8 @@ function nowFindings(zone: Zone): Finding[] {
   return found;
 }
 
-/** One file to hand an AI assistant: the room's setup, settings and learning, every probe's readings
- * and the controller's log over the span chosen (ai-export.ts). */
+/** One file to hand an AI assistant: the room's setup, settings and learning, the notifications up
+ * now, every probe's readings and the controller's log over the span chosen (ai-export.ts). */
 function AiExport({ controller }: { controller: Controller }) {
   const [hours, setHours] = useState<number>(DEFAULT_EXPORT_HOURS);
   const [busy, setBusy] = useState<string | null>(null);
@@ -93,9 +93,9 @@ function AiExport({ controller }: { controller: Controller }) {
       </div>
       <p className="muted">
         It holds this room’s setup and settings, what Auto setpoints has learned about each zone,
-        every probe’s readings and the controller’s log, with a brief on how PHASE works. Ask the
-        assistant what you want to know, such as how sure it is of each zone’s peak. Reading the log
-        needs a Home Assistant administrator.
+        the notifications up now, every probe’s readings and the controller’s log, with a brief on
+        how PHASE works. Ask the assistant what you want to know, such as how sure it is of each
+        zone’s peak. Reading the log needs a Home Assistant administrator.
       </p>
       <div className="ai-export-row">
         <label htmlFor="ai-export-hours">Covering the last</label>

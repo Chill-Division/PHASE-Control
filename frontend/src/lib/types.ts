@@ -102,6 +102,14 @@ export interface Notice {
   severity: "warning" | "critical" | "info";
   zoneId?: number;
 }
+/** A notification Home Assistant shows now, one of its persistent notifications. */
+export interface HaNotification {
+  id: string;
+  title: string;
+  message: string;
+  /** When it was raised, or raised again under the same id, in epoch ms. Null when unreadable. */
+  raised: number | null;
+}
 export interface RoomView {
   room: Room;
   zones: Zone[];
@@ -202,6 +210,8 @@ export interface Controller {
   appLog?: (lines: number, signal?: AbortSignal) => Promise<string>;
   /** Home Assistant's time zone, which the controller's log times are in. */
   timeZone?: () => Promise<string | null>;
+  /** The notifications Home Assistant shows now, every one of them. Inside Home Assistant. */
+  notifications?: () => Promise<HaNotification[]>;
   /** One grow-day of recorder history for the selected room's day timeline. */
   timeline: (request: TimelineRequest) => Promise<TimelineRows>;
   /** The logbook lines of the selected room's entities over a span: who or what changed them. */
