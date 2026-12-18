@@ -99,11 +99,14 @@ NUMBER_DESCRIPTIONS = [
         native_unit_of_measurement=PERCENTAGE,
         mode="box",
     ),
+    # Starts at 3, where the engine's range does (crop-steering-engine _PARAM_BOUNDS). Under the
+    # feed's EC, a substrate EC between the two would hold every shot, rescue and watchdog included.
+    # A value saved under 3 before still loads, and runs as 3 (CS-401).
     NumberEntityDescription(
         key="maximum_ec",
         name="Maximum EC",
         icon="mdi:lightning-bolt",
-        native_min_value=1.0,
+        native_min_value=3.0,
         native_max_value=20.0,
         native_step=0.1,
         native_unit_of_measurement="mS/cm",
