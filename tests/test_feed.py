@@ -531,6 +531,21 @@ def test_mixing_a_batch_presses_the_rooms_button_once_the_plan_can_run():
     assert response["plan"]["stage"] == "Flower" and "requested" in response
 
 
+def test_learning_the_leak_check_again_presses_the_rooms_button_whatever_the_plan():
+    """The dashboard's Learn again: the controller's leak check forgets what the room's shots usually
+    take from the reservoir, whether or not a batch could run."""
+    store = rig()
+    button = "button.crop_steering_relearn_leak_check"
+    with pytest.raises(
+        ValueError, match="Relearn Leak Check button .* is not available"
+    ):
+        asyncio.run(store.relearn())
+    store.hass.states.set(button, "unknown")
+    response = asyncio.run(store.relearn())  # no feed stage chosen: no matter
+    assert store.hass.services.calls == [("button", "press", {"entity_id": button})]
+    assert "requested" in response and response["plan"]["problem"]
+
+
 def test_a_test_refill_run_anyway_says_so_on_the_plan_before_its_press(dispatcher):
     """feed_mix with force: for the next FORCE_S the plan sensor carries mix_force_until (the entity
     rewritten through the dispatcher), then the button is pressed. Without force, nothing changes.

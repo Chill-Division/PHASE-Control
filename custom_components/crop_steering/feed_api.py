@@ -9,6 +9,7 @@ can be picked from Home Assistant. A batch is asked for by pressing the room's M
 which the controller reads; feed_mix presses it for the dashboard. With `force`, the dashboard's test
 refill says the person checked that the fill fits: for FORCE_S the plan sensor carries
 `mix_force_until`, and the controller does not refuse that press for a fill that might not fit.
+feed_relearn presses the room's Relearn Leak Check button the same way, for the dashboard's Learn again.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from .room import room_prefix
 
 _LOGGER = logging.getLogger(__name__)
 
-SERVICES = ("feed_get", "feed_save", "feed_mix")
+SERVICES = ("feed_get", "feed_save", "feed_mix", "feed_relearn")
 SIGNAL = f"{DOMAIN}_feed_changed"
 FORCE_S = 120  # how long a forced refill's word stands: the controller sees its press well within
 
@@ -167,6 +168,22 @@ class FeedStore:
         pressed = self.hass.states.get(entity_id)
         return {**self.response(), "requested": pressed.state if pressed else None}
 
+    async def relearn(self, context=None):
+        """Ask the controller app's leak check to learn again what this room's shots take from the
+        reservoir: press the room's Relearn Leak Check button, which it reads by entity id.
+        """
+        entity_id = f"button.{DOMAIN}_{self.prefix}relearn_leak_check"
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state == "unavailable":
+            raise ValueError(
+                f"The room's Relearn Leak Check button ({entity_id}) is not available"
+            )
+        await self.hass.services.async_call(
+            "button", "press", {"entity_id": entity_id}, blocking=True, context=context
+        )
+        pressed = self.hass.states.get(entity_id)
+        return {**self.response(), "requested": pressed.state if pressed else None}
+
     async def set_stage(self, name: str):
         """The feed stage picked by its recipe's name (the select in Home Assistant). With the feed
         schedule running, it holds until the schedule's next week starts (feed.pick)."""
@@ -233,6 +250,8 @@ async def async_setup_feed(hass, entry):
                 return target.response()
             if call.service == "feed_mix":
                 return await target.mix(call.context, call.data.get("force", False))
+            if call.service == "feed_relearn":
+                return await target.relearn(call.context)
             return await target.save(call.data)
         except (ValueError, KeyError, OSError) as error:
             raise HomeAssistantError(str(error)) from error

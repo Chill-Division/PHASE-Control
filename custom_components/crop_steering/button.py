@@ -1,12 +1,15 @@
-"""Buttons for PHASE Control: "Mix a Batch Now" for the room's reservoir, and a "Test Shot" and a
-"Relearn Peak" for each zone.
+"""Buttons for PHASE Control: "Mix a Batch Now" and "Relearn Leak Check" for the room's reservoir, and
+a "Test Shot" and a "Relearn Peak" for each zone.
 
 Pressing one does nothing here. Home Assistant records when it was pressed as the button's state, and
 the controller app, which reads that, acts the next time it looks: Mix a Batch Now refills, mixes and
 doses the reservoir (feed.py); a zone's Test Shot waters that zone for 10 seconds, to check that
 watering works. Each is a request, not a command: the controller only acts while the room's watering
 switch is on and nothing else is in the way, and says so if it cannot. A zone's Relearn Peak has the
-controller's Auto setpoints forget the peak it learned for the zone, which waters nothing.
+controller's Auto setpoints forget the peak it learned for the zone, which waters nothing. The room's
+Relearn Leak Check has the controller's leak check forget how far the room's shots usually take the
+reservoir down, and learn it again from the next three shots. That ends a leak hold too, and waters
+nothing.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             CropSteeringMixBatchButton(entry),
+            CropSteeringRelearnLeakButton(entry),
             *(CropSteeringTestShotButton(entry, zone) for zone in range(1, zones + 1)),
             *(CropSteeringRelearnButton(entry, zone) for zone in range(1, zones + 1)),
         ]
@@ -65,6 +69,38 @@ class CropSteeringMixBatchButton(ButtonEntity):
     async def async_press(self) -> None:
         _LOGGER.info(
             "Nutrient batch requested for %s", room_prefix(self._entry) or "the room"
+        )
+
+
+class CropSteeringRelearnLeakButton(ButtonEntity):
+    """The room's Relearn Leak Check: the controller app's leak check forgets how far the room's shots
+    usually take its reservoir down, and the next three shots teach it again, none judged until then. For
+    when shots that gave no water taught it too little (a pump that lost its prime), or the room's shots
+    changed. A leak hold and the check's warnings end with it."""
+
+    _attr_icon = "mdi:restore"
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._entry = entry
+        self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_relearn_leak_check"
+        self._attr_name = "Relearn Leak Check"
+        self._attr_object_id = f"{DOMAIN}_{room_prefix(entry)}relearn_leak_check"
+        self.entity_id = f"button.{self._attr_object_id}"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._entry.entry_id)},
+            name=PRODUCT_NAME,
+            manufacturer="Home Assistant Community",
+            model="Professional Irrigation Controller",
+            sw_version=SOFTWARE_VERSION,
+        )
+
+    async def async_press(self) -> None:
+        _LOGGER.info(
+            "Relearning the leak check asked for %s",
+            room_prefix(self._entry) or "the room",
         )
 
 

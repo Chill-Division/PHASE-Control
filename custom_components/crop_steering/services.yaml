@@ -344,6 +344,14 @@ feed_mix:
       default: false
       selector:
         boolean:
+feed_relearn:
+  name: Relearn the leak check
+  description: Ask the controller app's leak check to forget how far this room's shots usually take its reservoir down, as the room's Relearn Leak Check button does, and learn it again from the next three shots, judging none until then. A leak hold ends with it. For when shots that gave no water taught it too little, such as after a pump lost its prime, or when the room's shots changed. Nothing is watered. Needs a Home Assistant administrator when a signed-in user calls it, directly or through a script they start. Automations are unaffected.
+  fields:
+    room_id:
+      required: true
+      selector:
+        text:
 test_shot:
   name: Test a zone's watering
   description: Ask the controller app for a 10-second test shot in one zone, as the zone's Test Shot button does, to check that watering works. It passes every check a shot passes except a held irrigation strategy's, and its water counts toward the day's. Needs a Home Assistant administrator when a signed-in user calls it, directly or through a script they start; automations are unaffected.

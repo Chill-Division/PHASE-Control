@@ -70,6 +70,7 @@ CHANGES = {
     "stock_refill": {"room_id": ROOM, "expected_revision": 0, "id": "bloom"},
     "feed_save": {"room_id": ROOM, "expected_revision": 0, "document": {}},
     "feed_mix": {"room_id": ROOM},
+    "feed_relearn": {"room_id": ROOM},
     "test_shot": {"room_id": ROOM, "zone": 1},
     "relearn_peak": {"room_id": ROOM, "zone": 1},
     "room_order_save": {"rooms": [ROOM]},
@@ -139,6 +140,7 @@ def rig(monkeypatch):
         response=MagicMock(return_value={"recipes": []}),
         save=AsyncMock(return_value={"recipes": []}),
         mix=AsyncMock(return_value={"recipes": []}),
+        relearn=AsyncMock(return_value={"recipes": []}),
     )
     monkeypatch.setattr(feed_api, "FeedStore", lambda hass, entry: batches)
     notice = SimpleNamespace(
@@ -213,6 +215,7 @@ def rig(monkeypatch):
             tanks.mutate,
             batches.save,
             batches.mix,
+            batches.relearn,
             setup["create_setup"],
             setup["save_setup"],
             setup["remove_setup"],

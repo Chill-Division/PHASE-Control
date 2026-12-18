@@ -233,6 +233,8 @@ async def test_an_old_room_gains_nutrient_batches_switched_off_with_nothing_to_r
     await _upgrade(hass, "entry_2_17_wizard.json")
     assert hass.states.get("switch.crop_steering_auto_batches").state == "off"
     assert hass.states.get("button.crop_steering_mix_batch").state == "unknown"
+    # and the leak check's Relearn Leak Check, never pressed
+    assert hass.states.get("button.crop_steering_relearn_leak_check").state == "unknown"
     plan = hass.states.get("sensor.crop_steering_feed_plan")
     assert plan.state == "none"
     assert plan.attributes["problem"] == "No doser is mapped in Settings → Rooms & hardware."
