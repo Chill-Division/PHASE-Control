@@ -445,7 +445,7 @@
         "Minimum P1 shots set above Maximum P1 shots."
       ],
       "fixes": [
-        "Set it inside the range shown. The notification then stops coming back. Dismiss the one on screen.",
+        "Set it inside the range shown. The notification goes by itself within a minute.",
         "Where two settings are compared, change either one."
       ]
     },

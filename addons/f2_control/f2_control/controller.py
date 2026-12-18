@@ -54,6 +54,11 @@ from crop_steering_engine import (
     system_safety_status,
     zone_status_label,
 )
+from crop_steering_engine.core import _PARAM_BOUNDS
+
+# Every setting CS-401 can name (_range_alerts), by the engine's name for it. Those validate_params holds
+# to a range, and the minimum P1 shots it holds to the maximum.
+RANGE_SETTINGS = (*_PARAM_BOUNDS, "p1_min_shots")
 
 # ---------------------------------------------------------------- HA REST (Supervisor proxy)
 BASE = os.environ.get("HA_URL", "http://supervisor/core/api")
@@ -1414,6 +1419,9 @@ class Controller:
             # many, the first and the latest, and how many of them Home Assistant's notification and the
             # phones have been told (_safety_shot). Kept across a restart, and emptied at lights-on.
             "safety_shots": {},
+            # The settings whose CS-401 notification may be up, by the engine's names (_range_alerts).
+            # None until the first pass has taken down any a state file from before the list left up.
+            "range_alerts": None,
         }
 
     @staticmethod
@@ -1476,6 +1484,9 @@ class Controller:
         except (TypeError, ValueError):
             pass
         s["safety_shots"] = self._saved_safety_shots(d.get("safety_shots"))
+        alerts = d.get("range_alerts")
+        if isinstance(alerts, list) and all(isinstance(name, str) for name in alerts):
+            s["range_alerts"] = sorted(set(alerts))
         if isinstance(d.get("last_shot_is_anchor"), bool):
             s["last_shot_is_anchor"] = d["last_shot_is_anchor"]
         else:
@@ -1952,6 +1963,7 @@ class Controller:
             "p1_at_peak": bool(s.get("p1_at_peak")),
             "p1_runoff_pct": float(s.get("p1_runoff_pct") or 0.0),
             "safety_shots": s.get("safety_shots") or {},
+            "range_alerts": s.get("range_alerts"),
         }
 
     def _save_state(self):
@@ -2387,20 +2399,7 @@ class Controller:
             watchdog_hours=self._zone_num(room, zone, "watchdog_hours", 3),
         )
         p, warns = validate_params(raw)
-        for w in warns:
-            self._alert(
-                f"cfg_{room.slug}_z{zone}_{w.split('=')[0]}",
-                "CS-401",
-                "setting outside the engine's range",
-                "A setting is outside what the engine accepts, so the engine uses the nearest "
-                "allowed value instead. Each setting's box takes no more than the engine does, so "
-                "this value was saved before its range changed, or set some other way. Set it "
-                "inside the range shown, then dismiss this. Where the detail compares two settings "
-                "(a minimum above its maximum), change either one."
-                f"\n\nDetail: {w}",
-                room=room,
-                zone=zone,
-            )
+        self._range_alerts(room, zone, warns)
         if self._relearn_ramp(room, zone):
             # Room for a plateau found at its last shot to hold for two more before it is believed
             # (auto_setpoints._held). Added after the range check, so the setting stays as set and only
@@ -2409,6 +2408,47 @@ class Controller:
             p = dataclasses.replace(p, p1_max_shots=p.p1_max_shots + auto_setpoints.SEEK_EXTRA_SHOTS,
                                     relearning=True)
         return p
+
+    def _range_alerts(self, room, zone, warns):
+        """CS-401, one notification for each of the zone's settings the engine doesn't use as set
+        (validate_params's `warns`), raised again every 30 minutes while it lasts (_alert). Each comes
+        down at the first pass that finds its setting back in range, and its copy on the phones with it.
+
+        The zone's state keeps the settings whose notification may be up (`range_alerts`), so one raised
+        before a restart comes down too. A state file from before that list, or a new zone, holds None.
+        Then any setting's notification may be up, and each is taken down once, from Home Assistant only,
+        because a phone's copy from before a restart isn't known. Home Assistant not answering leaves the
+        rest for the next pass."""
+        st = room.state[zone]
+        out = {w.split("=")[0]: w for w in warns}
+        saved = st.get("range_alerts")
+        up = set(RANGE_SETTINGS if saved is None else saved)
+        for name in sorted(up - set(out)):
+            key = f"cfg_{room.slug}_z{zone}_{name}"
+            self._alerted.pop(key, None)
+            self._alert_codes.pop(key, None)
+            if not ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}"):
+                break
+            up.discard(name)
+            self._phone_clear(key, room)
+        for name, w in out.items():
+            self._alert(
+                f"cfg_{room.slug}_z{zone}_{name}",
+                "CS-401",
+                "setting outside the engine's range",
+                "A setting is outside what the engine accepts, so the engine uses the nearest "
+                "allowed value instead. Each setting's box takes no more than the engine does, so "
+                "this value was saved before its range changed, or set some other way. Set it "
+                "inside the range shown, and this notification goes within a minute. Where the "
+                "detail compares two settings (a minimum above its maximum), change either one."
+                f"\n\nDetail: {w}",
+                room=room,
+                zone=zone,
+            )
+            up.add(name)
+        if saved != sorted(up):
+            st["range_alerts"] = sorted(up)
+            self._save_state()
 
     @staticmethod
     def _relearn_ramp(room, zone):
