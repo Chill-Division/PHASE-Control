@@ -243,6 +243,22 @@ export class FeedDemo {
       this.updateStates(states);
       return { ...clone(doc), requested: now.toISOString() };
     }
+    if (action === "feed_relearn") {
+      // As the controller does at its next pass (_draw_relearn): the usual is forgotten, and a leak
+      // hold ends with it.
+      const states = { ...this.getStates() };
+      const now = new Date().toISOString();
+      const button = `button.crop_steering_${prefix}relearn_leak_check`;
+      states[button] = { ...states[button], entity_id: button, state: now };
+      const status = states[batchStatusId(prefix)];
+      if (status)
+        states[status.entity_id] = {
+          ...status,
+          attributes: { ...status.attributes, usual_draw: null, leak_hold: null },
+        };
+      this.updateStates(states);
+      return { ...clone(doc), requested: now };
+    }
     throw new Error("Unsupported demo action.");
   }
 }

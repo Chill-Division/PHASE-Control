@@ -818,6 +818,25 @@ try {
     );
     assert.ok(!notices.some(([tone]) => tone === "critical"), JSON.stringify(notices));
   });
+  await check("reservoir: the leak check's Learn again forgets what the room's shots take", async () => {
+    // GR1, 18 Dec 2026: shots that gave no water had taught its leak check a sixth of what its shots
+    // take, and the next normal ones held watering for a leak.
+    await go("reservoir");
+    const card = page.locator("[data-leak-check]");
+    const last = async () => (await card.locator("[data-leak-relearn-last]").innerText()).replace(/\s+/g, " ");
+    assert.equal(await last(), "Last pressed never");
+    await card.getByRole("button", { name: "Learn again…" }).click();
+    const dialog = page.getByRole("dialog");
+    assert.match(
+      (await dialog.innerText()).replace(/\s+/g, " "),
+      /forgets that this room’s shots take about 1\.45 L from the reservoir for each litre they give, and learns it again from the next three shots\. It judges none of those three\./,
+    );
+    await dialog.getByRole("button", { name: "Learn again", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await expectVisible(card.getByText(/^Asked for at .*within a minute/));
+    assert.match(await card.locator("[data-usual-draw]").innerText(), /^Learning\./);
+    await axe("reservoir leak check after Learn again");
+  });
   await check("feed schedule: each week its recipe from Week 1's day; a pick holds until next week", async () => {
     await go("reservoir");
     await page.reload({ waitUntil: "networkidle" }); // the same address: a fresh demo, no refill running

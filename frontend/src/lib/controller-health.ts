@@ -104,7 +104,7 @@ const LEAK_HOLD = /^leak suspected: /;
 /** Whether a hold, or a decision's "Z<zone> <phase> <hold>" entry, is the leak check's. */
 export const leakHeld = (entry: string) => LEAK_HOLD.test(entry.replace(/^Z\d+ \S+ /, ""));
 export const LEAK_WORDS =
-  "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.";
+  "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. If nothing is leaking, Learn again on Feed → Reservoir ends the hold. Until then, only rescue shots run.";
 /** What a hold someone set on purpose means, in the dashboard's words: it stays until it is undone.
  * Null for any other hold. */
 export function setHoldWords(hold: string): string | null {

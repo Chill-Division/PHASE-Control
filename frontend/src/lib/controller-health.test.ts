@@ -552,7 +552,7 @@ describe("zone status text", () => {
         title: "Zone 1 needs attention",
         severity: "critical",
         detail:
-          "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.",
+          "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. If nothing is leaking, Learn again on Feed → Reservoir ends the hold. Until then, only rescue shots run.",
       }),
     ]);
     // A fault, and any hold this dashboard doesn't know, stays Critical.
@@ -720,7 +720,7 @@ describe("room status line", () => {
   it("says Not watering while held for a leak, between shots too, with the way out", () => {
     // GR1, 21 Nov 2026: a lateral off its clip took about 40 L a shot until the tank ran dry (CS-709).
     const words =
-      "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. Until then, only rescue shots run.";
+      "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. If nothing is leaking, Learn again on Feed → Reservoir ends the hold. Until then, only rescue shots run.";
     const leak = "leak suspected: two shots took far more from the reservoir than usual";
     const blocked = [`Z1 P2 ${leak}`, "Z2 P2 manual override"];
     const expected = {

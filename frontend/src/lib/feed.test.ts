@@ -31,6 +31,7 @@ import { OperatorDemo } from "./operator-demo";
 import {
   fillRefusal,
   lastBatchWords,
+  leakRelearnedAt,
   levelMm,
   readBatchStatus,
   timeLeft,
@@ -541,6 +542,19 @@ describe("demo feed services", () => {
     expect(current["button.crop_steering_zone_2_test_shot"].state).toBe(pressed.requested);
   });
 
+  it("learns the leak check again as the controller would, forgetting the usual and the hold", () => {
+    const { demo, states } = rig();
+    const status = states()["sensor.crop_steering_batch_status"];
+    status.attributes = { ...status.attributes, usual_draw: 0.7, leak_hold: { took: 20 } };
+    expect(leakRelearnedAt(states(), "")).toBeNull();
+    const doc = demo.call("feed_relearn", { room_id: room });
+    expect(states()["button.crop_steering_relearn_leak_check"].state).toBe(doc.requested);
+    expect(leakRelearnedAt(states(), "")).toBe(Date.parse(String(doc.requested)));
+    const after = readBatchStatus(states(), "");
+    expect(after?.usualDraw).toBeNull();
+    expect(after?.leakHold).toBeNull();
+  });
+
   it("starts a batch asked for as the controller would, filling first", () => {
     const { demo, states } = rig();
     const doc = demo.call("feed_mix", { room_id: room });
@@ -576,13 +590,15 @@ describe("feed actions in the dashboard", () => {
     await store.operator("feed_get");
     expect(refresh).not.toHaveBeenCalled();
     await store.operator("feed_mix", { room_id: "room:" });
+    await store.operator("feed_relearn", { room_id: "room:" });
     await store.operator("test_shot", { room_id: "room:", zone: 2 });
     expect(operator.mock.calls).toEqual([
       ["feed_get", { room_id: "room:f1_" }],
       ["feed_mix", { room_id: "room:f1_" }],
+      ["feed_relearn", { room_id: "room:f1_" }],
       ["test_shot", { room_id: "room:f1_", zone: 2 }],
     ]);
-    expect(refresh).toHaveBeenCalledTimes(2); // each asked for: the new button state
+    expect(refresh).toHaveBeenCalledTimes(3); // each asked for: the new button state
     store.disconnect();
   });
 });

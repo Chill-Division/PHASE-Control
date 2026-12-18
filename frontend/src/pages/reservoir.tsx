@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Empty, Heading, number, ReviewDialog, type Page } from "@/components/dashboard";
 import { Pill } from "@/components/mini-visuals";
+import { RelearnLeakCheck } from "@/components/relearn-leak-check";
 import {
   MAX_DOSE_S,
   canRefill,
@@ -123,7 +124,7 @@ const HINTS: Record<keyof FeedSettings, string> = {
   leak_factor:
     "A shot is leaky when it takes the reservoir's level down this many times further than this room's shots usually do for their litres. 0 switches the leak check off. Then no shot teaches how far this room's shots lower the level, and the reservoir minimum learns it only from a refill.",
   leak_min_l:
-    "And at least this many litres further, and 2% of the reservoir, so a small shot on a level that wobbles is never a leak.",
+    "And at least this many litres further, and 2% of the reservoir, so a small shot on a level that wobbles is never a leak. A shot that took almost nothing must fall this far short of the usual before it says so (CS-710).",
 };
 
 /** How far this room's shots usually take its reservoir down, as the leak check has learned it: in
@@ -1422,15 +1423,17 @@ export function Reservoir({
                     After each shot, once the level settles, the controller compares how far the
                     shot took the reservoir down with how far this room&apos;s shots usually do for
                     their litres. A shot that takes far more says so. Water may be escaping, from a
-                    burst line, a loose fitting or a lateral off its clip. It learns from and judges
-                    only shots that give 2 L or more together, and never a reservoir whose level
-                    sensor another room also reads.
+                    burst line, a loose fitting or a lateral off its clip. A shot that takes almost
+                    nothing says so too, as its water most likely didn&apos;t reach the plants, and
+                    teaches it nothing. It learns from and judges only shots that give 2 L or more
+                    together, and never a reservoir whose level sensor another room also reads.
                   </p>
                   {status?.leakHold && (
                     <p className="workspace-message res-leak-held" data-leak-held>
                       Watering is held. Two shots in a row took far more from the reservoir than
                       usual. Fix the leak, then switch the room&apos;s watering off, wait a minute
-                      and switch it back on.
+                      and switch it back on. If nothing is leaking, Learn again below ends the hold
+                      too.
                     </p>
                   )}
                   <div className="res-setting-grid">{LEAK_SETTINGS.map(setting)}</div>
@@ -1453,6 +1456,14 @@ export function Reservoir({
                   <p className="muted small" data-usual-draw>
                     {usualDrawWords(draft, status, doc.plan)}
                   </p>
+                  {draft.leak_factor !== 0 && (
+                    <RelearnLeakCheck
+                      controller={controller}
+                      usualDraw={status?.usualDraw ?? null}
+                      litresPerPct={status?.litresPerPct ?? null}
+                      held={!!status?.leakHold}
+                    />
+                  )}
                 </section>
               )}
               <section className="panel workspace-card">

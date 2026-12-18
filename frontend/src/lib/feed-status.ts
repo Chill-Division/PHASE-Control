@@ -298,3 +298,10 @@ export function lastBatchWords(last: LastBatch, recipes: FeedRecipe[] = []): str
     "Nothing dosed"
   );
 }
+
+/** When the room's Relearn Leak Check button was last pressed (the leak check's Learn again), epoch ms,
+ * or null when it never was: the button's state, which Home Assistant keeps across restarts. */
+export function leakRelearnedAt(states: States, prefix: string): number | null {
+  const at = Date.parse(states[`button.crop_steering_${prefix}relearn_leak_check`]?.state ?? "");
+  return Number.isFinite(at) ? at : null;
+}

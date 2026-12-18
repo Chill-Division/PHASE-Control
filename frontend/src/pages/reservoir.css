@@ -228,6 +228,13 @@
 .workspace-message.res-leak-held {
   border-color: var(--attention);
 }
+.res-leak-relearn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
 .inline-link.inline-link {
   justify-self: start;
   height: auto;
