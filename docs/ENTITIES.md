@@ -68,7 +68,7 @@ rule uses a P3 target: only the `ec_ratio` sensor reads them.
 ### EC & safety limits
 | Entity | Range | Default | Unit | What it does |
 |---|---|---|---|---|
-| `maximum_ec` | 1-20 | 9.0 | mS/cm | Anti-lockout ceiling. At or above it a zone gets a high-EC flush in any phase (1.5 to 2.4 times a P2 shot, beyond the daily limit), then waits for it to drain; in P2, from 1 mS/cm under it, a rescue flush. A zone a flush can't dilute (within 2 points of full saturation, or no saltier than the feed: the `feed_ec` of the feed recipe in use, or 3.0 mS/cm without one) gets no shot at all, rescue and watchdog included, until a flush could help or its EC falls under the ceiling (CS-206). |
+| `maximum_ec` | 3-20 | 9.0 | mS/cm | Anti-lockout ceiling. At or above it a zone gets a high-EC flush in any phase (1.5 to 2.4 times a P2 shot, beyond the daily limit), then waits for it to drain. In P2 it gets a rescue flush from 1 mS/cm under it. A zone a flush can't dilute (within 2 points of full saturation, or no saltier than the feed, which is the `feed_ec` of the feed recipe in use, or 3.0 mS/cm without one) gets no shot at all, rescue and watchdog included, until a flush could help or its EC falls under the ceiling (CS-206). It starts at 3, because a ceiling under the feed's EC holds every shot while the zone's EC sits between the two. |
 | `max_shot_duration` | 5-3600 | 900 | s | Longest a single shot may run. The controller refuses to water a room whose cap is unreadable or below 5 s (CS-203); only where the setting does not exist at all does it use 900 s. |
 | `watchdog_hours` | 0-12 | 3 | h | Lights-on backstop: a zone below its P2 trigger that has had no water for this long gets a watchdog shot, or an urgent alert (CS-207) when watering is blocked. `0` turns it off. |
 
@@ -116,21 +116,10 @@ for that zone. (3 zones × 26 = 78 entities on a 3-zone system.)
 
 ### Engine ranges
 
-The controller checks every setting it uses against the engine's range, which for these is
-narrower than the entity's. A value outside it runs as the nearest value inside, and a
-notification says so (CS-401).
-
-| Setting | The engine uses |
-|---|---|
-| `p0_maximum_wait_time` | 5-240 min |
-| `p1_initial_shot_size` | 0.5-15 % |
-| `p1_shot_size_increment` | 0-5 % |
-| `p2_shot_size` | 0.5-20 % |
-| `p3_emergency_shot_size` | 0.5-15 % |
-| `vegetative_dryback_target` / `generative_dryback_target` | 2-60 % |
-| `ec_target_veg_p0` to `_p2`, `ec_target_gen_p0` to `_p2` | 0.5-9 mS/cm |
-| `maximum_ec` | 3-15 mS/cm |
-| `zone_N_max_daily_volume` | 10-2000 L |
+The engine uses every setting above as set, across the whole of its range. The controller checks
+each setting against the engine's own range, which takes at least what the setting does. A value
+outside it, saved before the setting's range changed or written some other way, runs as the
+nearest value inside, and a notification says so (CS-401).
 
 A `p1_minimum_shots` above `p1_maximum_shots` runs as the maximum. The maintenance trigger the
 engine uses also stays at least 3 points above the rescue level and at least 1 point under the

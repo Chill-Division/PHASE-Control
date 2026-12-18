@@ -10,6 +10,45 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **Every setting now works across the whole range its box takes.** Some settings' boxes took
+  values the controller didn't use. A value past the controller's own range ran as its nearest end,
+  and a notification (CS-401) said so. On 18 Dec GT4's Maximum EC took 20 and ran as 15. The
+  controller now uses each of these as set, across the whole of its box:
+  - Maximum EC up to 20 mS/cm.
+  - The EC targets up to 15 mS/cm in vegetative and 20 in generative.
+  - The P3 dryback targets up to 80% in vegetative and 70% in generative.
+  - Latest first shot up to 600 minutes.
+  - First P1 shot from 0.1% up to 20%, and Each P1 shot adds up to 10%.
+  - Maintenance shot size up to 30%, and Rescue shot size from 0.1%.
+  - The daily water limit from 0 L.
+
+  A value that ran as the old range's end now runs as set, so check any setting CS-401 has been
+  reporting. Maximum EC's box now starts at 3 mS/cm instead of 1, where the controller's range
+  starts. Set under the feed's EC, it would hold every shot, rescue and watchdog included, while
+  the substrate EC sat between the two.
+
+### 🔧 Technical notes
+
+- Engine: `_PARAM_BOUNDS` takes at least each setting's Home Assistant range, so `validate_params`
+  never clips a value its setting accepts. `ec_target_p0` to `_p2` go to 0.5-20, `dryback_target`
+  to 2-80, `max_ec` to 3-20, `p2_shot_size` to 0.5-30, `p1_initial` to 0.1-20, `p1_incr` to 0-10,
+  `p0_max_wait_min` to 5-600, `p3_emergency_shot` to 0.1-15 and `max_daily_volume` to 0-2000. The
+  app's vendored copy matches.
+- Integration: `maximum_ec`, room and zone, starts at 3 instead of 1. A value saved under 3 still
+  loads, runs as 3 and raises CS-401. Grow plans' `ENGINE_BOUNDS` follow the engine.
+- Controller: Auto setpoints' `BOUNDS` follow the engine. CS-401's words no longer say a setting
+  takes more than the engine does, and say to dismiss the notification once the value is in range,
+  since it doesn't take itself down.
+- Dashboard: `CONTROLLER_RANGE` in `setting-words.ts` and `coreWaterBounds` in `water-delivery.ts`
+  follow the engine, so no setting's "?" says the controller uses less than its box takes, and the
+  water estimates use each value as set. The demo's Maximum EC starts at 3.
+- `tests_ha/test_setting_ranges.py` sets each of a zone's settings to either end of its box, in
+  both steering modes, and checks the real controller raises no CS-401.
+- Docs: CS-401 in `docs/error-codes.json` and `docs/ERROR_CODES.md`, and Maximum EC and the engine
+  ranges in `docs/ENTITIES.md`.
+
 ## [1.13.1] - 2026-12-18
 
 Integration and controller **1.13.1**.

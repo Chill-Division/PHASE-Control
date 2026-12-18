@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- Every setting now works across the whole range its box takes, so a Maximum EC of 20 is used as 20, not 15.
+
 ## 1.13.1 - 2026-12-18
 
 - A shot that takes almost nothing from the reservoir now sends a notification, because its water most likely didn't reach the plants.
