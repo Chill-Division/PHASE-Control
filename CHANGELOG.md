@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reporting. Maximum EC's box now starts at 3 mS/cm instead of 1, where the controller's range
   starts. Set under the feed's EC, it would hold every shot, rescue and watchdog included, while
   the substrate EC sat between the two.
+- **The notification about a setting outside its range now goes by itself.** CS-401 came back
+  every 30 minutes while a setting was outside the range the controller uses, and stayed up after
+  the setting was fixed until someone dismissed it. It now goes within a minute of the setting
+  being back in range, from the phones too. Any that an earlier version left up go within a minute
+  of the update.
 
 ### 🔧 Technical notes
 
@@ -39,15 +44,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration: `maximum_ec`, room and zone, starts at 3 instead of 1. A value saved under 3 still
   loads, runs as 3 and raises CS-401. Grow plans' `ENGINE_BOUNDS` follow the engine.
 - Controller: Auto setpoints' `BOUNDS` follow the engine. CS-401's words no longer say a setting
-  takes more than the engine does, and say to dismiss the notification once the value is in range,
-  since it doesn't take itself down.
+  takes more than the engine does.
+- Controller: `_range_alerts` takes CS-401 down at the first pass that finds its setting back in
+  range, with its phone copy. Each zone's state keeps the settings whose notification may be up
+  (`range_alerts`), so one raised before a restart comes down too. A state file without the list,
+  or a new zone, takes down every setting's notification once, which clears any that an earlier
+  version left up. A call Home Assistant doesn't take leaves the rest for the next pass.
 - Dashboard: `CONTROLLER_RANGE` in `setting-words.ts` and `coreWaterBounds` in `water-delivery.ts`
   follow the engine, so no setting's "?" says the controller uses less than its box takes, and the
   water estimates use each value as set. The demo's Maximum EC starts at 3.
 - `tests_ha/test_setting_ranges.py` sets each of a zone's settings to either end of its box, in
   both steering modes, and checks the real controller raises no CS-401.
-- Docs: CS-401 in `docs/error-codes.json` and `docs/ERROR_CODES.md`, and Maximum EC and the engine
-  ranges in `docs/ENTITIES.md`.
+- Docs: CS-401 in `docs/error-codes.json` and `docs/ERROR_CODES.md`, which now lists it with the
+  codes the controller withdraws, and Maximum EC and the engine ranges in `docs/ENTITIES.md`.
 
 ## [1.13.1] - 2026-12-18
 

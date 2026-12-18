@@ -24,6 +24,7 @@ version being released.
 ## Unreleased
 
 - Every setting now works across the whole range its box takes, so a Maximum EC of 20 is used as 20, not 15.
+- The notification about a setting outside its range now goes by itself once the setting is fixed.
 
 ## 1.13.1 - 2026-12-18
 
