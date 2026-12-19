@@ -23,7 +23,7 @@ export const MODE_WORDS: Record<RoomMode, { label: string; text: string }> = {
 
 /** Steering by its switches, yet watering nothing: held (a fault, a setup change waiting, a strategy
  * hold) or its controller silent. The mode then says "Steering · on hold", not a plain Steering over
- * a room that is not watering (GT4, 2026-10-19). */
+ * a room that is not watering (a grow, 2026-10-19). */
 export function onHold(mode: RoomMode | null, tone: RoomStatus["tone"]): boolean {
   return mode === "steering" && (tone === "stopped" || tone === "stale");
 }

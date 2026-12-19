@@ -171,7 +171,8 @@ export function ReservoirSummary({
   const min = source?.minPct ?? null;
   const refillBy = useRefillBy(controller, source, level);
   const mapped = !!(tank.level.entityId || tank.pump.entityId || refill);
-  // GT1, 4 Nov 2026: watering waited for it at 4% all evening, and this card looked as it always does.
+  // A grow, 4 Nov 2026: watering waited for it at 4% all evening, and this card looked as it always
+  // does.
   const held = reservoirHold(controller.states, controller.room.room) !== null;
   if (!mapped)
     return (

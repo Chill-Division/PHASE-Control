@@ -17,14 +17,14 @@ Integration and controller **1.13.3**.
 - **Maintenance shots no longer go in back to back when a zone can't stay over its trigger.** By day
   Auto setpoints puts the maintenance trigger one maintenance shot under the zone's learned peak, so
   each shot tops it back up. The peak is read 20 minutes after the ramp's last shot, and a probe
-  still draining then gives a peak over where the zone settles. On 19 Dec GT1's peak went from 87.8%
-  to 88.8% that way, and its trigger from 84.3% to 85.5%. Its reading settled at 84-86% from 10:06
-  and fell back under the trigger within minutes of each shot, so a 3% maintenance shot went in
-  every 6.5 minutes, 34 by 13:56. Now two maintenance shots in a row that keep nothing near the peak
-  show where the zone settles. The trigger then stays one maintenance shot under that level, from
-  day to day, until Relearn peak. On GT1's readings it would have gone to 82.3% after the third
-  shot. Shots that keep nothing further under the trigger still go in, because a plant drinking them
-  as fast as they go in, or a probe the water reaches late, reads the same.
+  still draining then gives a peak over where the zone settles. On 19 Dec a grow's peak went from
+  87.8% to 88.8% that way, and its trigger from 84.3% to 85.5%. Its reading settled at 84-86% from
+  10:06 and fell back under the trigger within minutes of each shot, so a 3% maintenance shot went
+  in every 6.5 minutes, 34 by 13:56. Now two maintenance shots in a row that keep nothing near the
+  peak show where the zone settles. The trigger then stays one maintenance shot under that level,
+  from day to day, until Relearn peak. On that grow's readings it would have gone to 82.3% after the
+  third shot. Shots that keep nothing further under the trigger still go in, because a plant
+  drinking them as fast as they go in, or a probe the water reaches late, reads the same.
 
 ### 🔧 Technical notes
 
@@ -50,7 +50,7 @@ Integration and controller **1.13.2**.
 
 - **Every setting now works across the whole range its box takes.** Some settings' boxes took
   values the controller didn't use. A value past the controller's own range ran as its nearest end,
-  and a notification (CS-401) said so. On 18 Dec GT4's Maximum EC took 20 and ran as 15. The
+  and a notification (CS-401) said so. On 18 Dec a grow's Maximum EC took 20 and ran as 15. The
   controller now uses each of these as set, across the whole of its box:
   - Maximum EC up to 20 mS/cm.
   - The EC targets up to 15 mS/cm in vegetative and 20 in generative.
@@ -70,7 +70,7 @@ Integration and controller **1.13.2**.
   being back in range, from the phones too. Any that an earlier version left up go within a minute
   of the update.
 - **The export for an AI assistant lists the notifications up now.** Its Notifications now section
-  held only the dashboard's own notices, so GT4's export on 18 Dec said "None." while CS-401 had
+  held only the dashboard's own notices, so a grow's export on 18 Dec said "None." while CS-401 had
   been up since 11:59. It now lists the controller's notifications showing in Home Assistant, for
   the room and for the controller as a whole, each with when it was last raised. The dashboard's
   notices follow. The log in it now leaves out the alerts of the controller's other rooms, as it
@@ -112,14 +112,14 @@ Integration and controller **1.13.1**.
 
 - **Shots that gave no water no longer teach the leak check, and say so.** The leak check learns how
   far each room's shots usually take its reservoir down, from every shot that isn't a leak. On 17
-  Dec GR1's reservoir ran dry during the morning ramp, and the 13 ramp shots after its refill gave
-  no water, most likely because the pump had lost its prime. The level didn't move and every probe
-  kept drying, but each of those shots counted as normal, until the check had learned that GR1's
-  shots take a sixth of what they do. The next two normal shots then read as a leak, and watering
-  was held that afternoon and again the next morning. A shot that takes a third of the usual or less
-  now teaches nothing. One that falls well short raises a notification (CS-710), so a pump that has
-  lost its prime is caught at its first dry shot. It is urgent, so it reaches a phone set to Urgent
-  only.
+  Dec a grow's reservoir ran dry during the morning ramp, and the 13 ramp shots after its refill
+  gave no water, most likely because the pump had lost its prime. The level didn't move and every
+  probe kept drying, but each of those shots counted as normal, until the check had learned that the
+  grow's shots take a sixth of what they do. The next two normal shots then read as a leak, and
+  watering was held that afternoon and again the next morning. A shot that takes a third of the
+  usual or less now teaches nothing. One that falls well short raises a notification (CS-710), so a
+  pump that has lost its prime is caught at its first dry shot. It is urgent, so it reaches a phone
+  set to Urgent only.
 - **The leak check can learn again.** Feed → Reservoir → Leak check has Learn again, for when
   nothing is leaking but the check keeps saying so. The check forgets what the room's shots take and
   learns it again from the next three shots, and a leak hold ends with it. The room's new Relearn
@@ -321,12 +321,12 @@ Integration and controller **1.12.2**.
   `short` one's still moves only when `top` is over the peak, so neither lowers it. In the 12 and 13
   Dec 2026 logs, the room's reading 20 minutes after a ramp's last shot was at or under where five
   rooms fill (the peaks the 13 Dec relearns found, or what the room held for hours after its ramp).
-  In GT1, whose GT1-BP probe drains slowly, it was up to 2 points over, inside the 3 points
-  (`SUSPECT_DROP_PTS`) a later plateau may sit under the peak and still be believed. Replayed a day
-  at a time on the HA history, GR1's ramp on 12 Dec learns about 81% (it kept 78.9%), and GT4's learns
-  about 87% on 12 Dec and 89% on 13 Dec, each from the 82.9% it had. "Auto setpoints: today's ramp
-  outcome" is logged, and any CS-404 raised, once the shot has settled. No state, option or entity
-  changes.
+  In one grow, whose probe in one zone drains slowly, it was up to 2 points over, inside the 3
+  points (`SUSPECT_DROP_PTS`) a later plateau may sit under the peak and still be believed. Replayed
+  a day at a time on the HA history, one grow's ramp on 12 Dec learns about 81% (it kept 78.9%), and
+  another's learns about 87% on 12 Dec and 89% on 13 Dec, each from the 82.9% it had. "Auto
+  setpoints: today's ramp outcome" is logged, and any CS-404 raised, once the shot has settled. No
+  state, option or entity changes.
 - Dashboard: `ai-export.ts` builds the file. Readings are each zone's mapped probes (its sensor's
   `mapped`) and its combined moisture and EC, with the reservoir level sensor, read through
   `history(..., gaps)`, whose new `gaps` keeps a state that is not a number as a blank cell, not the
@@ -345,9 +345,8 @@ Integration and controller **1.12.2**.
   or the last shot that long ago. The peak P0 and P3 go by is `_day_peak()`, the drained peak or the
   reading now where that is higher, so a zone still draining is 0% into its dryback (`_snapshot`,
   `_group_dryback` and the published `peak`). On the 12 Dec 2026 readings the night's line moves 5.5
-  points on GT1-BP, 1.7 on GR1 Zone 1 and on Unit 10, 1.0 on GR2 and 0.7 on GR1 Zone 2, and not at
-  all on GT3, GT4 and GR1 Zone 3. The P0 reset to the lights-on reading is unchanged. No state, option
-  or entity changes.
+  points in one zone, 1.7 in two others, 1.0 in a fourth and 0.7 in a fifth, and not at all in three
+  more. The P0 reset to the lights-on reading is unchanged. No state, option or entity changes.
 
 ## [1.12.1] - 2026-12-12
 
@@ -381,9 +380,10 @@ Integration and controller **1.12.1**.
 - Controller app: a relearning zone's plateau (`auto_setpoints.seeking()`) must hold
   (`_held()`). The usual two flat ramp shots after a `MIN_CLIMB_PTS` climb, then `SEEK_HOLD_SHOTS`
   (2) more, each settling under `SEEK_HOLD_PTS` (0.5) over the ramp's highest reading before them.
-  Replayed as relearns, most GT1 mornings from 30 Nov 2026 learned a peak 3 to 16 points low under
-  the old rule, and GT3's 8 Dec learned 59% for a zone that filled at about 85%. None does now, and
-  the real plateaus still hold. A zone with a peak, and a new zone never pressed, keep the old rule.
+  Replayed as relearns, most of one grow's mornings from 30 Nov 2026 learned a peak 3 to 16 points
+  low under the old rule, and another grow's ramp on 8 Dec learned 59% for a zone that filled at
+  about 85%. None does now, and the real plateaus still hold. A zone with a peak, and a new zone
+  never pressed, keep the old rule.
 - At the ramp's end `ramp_outcome(learn, phase, vwc, met)` takes `met` from the controller's
   `p1_at_peak`. A relearning ramp learns from a plateau that has held, or from meeting the ceiling it
   ran to (the Peak target as set with Auto setpoints off, or `SEEK_PCT`). Otherwise it is `suspect`
@@ -408,17 +408,17 @@ Integration and controller **1.12.1**.
 - Controller app: after `PLATEAU_SHOTS` or more flat ramp shots in a row, the shots that lift the
   reading are marked `climb` in the ramp record and teach no gain alone. Once the climb ends, at a flat
   shot or at the ramp's end, `_pooled_climb()` teaches one sample, the creep's and the climb's rise over
-  their percentage, if the creep started `GAIN_HEADROOM_PTS` under the peak. GT1's 12 Dec ramp gives
-  0.7 to 0.73 a 1% shot, not 2.7. GR2's 24 Oct gives 1.02, where a sample at the climb's first shot
-  would give 0.32. A record without the marks loads as before.
+  their percentage, if the creep started `GAIN_HEADROOM_PTS` under the peak. One grow's 12 Dec ramp
+  gives 0.7 to 0.73 a 1% shot, not 2.7. Another's 24 Oct ramp gives 1.02, where a sample at the
+  climb's first shot would give 0.32. A record without the marks loads as before.
 - Controller app: `HOLD_WAIT_MAX_MIN` (120). `_hold_watch` ends a dryback hold's wait for its probe
   once that long has passed since the shot, shown or not, and logs "its probe hasn't shown the 23:00
   dryback hold shot in 2 hours, so the next may come". The same wait holds one-valve zones at their
   own lines by day (`p2_hold`). The published `p3_hold` and `p2_hold` carry `unshown_until`, and
   `next_text`, `cards.zone_events` (`_hold_until`) and the dashboard's Next, status line and Coming up
   give the hold that time. A condition without it, from an older controller, keeps no time. CS-105
-  and `docs/error-codes.json` say the wait lasts up to 2 hours. On GT1-AT's 9 Dec readings the night
-  gets 5 hold shots, not 11 before 1.12.0 or 3 with the uncapped wait.
+  and `docs/error-codes.json` say the wait lasts up to 2 hours. On one zone's 9 Dec readings the
+  night gets 5 hold shots, not 11 before 1.12.0 or 3 with the uncapped wait.
 
 ## [1.12.0] - 2026-12-10
 
@@ -580,9 +580,10 @@ Integration and controller **1.12.0**.
   no peak (`peak` None, after `relearn` or on a new zone) and its last ramp shot is still `pending`,
   not settled. `tick` settles it `SETTLE_MIN` (20 minutes) after it fired, or the next shot does, and
   the ramp is judged then, with that shot in `top`. A zone with a peak is judged as its ramp ends, as
-  before, since `max(top, peak)` keeps that peak. On 9 Dec 2026, Relearn Peak pressed as GT3's ramp
-  ended at 87.3% left `top` at 65.5%, the reading before its last shot, and the Peak target went from
-  82.8% to 66.5% in two minutes. `test_auto_setpoints.py` and `test_relearn_peak.py` replay it.
+  before, since `max(top, peak)` keeps that peak. On 9 Dec 2026, Relearn Peak pressed as a grow's
+  ramp ended at 87.3% left `top` at 65.5%, the reading before its last shot, and the Peak target
+  went from 82.8% to 66.5% in two minutes. `test_auto_setpoints.py` and `test_relearn_peak.py`
+  replay it.
 - Controller and dashboard: `auto_setpoints.relearn(learn, phase)` drops today's ramp record
   (`ramp`, `pending`) when pressed in P2 or P3, so a ramp already over is not judged again.
   `seeking()`, no peak and a press in `relearned`, has `p1_target` give `SEEK_PCT` (100) in P0 and P1
@@ -623,8 +624,8 @@ Integration and controller **1.12.0**.
   dashboard's Next, the room's status line and Coming up say what the hold waits for, with no time,
   and the Home Assistant card's next event skips it. CS-105 is said an hour after one such hold
   shot, as after `UNSHOWN_SHOTS` shots, and says the hold waits and rescues don't.
-  `test_hold_waits_for_its_probe.py` replays GT1's readings of 9 December, which give 3 hold shots,
-  not 11.
+  `test_hold_waits_for_its_probe.py` replays a grow's readings of 9 December, which give 3 hold
+  shots, not 11.
 - Engine: `decide()` fires `p2_hold` (not over the daily budget, `CAP_EXEMPT`) in P2 on one valve
   (`dryback_zone`), when the zone furthest into its own dryback reads under its own line
   (`p3_hold_level`), once the hold gap has passed and its probe has shown the last hold shot
@@ -748,12 +749,12 @@ Integration and controller **1.10.1**.
   one never overrules it, and a gain learned before is kept. The seeded gain completes `model()`
   once the drying rates are known, so `day_plan` and `setpoint_supervisor.desired` schedule the
   maintenance trigger (the peak less `GAIN_MAX` times the P2 shot size, then under the dryback's end
-  after the planned stop), where `wanted` held `DEFAULT_BAND_PTS` under the peak. GR2 log, 27 Nov to
-  1 Dec 2026: each morning one 2.5% shot lifted it from about 74% to 86% (4.8 points per 1%) and the
-  ramp's later shots started within 2 points of its 86.2% peak, so its trigger sat at 84.7% day and
-  night, P0 was skipped every morning and it dried back about 15% against a 40% target. On its
-  30 Nov ramp the trigger is now 77.2% while it waters, maintenance stops at 13:30 (generative) or
-  17:00 (vegetative), and 49.7% after. `test_auto_setpoints.py`.
+  after the planned stop), where `wanted` held `DEFAULT_BAND_PTS` under the peak. In one grow's log,
+  27 Nov to 1 Dec 2026, each morning one 2.5% shot lifted it from about 74% to 86% (4.8 points per
+  1%) and the ramp's later shots started within 2 points of its 86.2% peak, so its trigger sat at
+  84.7% day and night, P0 was skipped every morning and it dried back about 15% against a 40%
+  target. On its 30 Nov ramp the trigger is now 77.2% while it waters, maintenance stops at 13:30
+  (generative) or 17:00 (vegetative), and 49.7% after. `test_auto_setpoints.py`.
 - Controller: `_auto_tick` says once, when the ramp's end seeds the gain, the steepest shot, the
   gain it plans with and what reads that steep. `test_auto_setpoints_runtime.py`.
 - State: a ramp entry may carry `steep`. Entries saved by 1.10.0 and before have none, load as saved
@@ -793,9 +794,9 @@ Integration and controller **1.10.0**.
   the reading changes), so a probe stuck low gets about 5 top-ups in the 20 minutes after its first
   shot and then only the dead-probe timer (without the check it got 20). CS-101 says the shot the
   reading didn't move for (`_unanswered_shot`, `_unreadable(watered_min=...)`), with its own advice.
-  One-valve rooms are unchanged. GR2 log, 21 to 25 Nov 2026: its probe was taken for dead 8 times in
-  3.5 days, and the 15-minute grace saved all but the last. `test_moisture_holds_still.py`, and the
-  two tests that held the old 20 minutes are updated.
+  One-valve rooms are unchanged. In one grow's log, 21 to 25 Nov 2026, its probe was taken for dead
+  8 times in 3.5 days, and the 15-minute grace saved all but the last.
+  `test_moisture_holds_still.py`, and the two tests that held the old 20 minutes are updated.
 - The dashboard's `buildRoom` keeps a still moisture reading current while the controller steers by
   it (`safety_status.vwc`) in every room, not only a one-valve room. `review-regressions.test.ts`.
 - CS-101 in `docs/error-codes.json` and `ERROR_CODES.md` (the dashboard's Help, rebuilt),
@@ -821,8 +822,9 @@ Integration and controller **1.10.0**.
   batch status's `watering_held` when the fill adds more than the reservoir holds above its minimum.
   `_draw_rate`, the larger of the leak check's learned `draw_pct_per_l` (`_usual_draw`) and
   `1 / litres_per_pct`, now plans `_reservoir_block`, `_refill_due`, `_refill_why` and CS-706's rounds
-  of shots, so a room filled by hand plans by its shots too. GR1, 26 Nov 2026: 13% after its 08:19
-  ramp shot, then CS-703 at 08:24, 08:55 and 09:25 with nothing watered. `test_reservoir_gap.py`.
+  of shots, so a room filled by hand plans by its shots too. In one grow on 26 Nov 2026 the
+  reservoir was at 13% after its 08:19 ramp shot, then CS-703 came at 08:24, 08:55 and 09:25 with
+  nothing watered. `test_reservoir_gap.py`.
 - Docs: CS-703, CS-704 and CS-706 in `docs/error-codes.json` and `ERROR_CODES.md` (the dashboard's
   Help, rebuilt), `USER_GUIDE.md`.
 - Dashboard: `relearnedAt` and `lastResetText` (`auto-setpoints.ts`) read the zone's
@@ -843,8 +845,9 @@ Integration and controller **1.10.0**.
   `log_words.transition` and `shot` name the zone (`names`, from `_log_names`). `_publish_waiting_for`
   adds `zone_name` to a condition with a `zone` and publishes `peak`, the zone's own highest reading of
   the day (each zone's `own_peak` on one valve, else its `peak`). `next_text` names the zone, and picks
-  the P0 level drying reaches first by how far it is under its own reading. GT1, 27 Nov 2026: the
-  room's Lowest peak was GT1-BP's 86.4%, while GT1-AT's was 99.4%. `test_zone_own_dryback.py`.
+  the P0 level drying reaches first by how far it is under its own reading. In one grow on 27 Nov
+  2026, the room's Lowest peak was one zone's 86.4%, while the other's was 99.4%.
+  `test_zone_own_dryback.py`.
 - Dashboard: `waitingText` names the zone, and `readWaiting` reads `peak`. `drybackWords`
   (`dryback-words.ts`) gives the P3 dryback card's line, tonight's from each zone's published peak in
   P2 or P3, else the Peak target's. Tests in `waiting-for.test.ts` and `dryback-words.test.ts`.
@@ -895,9 +898,9 @@ Integration and controller **1.9.1**.
   "hasn't changed for 6 hours", and `_ec_reads_again` dismisses its card once the EC reads again,
   and once for each zone at its first reading after a start (a card raised before it). The card's
   30-minute window (`_alerted`) stays, so an EC that comes and goes is said no more often than
-  before. The heartbeat publishes `max_ec_age_s`. GT site log, 20-22 Nov 2026: GT3's EC held still
-  for up to 3.9 h and was dropped on 41% of passes (40% of its P2), GT1's on 29%; a 6-hour limit
-  would have dropped neither. `test_ec_holds_still.py`.
+  before. The heartbeat publishes `max_ec_age_s`. In the logs of 20-22 Nov 2026, one grow's EC held
+  still for up to 3.9 h and was dropped on 41% of passes (40% of its P2), and another's on 29%. A
+  6-hour limit would have dropped neither. `test_ec_holds_still.py`.
 - Dashboard: `buildRoom` keeps a zone's EC current for the heartbeat's `max_ec_age_s` while the
   controller reports (an older controller: the room's sensor age, as before), and Needs you's stale
   detail uses the same limit. `review-regressions.test.ts`.
@@ -1066,7 +1069,7 @@ where it left off.** To be safe, install it while no refill is running.
   is kept as `learn["relearned"]`, a new key (None in an older file), so a restart never acts on an
   old press; one first seen more than `RELEARN_REQUEST_S` (30 min) after it was made is noted, not
   acted on. CS-404's notification and catalogue entry (`docs/error-codes.json`) point to it.
-  Replayed through the real module, GT4's 20 Nov ramp (20 shots and 13.7 L, "suspect" against a
+  Replayed through the real module, a grow's 20 Nov ramp (20 shots and 13.7 L, "suspect" against a
   stale 88.5% peak) hands over to P2 after 3 shots and 1.2 L once relearned.
 - Integration: a "Zone N Relearn Peak" button for each zone, on the zone's device (`button.py`), and
   `relearn_peak` (room_id, zone), response-only and for an administrator like `test_shot`, which
@@ -1472,9 +1475,9 @@ Integration and controller **1.5.2**.
 
 - **Automatic targets judge the morning ramp once it is over.** A probe that feels the water half an
   hour after a shot, or a ramp that sits flat for a couple of shots before it climbs again, no longer
-  pauses a zone's automatic targets with CS-404: GR2 raised it on three mornings whose ramps all went
-  on to reach their target. A ramp that ends well under the zone's peak, or never lifts the reading,
-  still raises it.
+  pauses a zone's automatic targets with CS-404. One grow raised it on three mornings whose ramps
+  all went on to reach their target. A ramp that ends well under the zone's peak, or never lifts the
+  reading, still raises it.
 
 ### 🔧 Technical notes
 
@@ -1484,8 +1487,8 @@ Integration and controller **1.5.2**.
   ended more than `SUSPECT_DROP_PTS` under the learned peak, judged at the reading now because the last
   shot has not settled yet, or, with no peak learned, one that never climbed `MIN_CLIMB_PTS`. CS-404's
   reason reads "the ramp ended at …". The learned state's shape is unchanged.
-  `test_a_ramp_that_reads_late_or_sits_flat_and_then_reaches_its_target_is_not_suspect` replays GR2's
-  24 October ramp.
+  `test_a_ramp_that_reads_late_or_sits_flat_and_then_reaches_its_target_is_not_suspect` replays a
+  grow's 24 October ramp.
 - Docs: CS-404 (`docs/error-codes.json`, shown in Help) says when a ramp is judged and lists drip lines
   that drain between shots as a cause; HOW_IT_WORKS describes the judgement.
 
@@ -1497,7 +1500,7 @@ Integration and controller **1.5.1**.
   up or down the list, for everyone who opens the dashboard, on every device: the rooms column, the
   room chips on a phone, *Open on* and the room list in Rooms & hardware follow it. Until an order is
   chosen nothing moves: the first room set up comes first, then the others by name, which listed a
-  room set up later (GR1 after GR2) second.
+  room set up later (Room 1 after Room 2) second.
 - **Setup says which EC reading to map.** A probe can give a raw conductivity, a bulk EC and a
   pore-water EC (pwEC), and they differ a lot. The EC targets are pwEC, the Athena Handbook's
   Substrate EC, so the setup wizard and Rooms & hardware now ask for it, and Rooms & hardware lists

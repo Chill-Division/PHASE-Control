@@ -1,7 +1,7 @@
 type: markdown
 title: Reservoir refills
 content: |-
-  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
   {%- macro clock(t) -%}{{ t.strftime('%I:%M %p') | lower | regex_replace('^0', '') }}{%- endmacro %}
   {%- macro around(t) -%}
   {%- set h = as_local(as_datetime(((as_timestamp(t) / 3600) | round) * 3600)) -%}

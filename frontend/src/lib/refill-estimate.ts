@@ -41,8 +41,8 @@ export function refillEstimate(
   const start = now - DAY_MS;
   const day = readings.filter((r) => r.at >= start && r.at <= now).sort((a, b) => a.at - b.at);
   // Home Assistant records a change, not a level that holds still, so the level in force before the
-  // day counts as recorded. GR2, 5 Nov 2026: watered only in its morning ramp, its day had nothing
-  // recorded until then, and it showed no estimate from mid-morning until the small hours.
+  // day counts as recorded. A grow, 5 Nov 2026: watered only in its morning ramp, its day had
+  // nothing recorded until then, and it showed no estimate from mid-morning until the small hours.
   const first = readings.reduce(
     (least, r) => (r.at <= now && r.at < least ? r.at : least),
     Infinity,

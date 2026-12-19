@@ -88,27 +88,27 @@ def test_auto_setpoints_is_opt_in(switch_module):
 
 
 def test_one_refill_at_a_time_is_on_until_switched_off(switch_module):
-    # Owner, 3 Nov 2026: GR1 and GR2 filled from the one supply at once, and both batches came out too
+    # Owner, 3 Nov 2026: two grows filled from the one supply at once, and both batches came out too
     # strong. A room fills alone unless someone allows it alongside the others.
-    entity = _make(switch_module, "refill_one_at_a_time", prefix="gr1_")
+    entity = _make(switch_module, "refill_one_at_a_time", prefix="rooma_")
     assert entity._attr_is_on is True
-    assert entity.entity_id == "switch.crop_steering_gr1_refill_one_at_a_time"
+    assert entity.entity_id == "switch.crop_steering_rooma_refill_one_at_a_time"
 
 
 def test_ec_shot_sizing_is_on_until_switched_off(switch_module):
     # Shots followed root-zone EC before the switch existed: a room keeps that until someone turns
-    # it off (GR1, 2 Nov 2026: a probe reading bulk EC halved every shot).
-    entity = _make(switch_module, "ec_shot_sizing", prefix="gr1_")
+    # it off (a grow, 2 Nov 2026: a probe reading bulk EC halved every shot).
+    entity = _make(switch_module, "ec_shot_sizing", prefix="rooma_")
     assert entity._attr_is_on is True
-    assert entity.entity_id == "switch.crop_steering_gr1_ec_shot_sizing"
+    assert entity.entity_id == "switch.crop_steering_rooma_ec_shot_sizing"
 
 
 def test_the_vitals_notification_is_on_until_switched_off(switch_module):
     # A room was always in the controller's vitals notification: it stays in until someone takes it
     # out, for a room whose dashboard cards show the same.
-    entity = _make(switch_module, "notify_vitals", prefix="gr1_")
+    entity = _make(switch_module, "notify_vitals", prefix="rooma_")
     assert entity._attr_is_on is True
-    assert entity.entity_id == "switch.crop_steering_gr1_notify_vitals"
+    assert entity.entity_id == "switch.crop_steering_rooma_notify_vitals"
 
 
 def _f1_entry():

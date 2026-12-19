@@ -1,7 +1,7 @@
 """A saved setup change is taken on within a pass, and one that switches nothing differently is
 taken on with watering on.
 
-GT4, 2026-10-19: mapping its reservoir's distance sensor, the owner switched watering off to save
+A grow, 2026-10-19: mapping its reservoir's distance sensor, the owner switched watering off to save
 and straight back on. The controller looked for a changed setup only at its five-minute re-scan, and
 took one on only with the engine switch off: it found the switch on, held the whole room ("Setup
 changed; disarm current and requested engine flags and verify hardware OFF"), and went on holding it
@@ -63,7 +63,7 @@ def test_mapping_a_sensor_is_taken_on_with_watering_on():
 
 def test_a_rename_alone_is_taken_on_with_watering_on():
     c, fake, room = _in_force()
-    _save(fake, 5, kill="on", room_name="GT4", zone_names={"1": "Bench"})
+    _save(fake, 5, kill="on", room_name="Room A", zone_names={"1": "Bench"})
     c._check_setups()
     assert room._setup_pending is None and room.setup_revision == 5
 

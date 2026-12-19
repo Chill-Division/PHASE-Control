@@ -1,6 +1,6 @@
 """In a room whose one valve waters every zone, each zone dries back from its own peak.
 
-GT1, 27 Nov 2026: GT1-AT peaked at 99.4% (its probe at the top of its scale) and GT1-BP at 86.4%. The
+A grow, 27 Nov 2026: one zone peaked at 99.4% (its probe at the top of its scale) and the other at 86.4%. The
 room's peak, made one by its moisture method (Lowest), was 86.4%, so a 30% dryback held both zones to
 one 60.5% line. The owner: "if we're setting a dryback target per-zone, that should be the zones
 dryback, not the whole room". Two zones peaking at 80% and 100% with a 40% dryback hold at 48% and
@@ -40,9 +40,9 @@ def _waiting(fake, zone):
     return fake.sets[f"sensor.crop_steering_zone_{zone}_waiting_for_app"][1]
 
 
-def test_gt1_a_zone_is_held_at_its_own_line_though_the_room_reads_above_the_rooms(monkeypatch, capsys):
+def test_a_zone_is_held_at_its_own_line_though_the_room_reads_above_the_rooms(monkeypatch, capsys):
     c, fake, room = _night(monkeypatch, 30, (99.4, 86.4, 86.4))
-    _readings(fake, 70.2, 62.0, 63.0)  # GT1-AT 29.4% down from its 99.4%, the others less
+    _readings(fake, 70.2, 62.0, 63.0)  # zone 1 29.4% down from its 99.4%, the others less
     c._loop_room(room, Clock.now())
     assert VALVE not in opened(fake)
     hold = next(item for item in _waiting(fake, 1)["conditions"] if item["rule"] == "p3_hold")
@@ -50,7 +50,7 @@ def test_gt1_a_zone_is_held_at_its_own_line_though_the_room_reads_above_the_room
     said = capsys.readouterr().out
     assert ("next: shot when Zone 1's VWC < 69.58% (now 70.2%), the 30% dryback from its own 99.4% peak"
             in said)
-    # GT1-AT under its own 69.6% line: the room is watered, though its Lowest reading, 62%, is over
+    # Zone 1 under its own 69.6% line: the room is watered, though its Lowest reading, 62%, is over
     # the 60.5% one line from the room's 86.4% peak would have been.
     _readings(fake, 69.4, 62.0, 63.0)
     c._loop_room(room, Clock.now())
@@ -79,7 +79,7 @@ def test_each_zone_publishes_its_own_peak_of_the_day(monkeypatch):
 
 def test_a_zone_out_of_the_rooms_reading_does_not_lead(monkeypatch):
     c, fake, room = _night(monkeypatch, 30, (99.4, 86.4, 86.4))
-    _readings(fake, None, 62.0, 63.0)  # GT1-AT reads nothing: it would be 37.6% down at 62%
+    _readings(fake, None, 62.0, 63.0)  # zone 1 reads nothing: it would be 37.6% down at 62%
     c._loop_room(room, Clock.now())
     assert VALVE not in opened(fake)
     hold = next(item for item in _waiting(fake, 1)["conditions"] if item["rule"] == "p3_hold")
@@ -120,12 +120,12 @@ def test_a_zone_on_its_own_valve_dries_back_from_its_own_peak_as_before(monkeypa
 
 def test_the_log_names_the_zone_or_says_its_number_without_a_name():
     words = controller.log_words
-    assert words.transition("P0 dryback done 3.6% Z2", {2: "GT1-BP"}) == (
-        "the morning dryback reached 3.6%, first in GT1-BP")
+    assert words.transition("P0 dryback done 3.6% Z2", {2: "Bench B"}) == (
+        "the morning dryback reached 3.6%, first in Bench B")
     assert words.transition("P0 dryback done 3.6% Z2") == "the morning dryback reached 3.6%, first in zone 2"
     reason = controller.Reason("P3 hold dryback VWC 69.4<69.6 (30% of peak 99.4) Z1", "p3_hold")
-    assert words.shot(reason, {1: "GT1-AT"}) == (
-        "dryback hold shot", "GT1-AT at 69.4%, under 69.6%, the 30% P3 dryback from its own 99.4% peak")
+    assert words.shot(reason, {1: "Bench A"}) == (
+        "dryback hold shot", "Bench A at 69.4%, under 69.6%, the 30% P3 dryback from its own 99.4% peak")
     assert words.hold(controller.Reason("P0 dryback done 3.6% Z2 | P1 ramp VWC 60<83", "p1_ramp")) == (
         "P1 ramp VWC 60<83")  # the transition, said on its own line, is no hold
 
@@ -137,9 +137,9 @@ def test_the_next_line_says_the_nearest_level_and_whose_reading_as_the_dashboard
         {"rule": "p0_timeout", "to": "P1", "in_min": 30},
         {"rule": "p0_bypass", "to": "P1", "metric": "vwc", "op": "<=", "value": 61, "now": 66.4},
         {"rule": "p0_dryback", "to": "P1", "metric": "vwc", "op": "<=", "value": 69.84, "now": 70.5,
-         "zone": 2, "zone_name": "GT1-BP"},
+         "zone": 2, "zone_name": "Bench B"},
     ]
-    assert controller.next_text(p0, at) == "P1 by 08:06, or sooner at GT1-BP's VWC ≤ 69.84% (now 70.5%)"
+    assert controller.next_text(p0, at) == "P1 by 08:06, or sooner at Bench B's VWC ≤ 69.84% (now 70.5%)"
     one_reading = [
         {"rule": "p0_timeout", "to": "P1", "in_min": 30},
         {"rule": "p0_bypass", "to": "P1", "metric": "vwc", "op": "<=", "value": 70, "now": 84.1},

@@ -60,8 +60,8 @@ describe("estimated refill by", () => {
   });
 
   it("counts a level that held still: Home Assistant records a change, not a level", () => {
-    // GR2, 5 Nov 2026, 17:30: its one zone watered only in its morning ramp, five shots from 07:00
-    // to 08:55 (about 9 points), and the level held still from there. Home Assistant gave the
+    // A grow, 5 Nov 2026, 17:30: its one zone watered only in its morning ramp, five shots from
+    // 07:00 to 08:55 (about 9 points), and the level held still from there. Home Assistant gave the
     // level in force at the start of each read, and the morning's changes: nothing for the evening
     // before.
     const now = new Date(2026, 10, 5, 17, 30).getTime();

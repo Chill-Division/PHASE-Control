@@ -112,7 +112,7 @@ def test_a_phase_change_says_why(snap, words):
                 "VWC 40% under the 45% maintenance trigger, and EC is unknown, so it waters by moisture alone",
             ),
         ),
-        # A shot pore EC sized says the size it was set to, and why (GR1, 2 Nov 2026: every 5% ramp
+        # A shot pore EC sized says the size it was set to, and why (a grow, 2 Nov 2026: every 5% ramp
         # shot went in at 2.5% and nothing said so).
         (
             S(phase="P1", vwc=50, ec=2),
@@ -147,7 +147,7 @@ def test_a_shot_says_what_it_is_and_why(snap, said):
 
 
 def test_a_relearning_ramps_shot_says_it_went_in_as_set_and_what_ec_reads():
-    # On 12 Dec 2026 GT1's EC read 1.6 against a P1 target of 5, and every shot of the ramp
+    # On 12 Dec 2026 a grow's EC read 1.6 against a P1 target of 5, and every shot of the ramp
     # relearning its peak went in halved. They now go in as set, and the log says why.
     p = P(p1_initial=6, p1_target=100, field_capacity=100, relearning=True)
     _, _, fire, size, reason = decide(S(phase="P1", vwc=47, ec=1.6, ec_smooth=1.6), p)
@@ -256,12 +256,12 @@ class _Reply:
 
 
 def _named_room(monkeypatch, logbook):
-    """A named room, GR2, its zone 1 named Bench 1, disarmed (no shot runs), reading 47 %; the
+    """A named room, Room B, its zone 1 named Bench 1, disarmed (no shot runs), reading 47 %. The
     logbook's entries are `logbook`."""
     states = {
         "sensor.crop_steering_engine_config": (
             "ok",
-            _desc(enable_flag="input_boolean.kill", room_name="GR2", zone_names={"1": "Bench 1"}),
+            _desc(enable_flag="input_boolean.kill", room_name="Room B", zone_names={"1": "Bench 1"}),
         ),
         "input_boolean.kill": ("off", {}),
         "switch.crop_steering_zone_1_enabled": ("on", {}),
@@ -293,9 +293,9 @@ def test_every_line_is_dated_and_each_zone_says_its_readings_each_minute(monkeyp
     c.loop_once(_Clock.now())
     lines = capsys.readouterr().out.splitlines()
     assert lines and all(re.match(STAMP + " ", line) for line in lines), lines
-    zone = [line for line in lines if " GR2 · Bench 1 (Z1) · P2 · " in line]
+    zone = [line for line in lines if " Room B · Bench 1 (Z1) · P2 · " in line]
     assert zone, lines
-    assert re.fullmatch(STAMP + r" GR2 · Bench 1 \(Z1\) · P2 · VWC 47\.0% · no EC reading · 0\.0 L today · .+", zone[-1])
+    assert re.fullmatch(STAMP + r" Room B · Bench 1 \(Z1\) · P2 · VWC 47\.0% · no EC reading · 0\.0 L today · .+", zone[-1])
 
 
 def test_a_relearning_ramp_that_fires_its_two_more_shots_says_why_it_went_past_maximum_p1_shots(
@@ -307,12 +307,12 @@ def test_a_relearning_ramp_that_fires_its_two_more_shots_says_why_it_went_past_m
     st.update(phase="P1", shots=8, last_daily_reset=_Clock.now().date(), learn=relearning)
     c.loop_once(_Clock.now())
     said = [line for line in capsys.readouterr().out.splitlines() if "P1 → P2" in line]
-    assert said == ["2026-09-19 14:00:00 GR2 · Bench 1 (Z1) · P1 → P2: all 8 ramp shots are in, 2 more than "
+    assert said == ["2026-09-19 14:00:00 Room B · Bench 1 (Z1) · P1 → P2: all 8 ramp shots are in, 2 more than "
                     "Maximum P1 shots for the ramp relearning its peak"]
     st.update(phase="P1", shots=6, learn={**auto_setpoints.fresh(), "peak": 84.6})  # not relearning
     c.loop_once(_Clock.now())
     said = [line for line in capsys.readouterr().out.splitlines() if "P1 → P2" in line]
-    assert said == ["2026-09-19 14:00:00 GR2 · Bench 1 (Z1) · P1 → P2: all 6 ramp shots are in"]
+    assert said == ["2026-09-19 14:00:00 Room B · Bench 1 (Z1) · P1 → P2: all 6 ramp shots are in"]
 
 
 def test_a_setting_change_is_logged_with_who_made_it(monkeypatch, capsys):
@@ -326,7 +326,7 @@ def test_a_setting_change_is_logged_with_who_made_it(monkeypatch, capsys):
     fake.set_state(entity, "10")
     c.loop_once(_Clock.now())
     said = [line for line in capsys.readouterr().out.splitlines() if "Maximum P1 shots" in line]
-    assert said == ["2026-09-19 14:00:00 GR2 · Bench 1 (Z1) · Sam raised Maximum P1 shots to 10 (was 6)"]
+    assert said == ["2026-09-19 14:00:00 Room B · Bench 1 (Z1) · Sam raised Maximum P1 shots to 10 (was 6)"]
     url, params = next(item for item in asked if "/logbook/" in item[0])
     assert params["entity"] == entity
     # Said once: the next read has nothing new.

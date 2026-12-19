@@ -78,39 +78,39 @@ const status = (time: string, where: string, phase: string, vwc: number) =>
 
 describe("the controller's log", () => {
   const log = [
-    "2026-12-13 08:58:30 GT1 · GT1-AT (Z1) · P1 ramp shot 4.5% for 120 s (~0.6 L): VWC 82% under the 84% peak target",
-    status("09:00:10", "GT1 · GT1-AT (Z1)", "P1", 82.6),
-    status("09:01:10", "GT1 · GT1-AT (Z1)", "P1", 82.7),
-    status("09:01:11", "GT1 · GT1-BP (Z2)", "P1", 85.1),
+    "2026-12-13 08:58:30 Room A · Bench 1 (Z1) · P1 ramp shot 4.5% for 120 s (~0.6 L): VWC 82% under the 84% peak target",
+    status("09:00:10", "Room A · Bench 1 (Z1)", "P1", 82.6),
+    status("09:01:10", "Room A · Bench 1 (Z1)", "P1", 82.7),
+    status("09:01:11", "Room A · Bench 2 (Z2)", "P1", 85.1),
     '172.30.32.2 - - [13/Dec/2026:09:01:20 +1300] "GET /index.html HTTP/1.1" 200 1024',
-    "2026-12-13 09:05:00 Unit 10 · GT1 (Z1) · P1 ramp shot 6% for 160 s (~0.8 L)",
-    "2026-12-13 09:06:00 auto setpoints error GT1 1 boom",
+    "2026-12-13 09:05:00 Room B · Bench 1 (Z1) · P1 ramp shot 6% for 160 s (~0.8 L)",
+    "2026-12-13 09:06:00 auto setpoints error Room A 1 boom",
     "Traceback (most recent call last):",
     '  File "controller.py", line 1, in <module>',
-    "2026-12-13 09:07:49 GT1 · GT1-AT (Z1) · P1 → P2: VWC 84% reached the 84% peak target",
-    status("09:08:10", "GT1 · GT1-AT (Z1)", "P2", 84.1),
-    status("09:14:10", "GT1 · GT1-AT (Z1)", "P2", 84.0),
-    status("09:15:10", "GT1 · GT1-AT (Z1)", "P2", 83.9),
+    "2026-12-13 09:07:49 Room A · Bench 1 (Z1) · P1 → P2: VWC 84% reached the 84% peak target",
+    status("09:08:10", "Room A · Bench 1 (Z1)", "P2", 84.1),
+    status("09:14:10", "Room A · Bench 1 (Z1)", "P2", 84.0),
+    status("09:15:10", "Room A · Bench 1 (Z1)", "P2", 83.9),
   ].join("\n");
 
   it(`keeps every event, and each zone's line of the minute every ${STATUS_EVERY_MIN} minutes and at a new phase`, () => {
-    const got = logLines(log, "2026-12-13 08:55", ["Unit 10"]);
+    const got = logLines(log, "2026-12-13 08:55", ["Room B"]);
     expect(got.lines).toEqual([
       log.split("\n")[0],
-      status("09:00:10", "GT1 · GT1-AT (Z1)", "P1", 82.6),
-      status("09:01:11", "GT1 · GT1-BP (Z2)", "P1", 85.1), // another zone keeps its own
-      "2026-12-13 09:06:00 auto setpoints error GT1 1 boom",
+      status("09:00:10", "Room A · Bench 1 (Z1)", "P1", 82.6),
+      status("09:01:11", "Room A · Bench 2 (Z2)", "P1", 85.1), // another zone keeps its own
+      "2026-12-13 09:06:00 auto setpoints error Room A 1 boom",
       "Traceback (most recent call last):", // a line without a time goes with the one before it
       '  File "controller.py", line 1, in <module>',
-      "2026-12-13 09:07:49 GT1 · GT1-AT (Z1) · P1 → P2: VWC 84% reached the 84% peak target",
-      status("09:08:10", "GT1 · GT1-AT (Z1)", "P2", 84.1), // P2 now: kept in the same 15 minutes
-      status("09:15:10", "GT1 · GT1-AT (Z1)", "P2", 83.9),
+      "2026-12-13 09:07:49 Room A · Bench 1 (Z1) · P1 → P2: VWC 84% reached the 84% peak target",
+      status("09:08:10", "Room A · Bench 1 (Z1)", "P2", 84.1), // P2 now: kept in the same 15 minutes
+      status("09:15:10", "Room A · Bench 1 (Z1)", "P2", 83.9),
     ]);
     expect(got).toMatchObject({ from: "2026-12-13 08:58", complete: false });
   });
 
   it("starts at the span's first minute, and says when the log reaches back that far", () => {
-    const got = logLines(log, "2026-12-13 09:07", ["Unit 10"]);
+    const got = logLines(log, "2026-12-13 09:07", ["Room B"]);
     expect(got.lines[0]).toContain("P1 → P2");
     expect(got.complete).toBe(true);
   });
@@ -120,13 +120,13 @@ describe("the controller's log", () => {
       `2026-12-13 ${time} ALERT ${where}: ${what} - What it says.`;
     const got = logLines(
       [
-        alert("09:01:00", "GT1 · GT1-AT (Z1)", "moisture not rising after shots (CS-105)"),
-        alert("09:02:00", "Unit 10", "reservoir down to 15%, refill it (CS-706)"),
-        alert("09:03:00", "Unit 10 · GT1 (Z1)", "moisture not rising after shots (CS-105)"),
-        alert("09:04:00", "GT1", "watering held, reservoir too low (CS-704)"),
+        alert("09:01:00", "Room A · Bench 1 (Z1)", "moisture not rising after shots (CS-105)"),
+        alert("09:02:00", "Room B", "reservoir down to 15%, refill it (CS-706)"),
+        alert("09:03:00", "Room B · Bench 1 (Z1)", "moisture not rising after shots (CS-105)"),
+        alert("09:04:00", "Room A", "watering held, reservoir too low (CS-704)"),
       ].join("\n"),
       "2026-12-13 09:00",
-      ["Unit 10"],
+      ["Room B"],
     );
     expect(got.lines.map((line) => line.slice(11, 19))).toEqual(["09:01:00", "09:04:00"]);
   });
@@ -146,7 +146,7 @@ describe("the controller's log", () => {
     const lines = Array.from({ length: 90_000 }, (_, i) => {
       const minute = 90_000 - i; // the oldest first
       const time = new Date(Date.UTC(2026, 11, 13, 9, 0) - minute * MIN).toISOString();
-      return `${time.slice(0, 10)} ${time.slice(11, 19)} GT1 · GT1-AT (Z1) · event ${minute}`;
+      return `${time.slice(0, 10)} ${time.slice(11, 19)} Room A · Bench 1 (Z1) · event ${minute}`;
     });
     const read = vi.fn(async (count: number) => lines.slice(-count).join("\n"));
     const got = await readLog(read, "2026-12-12 09:00", []);
@@ -165,7 +165,9 @@ describe("the controller's log", () => {
 
 describe("the export", () => {
   it("names the file for the room, the time and the span", () => {
-    expect(exportName("GT3 / Tent 2", T0, 72, NZ)).toBe("phase-gt3-tent-2-2026-12-13-0900-72h.md");
+    expect(exportName("Room C / Bench 2", T0, 72, NZ)).toBe(
+      "phase-room-c-bench-2-2026-12-13-0900-72h.md",
+    );
   });
 
   it("holds the brief, each zone, the readings and the log, from the demo room", async () => {
@@ -246,11 +248,11 @@ describe("the export", () => {
   });
 });
 
-// GT4 at 19:35 on 18 Dec, in Auckland. Its export said "None." under Notifications now while CS-401
-// had been up since 11:59, because the list held only the dashboard's own notices.
+// A grow at 19:35 on 18 Dec, in Auckland. Its export said "None." under Notifications now while
+// CS-401 had been up since 11:59, because the list held only the dashboard's own notices.
 const RANGE: HaNotification = {
-  id: "f2_cfg_gt4_z1_max_ec",
-  title: "GT4 · GT4 (Z1): setting outside the engine's range (CS-401)",
+  id: "f2_cfg_room_d_z1_max_ec",
+  title: "Room D · Bench 1 (Z1): setting outside the engine's range (CS-401)",
   message:
     "A setting is outside what the engine accepts, so the engine uses the nearest allowed value instead.\n\nDetail: max_ec=20 out of [3,15] -> clamped to 15\n\nCode CS-401. What it means and what to do: PHASE Control → Help → Error codes.",
   raised: Date.parse("2026-12-18T06:35:00Z"),
@@ -264,19 +266,19 @@ const VERSIONS: HaNotification = {
 const SHOWING: HaNotification[] = [
   VERSIONS,
   {
-    id: "f2_res_low_gt3",
-    title: "GT3: reservoir down to 15%, refill it (CS-706)",
+    id: "f2_res_low_room_c",
+    title: "Room C: reservoir down to 15%, refill it (CS-706)",
     message: "The reservoir is down to 15%.",
     raised: Date.parse("2026-12-18T07:00:00Z"),
   },
-  { id: "f2_vitals", title: "PHASE Control vitals", message: "GT4 Z1 84%", raised: null },
+  { id: "f2_vitals", title: "PHASE Control vitals", message: "Room D Z1 84%", raised: null },
   { id: "config_entry_discovery", title: "New devices discovered", message: "", raised: null },
   RANGE,
 ];
 
 describe("the notifications", () => {
   it("are the controller's in Home Assistant, for this room and the whole controller, newest first", () => {
-    expect(phaseNotifications(SHOWING, ["GT3"])).toEqual([RANGE, VERSIONS]);
+    expect(phaseNotifications(SHOWING, ["Room C"])).toEqual([RANGE, VERSIONS]);
   });
 
   it("are listed with when each was last raised and what it says, on one line", () => {
@@ -298,7 +300,7 @@ describe("the notifications", () => {
     };
     const text = buildExport(data);
     expect(text).toContain(
-      "- **GT4 · GT4 (Z1): setting outside the engine's range (CS-401).** Last raised 2026-12-18 19:35. A setting is outside what the engine accepts, so the engine uses the nearest allowed value instead. Detail: max_ec=20 out of [3,15] -> clamped to 15\n- **Integration and controller app versions don't match (CS-406).** The integration is 1.13.1 and the controller app 1.12.3.",
+      "- **Room D · Bench 1 (Z1): setting outside the engine's range (CS-401).** Last raised 2026-12-18 19:35. A setting is outside what the engine accepts, so the engine uses the nearest allowed value instead. Detail: max_ec=20 out of [3,15] -> clamped to 15\n- **Integration and controller app versions don't match (CS-406).** The integration is 1.13.1 and the controller app 1.12.3.",
     );
     expect(text).not.toContain("Help → Error codes");
     expect(text.indexOf("### In Home Assistant")).toBeLessThan(

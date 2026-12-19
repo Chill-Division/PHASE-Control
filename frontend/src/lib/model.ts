@@ -174,7 +174,7 @@ export function discoverRooms(states: States): Room[] {
     )
       continue;
     if (rooms.some((r) => r.prefix === prefix)) continue;
-    // ':' cannot occur in a validated prefix, including named "f2"/"default".
+    // ':' cannot occur in a validated prefix, including named "room_b"/"default".
     const id = `room:${prefix}`;
     if (typeof room_position === "number" && Number.isInteger(room_position) && room_position >= 0)
       places.set(id, room_position);
@@ -223,8 +223,9 @@ export function resolveRequestedRoom(rooms: Room[], requested: string | null): R
   return rooms.find((room) => room.id === requested);
 }
 
-// An old install's F1 room published its sensors under a system_ namespace, and Home Assistant
-// keeps an entity's id across updates. These aliases apply to that room only, never to another.
+// An old install's room with the f1_ prefix published its sensors under a system_ namespace, and
+// Home Assistant keeps an entity's id across updates. These aliases apply to that room only, never
+// to another.
 const F1_ALIASES: Record<string, string> = {
   average_vwc_all_zones: "sensor.crop_steering_system_average_vwc_all_zones",
   average_ec_all_zones: "sensor.crop_steering_system_average_ec_all_zones",
@@ -595,10 +596,10 @@ export function buildRoom(states: States, room: Room): RoomView {
   const now = Date.now();
   const beat = readHeartbeat(heartbeat, now);
   const live = beat.health === "fresh";
-  // A zone's EC may stay the same for as long as the controller says (its EC_STILL_KEEP_MIN, 6 hours) and
-  // still count: a root-zone EC holds still for hours, and the THC-S reports it in coarse steps (GT3,
-  // 20-22 Nov 2026: dropped for 40% of its P2 time at 20 minutes). A controller from before it says
-  // nothing, and drops EC after the room's sensor age, as moisture.
+  // A zone's EC may stay the same for as long as the controller says (its EC_STILL_KEEP_MIN, 6
+  // hours) and still count: a root-zone EC holds still for hours, and the THC-S reports it in
+  // coarse steps (a grow, 20-22 Nov 2026: dropped for 40% of its P2 time at 20 minutes). A
+  // controller from before it says nothing, and drops EC after the room's sensor age, as moisture.
   const ecHoldS = heartbeat?.attributes.max_ec_age_s;
   const ecAgeS =
     live && typeof ecHoldS === "number" && Number.isFinite(ecHoldS) && ecHoldS > 0
@@ -1062,7 +1063,7 @@ const stoppedText = (beat: { at: number | null }, now: number) =>
 /** When the controller takes on a saved setup change it has not taken on yet, in a few words, or
  * null when there is none: its heartbeat names an older setup revision than the room's descriptor.
  * Only while it reports: a silent controller has its own line, and nothing could water then anyway.
- * Until it has, watering waits rather than going back on (GT4, 2026-10-19: switched back on at
+ * Until it has, watering waits rather than going back on (a grow, 2026-10-19: switched back on at
  * once, it held the room until it was cycled off again). */
 export function setupWait(states: States, room: Room, now = Date.now()): string | null {
   const heartbeat = resolve(states, room, "sensor", "ai_heartbeat");
@@ -1276,7 +1277,8 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   const app = resolve(states, room, "sensor", "app_status")?.state;
   // A shot runs inside the controller's pass, which reports once the pass is done: until then its
   // decision is the one from before the shot, and so is its app status. An open valve says it is
-  // watering (GT1, 6 Dec 2026: "Holding" while the pump ran, "Watering" the minute after it stopped).
+  // watering (a grow, 6 Dec 2026: "Holding" while the pump ran, "Watering" the minute after it
+  // stopped).
   const open = shotRunning(states, room, now);
   if (open) return say("watering", "Watering", `${valveOpen(states, room, open)}.`);
   if (fired.length) return say("watering", "Watering", fired.join(" · "));
@@ -1290,7 +1292,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       undefined,
       "the controller holds it after a fault",
     );
-  // GR1, 21 Nov 2026: a lateral off its clip. Watering held for a leak (CS-709) stays held until
+  // A grow, 21 Nov 2026: a lateral off its clip. Watering held for a leak (CS-709) stays held until
   // someone switches watering off, so the line says so between shots too, with the way out.
   if (readBatchStatus(states, room.prefix)?.leakHold || blocked.some(leakHeld))
     return say(
@@ -1300,7 +1302,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       { label: "Switch watering off…", route: "overview", mode: "watching" },
       LEAK_CAUSE,
     );
-  // GT1, 4 Nov 2026: at 4% with automatic refills off, its line said "Holding" all evening.
+  // A grow, 4 Nov 2026: at 4% with automatic refills off, its line said "Holding" all evening.
   const hold = reservoirHold(states, room);
   if (hold)
     return say(
@@ -1314,8 +1316,8 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   if (blocked.some(recircHeld))
     return say("stopped", "Not watering", RECIRC_WORDS, undefined, "the recirculation is on");
   if (blocked.length) return say("holding", "Holding", blocked.join(" · "));
-  // GT1, 4 Nov 2026: renamed probes read nothing for hours, and between its timer shots the room said
-  // "all zones in band". A zone without a reading is never in band.
+  // A grow, 4 Nov 2026: renamed probes read nothing for hours, and between its timer shots the room
+  // said "all zones in band". A zone without a reading is never in band.
   const blind = entries("blind");
   if (blind.length)
     return say("warning", "No moisture reading", noReadingWords(states, room, blind, now));
@@ -1323,8 +1325,8 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
   // which is also every pass a zone under its level waits out the time between shots.
   const under = underLevels(states, room, now);
   // On one valve, a zone whose own probe is out leaves the room watered on the others' readings, and
-  // the line says so. GT1, 17 Dec 2026: GT1-AT's probe stuck at 100% for hours, and the room said
-  // "all zones in band" beside "GT1-AT: sensor data unavailable".
+  // the line says so. A grow, 17 Dec 2026: the first zone's probe stuck at 100% for hours, and the
+  // room said "all zones in band" beside "<that zone>: sensor data unavailable".
   const unread = unreadZones(states, room);
   const also = (text: string) => (unread ? `${text.replace(/\.?$/, ".")} ${unread.words}` : text);
   if (under) return say("holding", under.timed ? "Between shots" : "Holding", also(under.text));
@@ -1405,10 +1407,10 @@ function unreadZones(states: States, room: Room): { read: string; words: string 
 
 /** Each zone under the moisture level a shot fires at: who, its reading and the level, and when the
  * next shot comes, once the time between shots has passed (`timed`: one does). Null when no zone is
- * under one. GT1, 6 Dec 2026: 13 points under its dryback line, a shot every 30 minutes, and between
- * them the room said "all zones in band". A one-valve room has one reading and one next shot, said
- * once. Under a level with no wait left and no shot, something the controller checks beyond these
- * rules holds it, so no shot is promised. */
+ * under one. A grow, 6 Dec 2026: 13 points under its dryback line, a shot every 30 minutes, and
+ * between them the room said "all zones in band". A one-valve room has one reading and one next
+ * shot, said once. Under a level with no wait left and no shot, something the controller checks
+ * beyond these rules holds it, so no shot is promised. */
 function underLevels(
   states: States,
   room: Room,

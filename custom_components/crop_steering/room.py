@@ -35,7 +35,7 @@ def zone_device_name(entry, zone_num) -> str:
     Three platforms used to name this device themselves, and differently ("Zone 1" in one,
     "Crop Steering Zone 1" in two others), so the name Home Assistant showed depended on which
     platform registered it last, and was never the name that had been typed. Seen on a first
-    install: the zone was set up as "GT1" and Home Assistant offered a device called "Zone 1".
+    install: the zone was set up as "Bench A" and Home Assistant offered a device called "Zone 1".
     Entity ids and entity names are not derived from this, so nothing else moves.
     """
     try:

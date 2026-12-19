@@ -1,6 +1,6 @@
 """"Last irrigation" is a record of water being delivered. It is never anything else.
 
-Found on the first real tent install: the dashboard and Home Assistant both showed
+Found on the first real install: the dashboard and Home Assistant both showed
 "Last Irrigation 18:19:37" on a zone with 0 shots and 0.0 L. 18:19:37 was the moment the room was
 switched ON. The controller stamps `last_shot` then so that its timers count from switch-on rather
 than from "never", and it published that stamp as an irrigation. On a room with one switch and

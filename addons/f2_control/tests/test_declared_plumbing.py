@@ -148,10 +148,10 @@ def test_a_mapped_pump_is_still_safed_and_gated_even_when_the_declaration_disown
 # --------------------------------------------------------------------------- discovery and adoption
 def test_an_additional_room_carries_its_declaration():
     c, fake = _room()
-    fake.set_state("sensor.crop_steering_gt1_engine_config", "ok",
-                   _desc(prefix="gt1_", pump=None, mainline=None, valves={"1": "switch.gt1_valve"}, slug="gt1",
-                         enable_flag="switch.crop_steering_gt1_engine_enabled", plumbing="valves_only"))
-    fake.set_state("sensor.crop_steering_gt1_vwc_zone_1", "40", {})
+    fake.set_state("sensor.crop_steering_roomb_engine_config", "ok",
+                   _desc(prefix="roomb_", pump=None, mainline=None, valves={"1": "switch.roomb_valve"}, slug="roomb",
+                         enable_flag="switch.crop_steering_roomb_engine_enabled", plumbing="valves_only"))
+    fake.set_state("sensor.crop_steering_roomb_vwc_zone_1", "40", {})
     (room,) = c._discover_rooms()
     assert room.hw["plumbing"] == "valves_only"
 

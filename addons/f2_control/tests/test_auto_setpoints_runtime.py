@@ -170,7 +170,7 @@ def test_the_same_value_is_not_rewritten_every_tick(phase):
 
 @pytest.mark.parametrize("mode, stop", [("Vegetative", "19:00"), ("Generative", "16:00")])
 def test_a_dryback_the_nights_cannot_reach_keeps_the_zones_afternoon_by_its_steering_mode(mode, stop):
-    """GR2 on 28 Sep: vegetative, a 30% P3 dryback its nights could not reach, and no maintenance shot all
+    """A grow on 28 Sep: vegetative, a 30% P3 dryback its nights could not reach, and no maintenance shot all
     day after the ramp. At 17:00 (lights 10:00-22:00) a vegetative zone is still watered, a generative
     one has been drying since the middle of the day, and the dashboard is told why."""
     c, fake, room = _rig(
@@ -199,7 +199,7 @@ def test_a_dryback_the_nights_cannot_reach_keeps_the_zones_afternoon_by_its_stee
 
 
 def test_a_zone_too_steep_to_believe_says_once_why_it_plans_with_the_most_believed_gain(capsys):
-    """GR2, 30 Nov 2026 (auto_setpoints._seed_gain): one 2.5% shot lifted it from 73.7% to 85.7%, and its
+    """A grow, 30 Nov 2026 (auto_setpoints._seed_gain): one 2.5% shot lifted it from 73.7% to 85.7%, and its
     other ramp shots started at its 86.2% peak. Its log says the gain it plans with, why, and where to
     look; the zone's Auto setpoints then tracks it with a day plan."""
     c, fake, room = _rig()
@@ -223,7 +223,7 @@ def test_a_zone_too_steep_to_believe_says_once_why_it_plans_with_the_most_believ
 
 
 def test_maintenance_shots_that_keep_nothing_lower_the_trigger_under_where_the_zone_settles(capsys):
-    """GT1, 19 Dec 2026 (auto_setpoints.CEILING_SHOTS): the trigger sat at 85.5%, inside the 84.1% to 85.9%
+    """A grow, 19 Dec 2026 (auto_setpoints.CEILING_SHOTS): the trigger sat at 85.5%, inside the 84.1% to 85.9%
     the room's reading settled at, and a maintenance shot went in every 6.5 minutes from 10:06. The third
     shows two in a row kept nothing, the log says where the zone settles, the next pass puts the trigger
     a maintenance shot under it, and the zone keeps it through a restart."""

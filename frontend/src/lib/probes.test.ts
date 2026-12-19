@@ -20,7 +20,7 @@ const select: EntityState = {
   state: "Lowest",
   attributes: { options: ["Average", "Median", "Lowest", "Highest"] },
 };
-const GR2 = {
+const TWO_PROBES = {
   method: "Lowest",
   probes: { [DOOR]: 83.5, [AC]: 87.7 },
   combined: { Average: 85.6, Median: 85.6, Lowest: 83.5, Highest: 87.7 },
@@ -32,7 +32,7 @@ describe("the probes mapped to a zone", () => {
       DOOR,
       AC,
     ]);
-    expect(mappedProbes(sensor(GR2))).toEqual([DOOR, AC]);
+    expect(mappedProbes(sensor(TWO_PROBES))).toEqual([DOOR, AC]);
     expect(mappedProbes(sensor({ mapped: [DOOR, "not an entity", 3] }))).toEqual([DOOR]);
     expect(mappedProbes(undefined)).toEqual([]);
   });
@@ -40,7 +40,7 @@ describe("the probes mapped to a zone", () => {
 
 describe("how a zone's probes are read", () => {
   it("reads each probe, what every choice gives, and the choice in use", () => {
-    const choice = readProbes(states, sensor(GR2), select)!;
+    const choice = readProbes(states, sensor(TWO_PROBES), select)!;
     expect(choice.entityId).toBe("select.crop_steering_zone_1_vwc_method");
     expect(choice.method).toBe("Lowest");
     expect(choice.readings).toEqual([
@@ -51,7 +51,7 @@ describe("how a zone's probes are read", () => {
   });
 
   it("labels each choice with its reading now, and which probe the lowest and highest are", () => {
-    const choice = readProbes(states, sensor(GR2), select)!;
+    const choice = readProbes(states, sensor(TWO_PROBES), select)!;
     const label = (option: string) => choiceLabel(choice, option, "%", String);
     expect(label("Lowest")).toBe("Lowest · 83.5% (THC-S Door End)");
     expect(label("Highest")).toBe("Highest · 87.7% (THC-S AC End)");
@@ -62,7 +62,7 @@ describe("how a zone's probes are read", () => {
     expect(readProbes(states, sensor({}), select)).toBeNull();
     expect(readProbes(states, undefined, select)).toBeNull();
     // A select not there yet: the sensor's own word for the choice.
-    expect(readProbes(states, sensor(GR2), undefined)?.method).toBe("Lowest");
+    expect(readProbes(states, sensor(TWO_PROBES), undefined)?.method).toBe("Lowest");
   });
 });
 

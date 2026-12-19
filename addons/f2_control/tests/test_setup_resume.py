@@ -1,10 +1,10 @@
 """A restart must not strand irrigation behind a disarm cycle when the setup has not changed.
 
 Seen live on 2026-09-20: the host rebooted, the controller came back with no memory of the setup
-revision it had adopted (4), saw "4 > 0", and blocked every F2 zone with "Setup changed; disarm
-current and requested engine flags and verify hardware OFF" because the kill switch was, correctly,
-still ON. Overnight the hold line showed no reason, so it looked healthy; F2 then lost two hours of
-its P1 ramp before anyone saw it.
+revision it had adopted (4), saw "4 > 0", and blocked every zone of a grow with a "Setup changed" hold
+that asked to disarm the current and requested engine flags and verify the hardware OFF, because the
+kill switch was, correctly, still ON. Overnight the hold line showed no reason, so it looked healthy,
+and the grow then lost two hours of its P1 ramp before anyone saw it.
 
 The adopted revision is now saved with a fingerprint of what was adopted. Same revision and same
 fingerprint after a restart = resume (hardware must still read OFF; the kill switch may stay ON).

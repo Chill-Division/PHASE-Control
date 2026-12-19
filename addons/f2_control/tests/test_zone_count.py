@@ -1,6 +1,6 @@
 """The default room has exactly the zones the integration says it has. Never an invented number.
 
-Found on the first real tent install: one zone set up, and the dashboard's activity filled with
+Found on the first real install: one zone set up, and the dashboard's activity filled with
 "Z2 ... no hardware mapped" and "Z3 ... no hardware mapped". The app had been started before the
 integration was set up; with no room to read, it fell back to the `num_zones` option, whose
 default is 3 (the facility this was first written for), and kept those zones.

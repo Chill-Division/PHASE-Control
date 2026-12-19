@@ -1,8 +1,8 @@
 """A root-zone EC that holds still is still steered by, for up to EC_STILL_KEEP_MIN (6 hours).
 
-GT site, 20-22 Nov 2026: the THC-S probes report EC in coarse steps, and Home Assistant keeps no reading
+A grow, 20-22 Nov 2026: the THC-S probes report EC in coarse steps, and Home Assistant keeps no reading
 that repeats the last, so a steady EC looked like a dead probe once it had stayed the same for 20
-minutes, as moisture does. GT3's EC held still for up to 3.9 hours, and was dropped for 40% of its P2
+minutes, as moisture does. One zone's EC held still for up to 3.9 hours, and was dropped for 40% of its P2
 time: EC shot sizing, dilution, flushes and EC learning paused, and CS-104 was raised over and over and
 never taken down. Moisture keeps its own limit, 2 hours (test_moisture_holds_still.py)."""
 from datetime import timedelta, timezone
@@ -27,7 +27,7 @@ def _ec_alerts(fake, service="create"):
 def test_an_ec_that_has_held_still_for_hours_is_still_steered_by(rig):  # noqa: F811
     c, fake, room, _ = rig
     probe(fake, VWC, "60")
-    probe(fake, EC, "0.2", _ago(3 * 60 + 54))  # GT3's longest, 20 Nov 03:55 to 07:31
+    probe(fake, EC, "0.2", _ago(3 * 60 + 54))  # that zone's longest, 20 Nov 03:55 to 07:31
     pub = c._loop_room(room, FixedDateTime.now())
     assert pub[1]["ec"] == 0.2
     assert not _ec_alerts(fake)
@@ -76,7 +76,7 @@ def test_the_ec_notification_goes_once_the_ec_reads_again_and_is_not_dismissed_e
 
 
 def test_one_raised_before_a_start_goes_at_the_first_reading_after_it(rig):  # noqa: F811
-    """GT4, 22 Nov 2026: its card from five hours before was still up, its EC long back."""
+    """Another grow, 22 Nov 2026: its card from five hours before was still up, its EC long back."""
     c, fake, room, _ = rig
     probe(fake, VWC, "60")
     probe(fake, EC, "1.3")

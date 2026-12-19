@@ -35,7 +35,7 @@ async def _install(hass, hardware=None):
 
 async def _save_zones(hass, admin, entry_id=None, **zones):
     """Change zones as Rooms & hardware does (`setup_read`, then `setup_save` with the changes):
-    `_save_zones(hass, admin, zone_1={"name": "GT1", "plant_count": 6})`. A zone's name, plant
+    `_save_zones(hass, admin, zone_1={"name": "Bench A", "plant_count": 6})`. A zone's name, plant
     count and sizing are set there, not in the setup wizard."""
 
     async def call(name, data=None):

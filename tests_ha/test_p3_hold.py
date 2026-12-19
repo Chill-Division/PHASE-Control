@@ -85,7 +85,7 @@ async def test_a_zone_above_its_dryback_target_is_left_to_dry(hass, controller_f
 
 
 async def test_the_next_hold_shot_waits_until_the_probe_shows_the_last(hass, controller_for):
-    """GT1, 9 Dec 2026: GT1-AT's probe showed none of the night's hold shots for over 4 hours, and 11 went
+    """A grow, 9 Dec 2026: one zone's probe showed none of the night's hold shots for over 4 hours, and 11 went
     in before it rose. The next hold shot waits for the probe now, and what it waits for lands in Home
     Assistant beside the condition."""
     await _install(hass)

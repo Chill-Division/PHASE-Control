@@ -114,15 +114,15 @@ export function readingRows(
 }
 
 const STAMPED = /^(\d{4}-\d\d-\d\d \d\d:\d\d):\d\d (.*)$/;
-// A zone's line of the minute: "GT4 · GT4 (Z1) · P3 · VWC 77.1% · ...", its room and zone first
-// unless the controller has one unnamed room.
+// A zone's line of the minute: "Room A · Bench 1 (Z1) · P3 · VWC 77.1% · ...", its room and zone
+// first unless the controller has one unnamed room.
 const STATUS = /^(?:(.*?) · )?(P[0-3]) · (?:VWC \d|no probe reading)/;
 // The app's web server says every page it serves.
 const ACCESS = /^\S+ - \S+ \[[^\]]+\] "[A-Z]+ /;
 
 /** Whether a line of the log, or a notification's title, is about one of the controller's other
- * rooms (`others`, as the log names them). Each starts with where it is, "GT3 · Zone 1 · " or
- * "GT3: ", and an alert's line in the log with "ALERT " before that. */
+ * rooms (`others`, as the log names them). Each starts with where it is, "Room B · Zone 1 · " or
+ * "Room B: ", and an alert's line in the log with "ALERT " before that. */
 function aboutOthers(words: string, others: string[]): boolean {
   const where = words.startsWith("ALERT ") ? words.slice(6) : words;
   return others.some((name) => where.startsWith(`${name} · `) || where.startsWith(`${name}: `));
@@ -223,7 +223,7 @@ How PHASE waters, in brief:
 
 Notifications now gives the controller's notifications showing in Home Assistant, each title ending in its error code, then what the dashboard's Overview lists under Needs you.
 
-The log's lines start with the controller's local time. A line about a zone names its room and zone, "GT4 · GT4 (Z1)". Every minute each zone logs its reading and what it waits for next. This export keeps one of those lines every ${STATUS_EVERY_MIN} minutes and at each change of phase, and every other line about this room or the whole controller. The readings tables give moisture each minute in which a reading changed, and EC and the reservoir every 5 minutes. A cell is the reading at the end of that minute, and a blank cell means no reading.`;
+The log's lines start with the controller's local time. A line about a zone names its room and zone, "Room A · Bench 1 (Z1)". Every minute each zone logs its reading and what it waits for next. This export keeps one of those lines every ${STATUS_EVERY_MIN} minutes and at each change of phase, and every other line about this room or the whole controller. The readings tables give moisture each minute in which a reading changed, and EC and the reservoir every 5 minutes. A cell is the reading at the end of that minute, and a blank cell means no reading.`;
 
 const lineCount = (count: number) =>
   `${count.toLocaleString("en-NZ")} line${count === 1 ? "" : "s"}`;
@@ -430,7 +430,7 @@ export function buildExport(data: ExportData): string {
     .join("\n\n");
 }
 
-/** The file's name: "phase-gt3-2026-12-13-0953-72h.md". */
+/** The file's name: "phase-room-c-2026-12-13-0953-72h.md". */
 export function exportName(room: string, end: number, hours: number, timeZone: string): string {
   const slug =
     room

@@ -1,6 +1,6 @@
 """A room whose probes read nothing never says its zones are in band.
 
-GT1, 4 Nov 2026: a firmware update gave the room's probes new entity ids, so from 15:26 the zones the
+A grow, 4 Nov 2026: a firmware update gave the room's probes new entity ids, so from 15:26 the zones the
 room was set up with read nothing. Between its timer shots, the room's line said "Holding — all zones in
 band" beside the dashboard's "sensor data unavailable", and Coming up said nothing more was expected
 before lights-on, while a timer shot was due every 90 minutes.

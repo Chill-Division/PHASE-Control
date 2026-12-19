@@ -1,7 +1,7 @@
 """A zone's peak of the day, which its P0 and P3 drybacks are a percentage of, counts a reading only once
 the zone's last shot has drained, PEAK_SETTLE_MIN after it.
 
-GT1-BP on 12 Dec 2026: its probe read over 88% for half an hour as the ramp ran through it, peaking at
+A grow's zone on 12 Dec 2026: its probe read over 88% for half an hour as the ramp ran through it, peaking at
 92.3%, and settled at 84.4% within the hour. The night's 30% dryback line came from the 92.3%, 64.6%,
 and three hold shots held the zone there: a 24% dryback from where it settles. From 84.4% it is 59.1%.
 """
@@ -31,7 +31,7 @@ def _at(c, fake, room, hour, minute, vwc, shot=False):
     return c._snapshot(room, 1, Clock.now(), True, False)[0]
 
 
-def test_gt1_bp_dries_back_from_where_it_settles_not_from_its_wettest_reading(monkeypatch, capsys):
+def test_a_zone_dries_back_from_where_it_settles_not_from_its_wettest_reading(monkeypatch, capsys):
     c, fake, room = _own_valves(monkeypatch)
     st = room.state[1]
     st.update(phase="P2", peak=68.0)  # its highest drained reading since lights-on

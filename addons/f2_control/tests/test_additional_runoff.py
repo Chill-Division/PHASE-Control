@@ -16,7 +16,7 @@ import controller
 import fake_ha
 import log_words
 
-SUBSTRATE_L = 42 * 6.75  # F2's zone: 42 plants in 6.75 L blocks
+SUBSTRATE_L = 42 * 6.75  # a grow's zone: 42 plants in 6.75 L blocks
 FLOW = 42 * 1 * 4 / 3600  # one 4 L/h dripper each, in L/s
 VWC, EC = "sensor.crop_steering_vwc_zone_1", "sensor.crop_steering_ec_zone_1"
 SETTING, ROOM_SETTING = "number.crop_steering_zone_1_p1_additional_runoff", "number.crop_steering_p1_additional_runoff"
@@ -45,7 +45,7 @@ class Monotonic:
 
 
 def _rig(monkeypatch, tmp_path, runoff=5, zones=1, extra=None, state_path=None):
-    """F2's hydraulics, lights 10-22, one zone ramping to 80% (full saturation 85%) in 2% shots that grow
+    """A grow's hydraulics, lights 10-22, one zone ramping to 80% (full saturation 85%) in 2% shots that grow
     by 0.5%, 15 minutes apart, its EC on target. `runoff`: the zone's Additional runoff (None: the
     integration has no such setting)."""
     monkeypatch.setattr(controller, "datetime", Clock)

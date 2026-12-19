@@ -70,18 +70,18 @@ describe("a room's saved changes, in words", () => {
 
 describe("changesSwitches", () => {
   const room = {
-    room_name: "GT4",
+    room_name: "Room D",
     active: true,
     hardware: { pump_switch: "", main_line_switch: "", reservoir_distance_sensor: "" },
-    zones: [{ id: 1, name: "GT4", active: true, valve: "switch.gt4" }],
+    zones: [{ id: 1, name: "Bench 1", active: true, valve: "switch.room_d_valve" }],
   };
   it("lets a sensor, a name or a size change with watering on", () => {
-    // GT4, 2026-10-19: mapping the tank's distance sensor meant watering off and on again.
+    // A grow, 2026-10-19: mapping the tank's distance sensor meant watering off and on again.
     expect(
       changesSwitches(room, {
         ...room,
-        room_name: "Tent 4",
-        hardware: { ...room.hardware, reservoir_distance_sensor: "sensor.gt4_tank" },
+        room_name: "Room E",
+        hardware: { ...room.hardware, reservoir_distance_sensor: "sensor.room_d_tank" },
         zones: [{ ...room.zones[0], name: "Bench", plant_count: 6 } as never],
       }),
     ).toBe(false);
@@ -89,8 +89,11 @@ describe("changesSwitches", () => {
     expect(changesSwitches(room, { ...room, plumbing: "valves_only" })).toBe(false);
   });
   it.each([
-    ["a valve", { zones: [{ id: 1, name: "GT4", active: true, valve: "switch.other" }] }],
-    ["a zone archived", { zones: [{ id: 1, name: "GT4", active: false, valve: "switch.gt4" }] }],
+    ["a valve", { zones: [{ id: 1, name: "Bench 1", active: true, valve: "switch.other" }] }],
+    [
+      "a zone archived",
+      { zones: [{ id: 1, name: "Bench 1", active: false, valve: "switch.room_d_valve" }] },
+    ],
     [
       "a zone added",
       { zones: [...room.zones, { id: 2, name: "B", active: true, valve: "switch.b" }] },

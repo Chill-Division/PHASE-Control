@@ -1,7 +1,7 @@
 """On one valve, each zone's own dryback line holds by day as well as overnight.
 
-GT1, 9 Dec 2026: the afternoon went by the room's one reading, the lower probe, and its 80.9% peak,
-while P3 measures each zone from its own peak. GT1-AT, peaking at 97.1%, dried past its own 68% line in
+A grow, 9 Dec 2026: the afternoon went by the room's one reading, the lower probe, and its 80.9% peak,
+while P3 measures each zone from its own peak. One zone, peaking at 97.1%, dried past its own 68% line in
 the afternoon and came into the night at 56.7%, 11 points under it, and P3 watered it back up. Now the
 first zone to reach its own line waters them all in P2 as well, so the day and the night agree.
 """
@@ -56,9 +56,9 @@ def test_a_responsive_probe_is_held_at_its_line_all_afternoon_and_the_night_has_
         _pass(c, fake, room, minute, (round(zone1, 2), round(others, 2), round(others, 2)))
         if _fired(fake, before):
             shots.append(minute)
-            zone1 += 3.5  # its probe shows each shot, about GT1's 4%, within the minute
+            zone1 += 3.5  # its probe shows each shot, about the grow's 4%, within the minute
             others += 1.0
-        zone1 -= 0.08  # about 5 points an hour, as GT1-AT dried in the afternoon
+        zone1 -= 0.08  # about 5 points an hour, as that zone dried in the afternoon
         others -= 0.02
         lowest = min(lowest, zone1)
     # Never more than a shot under its own line, and at it when the lights go off.

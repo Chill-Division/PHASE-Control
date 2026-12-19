@@ -11,7 +11,7 @@ export type CardKind = "next" | "refill" | "glance" | "needs" | "water";
 export type CardLook = "plain" | "dark" | "light";
 export interface CardRoom {
   name: string;
-  /** The room's entity prefix ("" for the first room, "gr2_"), as its entity ids carry it. */
+  /** The room's entity prefix ("" for the first room, "room_b_"), as its entity ids carry it. */
   prefix: string;
 }
 

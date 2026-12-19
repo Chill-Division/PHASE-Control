@@ -172,7 +172,7 @@ describe("controller heartbeat", () => {
       expect(status(states)).toMatchObject({ tone: "watering", detail: fired[0] });
     });
     it("never says its zones are in band when they have no moisture reading", () => {
-      // GT1, 4 Nov 2026: probes renamed by a firmware update read nothing for hours, and between
+      // A grow, 4 Nov 2026: probes renamed by a firmware update read nothing for hours, and between
       // its timer shots the room said "Holding: all zones in band" beside "sensor data unavailable".
       const words =
         "no moisture reading: watered on a timer, the next shot at 23:34, then one every 90 min";
@@ -185,7 +185,7 @@ describe("controller heartbeat", () => {
           enable_flag: "input_boolean.f2_control_enabled",
           plumbing: "pump_one_valve",
           valves: { "1": VALVE, "2": VALVE },
-          zone_names: { "1": "GT1-AT", "2": "GT1-LMC" },
+          zone_names: { "1": "Bench 1", "2": "Bench 3" },
         }),
         entity(DECISION, blind[0], { fired: [], blocked: [], blind }),
         entity("sensor.crop_steering_zone_1_waiting_for_app", "P3", {
@@ -200,7 +200,7 @@ describe("controller heartbeat", () => {
       expect(status(states)).toMatchObject({
         tone: "warning",
         text: "No moisture reading",
-        detail: `GT1-AT and GT1-LMC have no moisture reading, so they're watered on a timer, with the next shot at ${next} and then one every 90 minutes. Check their probes, and in Settings → Rooms & hardware which sensors they read.`,
+        detail: `Bench 1 and Bench 3 have no moisture reading, so they're watered on a timer, with the next shot at ${next} and then one every 90 minutes. Check their probes, and in Settings → Rooms & hardware which sensors they read.`,
       });
     });
     it("says its one valve is open, not one zone's", () => {
@@ -407,8 +407,8 @@ describe("zone status text", () => {
   });
   it("says how a zone with no moisture reading is watered, as the controller does", () => {
     // It used to say the probe was dead and the zone copying, whatever the controller did.
-    expect(noReadingLabel("COPY Z2 (VWC probe dead)", { 2: "GT4" })).toBe(
-      "No moisture reading, watered with GT4's shots",
+    expect(noReadingLabel("COPY Z2 (VWC probe dead)", { 2: "Bench D" })).toBe(
+      "No moisture reading, watered with Bench D's shots",
     );
     expect(noReadingLabel("COPY Z2 (VWC probe dead)")).toBe(
       "No moisture reading, watered with Zone 2's shots",
@@ -446,8 +446,8 @@ describe("zone status text", () => {
     expect(view(states).zones[0]).toMatchObject({ status: "Overnight dryback", stale: true });
   });
   it("calls a zone held for the room's watering switch Watching only, with no notice of its own", () => {
-    // GT1, 2026-10-17: "Blocked: room off (kill switch)" raised a Critical "needs attention" card
-    // with only View zone on it, beside the status line that already said watering was off.
+    // A grow, 2026-10-17: "Blocked: room off (kill switch)" raised a Critical "needs attention"
+    // card with only View zone on it, beside the status line that already said watering was off.
     for (const words of ["room off (kill switch)", "watering off (Watching only)"]) {
       const states = fixture([
         entity("input_boolean.f2_control_enabled", "off"),
@@ -479,8 +479,8 @@ describe("zone status text", () => {
     expect(view(other).alerts.map((alert) => alert.title)).toEqual(["Zone 1 isn't being watered"]);
   });
   it("calls a hold that ends by itself waiting, an Info, and one someone set a Warning", () => {
-    // Owner, 2026-10-25: GR2's batch mixing at the start of P1, with automatic refills set up,
-    // raised a Critical "GR2 needs attention".
+    // Owner, 2026-10-25: a grow's batch mixing at the start of P1, with automatic refills set up,
+    // raised a Critical "needs attention" for the room.
     const held = (words: string) =>
       view(
         fixture([
@@ -530,7 +530,8 @@ describe("zone status text", () => {
         "Zone 2 paused (one valve waters every zone). No shots until it's switched back on.",
       ],
       ["external hold (tank_dosing)", "External hold (tank_dosing). No shots while it's on."],
-      // GR1, 10 Nov 2026: the recirculation left on took 14 shots back into the reservoir (CS-707).
+      // A grow, 10 Nov 2026: the recirculation left on took 14 shots back into the reservoir
+      // (CS-707).
       [
         "recirculation on (a shot would only go back into the reservoir)",
         "Recirculation is on, so a shot would only go back into the reservoir. Switch it off, and watering carries on by itself.",
@@ -543,8 +544,8 @@ describe("zone status text", () => {
           detail,
         }),
       ]);
-    // GR1, 21 Nov 2026: a lateral off its clip took about 40 L a shot. Held for a leak (CS-709) is a
-    // fault: Critical, in its own words.
+    // A grow, 21 Nov 2026: a lateral off its clip took about 40 L a shot. Held for a leak (CS-709)
+    // is a fault: Critical, in its own words.
     expect(
       held("leak suspected: two shots took far more from the reservoir than usual").alerts,
     ).toEqual([
@@ -557,7 +558,7 @@ describe("zone status text", () => {
     ]);
     // A fault, and any hold this dashboard doesn't know, stays Critical.
     for (const words of [
-      "switch.gr2_valve offline (reads neither on nor off)",
+      "switch.room_b_valve offline (reads neither on nor off)",
       "Strategy hold: snapshot unavailable",
       "something new",
     ])
@@ -577,8 +578,8 @@ describe("zone status text", () => {
 });
 
 describe("a reservoir that holds watering", () => {
-  // GT1, 4 Nov 2026: at 4% with automatic refills off, watering waited for hours with nothing on the
-  // dashboard but the room's line, "Holding", and the Reservoir card looking as it always does.
+  // A grow, 4 Nov 2026: at 4% with automatic refills off, watering waited for hours with nothing on
+  // the dashboard but the room's line, "Holding", and the Reservoir card looking as it always does.
   const hold = {
     why: "the reservoir reads 4%, under its 5% minimum",
     cannot: "automatic refills are off",
@@ -707,7 +708,8 @@ describe("room status line", () => {
     ).toBe(LEAK_CAUSE);
   });
   it("says Not watering while the recirculation is on, whatever else holds", () => {
-    // GR1, 10 Nov 2026: left on, the recirculation took every shot back into the reservoir (CS-707).
+    // A grow, 10 Nov 2026: left on, the recirculation took every shot back into the reservoir
+    // (CS-707).
     const recirc = "recirculation on (a shot would only go back into the reservoir)";
     const blocked = [`Z1 P2 ${recirc}`, "Z2 P2 manual override", `Z3 P2 ${recirc}`];
     expect(status(fixture([entity(DECISION, blocked[0], { fired: [], blocked })]))).toMatchObject({
@@ -718,7 +720,8 @@ describe("room status line", () => {
     });
   });
   it("says Not watering while held for a leak, between shots too, with the way out", () => {
-    // GR1, 21 Nov 2026: a lateral off its clip took about 40 L a shot until the tank ran dry (CS-709).
+    // A grow, 21 Nov 2026: a lateral off its clip took about 40 L a shot until the tank ran dry
+    // (CS-709).
     const words =
       "Leak suspected. Two shots in a row took far more from the reservoir than usual. Fix the leak, then switch watering off and back on to carry on. If nothing is leaking, Learn again on Feed → Reservoir ends the hold. Until then, only rescue shots run.";
     const leak = "leak suspected: two shots took far more from the reservoir than usual";
@@ -751,9 +754,9 @@ describe("room status line", () => {
     expect(status(rescue)).toMatchObject({ text: "Watering" });
   });
   describe("between shots, and during one", () => {
-    // GT1, 6 Dec 2026: GT1-AT read 48.5%, 13 points under its dryback line, with a shot every 30
-    // minutes. Between them the room said "Holding: all zones in band", and so it did while the pump
-    // ran: the controller reports once the shot is over.
+    // A grow, 6 Dec 2026: one zone read 48.5%, 13 points under its dryback line, with a shot every
+    // 30 minutes. Between them the room said "Holding: all zones in band", and so it did while the
+    // pump ran: the controller reports once the shot is over.
     const VALVE = "switch.fertigation";
     const at = (minutes: number) =>
       new Date(NOW + minutes * 60_000).toLocaleTimeString([], {
@@ -787,11 +790,11 @@ describe("room status line", () => {
         dryback: 30,
         peak: 87.3,
         zone: 1,
-        zone_name: "GT1-AT",
+        zone_name: "Bench 1",
       }),
       { rule: "lights_on", shot: false, to: "P0", in_min: 500 },
     ];
-    const gt1 = (conditions = night(48.5, { in_min: 28 }), extra: EntityState[] = []) =>
+    const oneValve = (conditions = night(48.5, { in_min: 28 }), extra: EntityState[] = []) =>
       fixture([
         entity("sensor.crop_steering_engine_config", "ready", {
           prefix: "",
@@ -800,7 +803,7 @@ describe("room status line", () => {
           enable_flag: "input_boolean.f2_control_enabled",
           plumbing: "pump_one_valve",
           valves: { "1": VALVE, "2": VALVE },
-          zone_names: { "1": "GT1-AT", "2": "GT1-BP" },
+          zone_names: { "1": "Bench 1", "2": "Bench 2" },
         }),
         entity(VALVE, "off"),
         waiting(1, "P3", conditions),
@@ -808,24 +811,25 @@ describe("room status line", () => {
         ...extra,
       ]);
     it("says which zone waits under which level, and when the next shot comes", () => {
-      expect(status(gt1())).toMatchObject({
+      expect(status(oneValve())).toMatchObject({
         tone: "holding",
         text: "Between shots",
-        detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot is at ${at(28)}.`,
+        detail: `Bench 1 reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot is at ${at(28)}.`,
       });
     });
     it("says the next shot waits for the probe while it hasn't shown the last one", () => {
-      // GT1, 9 Dec 2026: 11 hold shots before GT1-AT's probe showed the first. Now the next waits.
+      // A grow, 9 Dec 2026: 11 hold shots before one zone's probe showed the first. Now the next
+      // waits.
       const shot = new Date(NOW - 120 * 60_000);
       const waits = night(48.5, { in_min: 0 }).map((item) =>
         item.rule === "p3_hold"
           ? { ...item, unshown: true, unshown_at: shot.toISOString(), unshown_from: 56.7 }
           : item,
       );
-      expect(status(gt1(waits))).toMatchObject({
+      expect(status(oneValve(waits))).toMatchObject({
         tone: "holding",
         text: "Holding",
-        detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${shot.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} one.`,
+        detail: `Bench 1 reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${shot.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} one.`,
       });
     });
     it("says when the wait for the probe ends, from a controller that ends it", () => {
@@ -843,8 +847,8 @@ describe("room status line", () => {
             }
           : item,
       );
-      expect(status(gt1(waits))).toMatchObject({
-        detail: `GT1-AT reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${hhmm(shot)} one, or until ${hhmm(until)}.`,
+      expect(status(oneValve(waits))).toMatchObject({
+        detail: `Bench 1 reads 48.5%, under 61.1%, the 30% dryback from its own 87.3% peak. The next shot waits until its probe shows the ${hhmm(shot)} one, or until ${hhmm(until)}.`,
       });
     });
     it("by day on one valve, says the zone under its own dryback line", () => {
@@ -855,32 +859,32 @@ describe("room status line", () => {
           dryback: 30,
           peak: 97.1,
           zone: 1,
-          zone_name: "GT1-AT",
+          zone_name: "Bench 1",
         }),
         { rule: "lights_off", shot: false, to: "P3", in_min: 300 },
       ];
-      expect(status(gt1(day))).toMatchObject({
+      expect(status(oneValve(day))).toMatchObject({
         text: "Between shots",
-        detail: `GT1-AT reads 67.5%, under 68%, the 30% dryback from its own 97.1% peak. The next shot is at ${at(12)}.`,
+        detail: `Bench 1 reads 67.5%, under 68%, the 30% dryback from its own 97.1% peak. The next shot is at ${at(12)}.`,
       });
     });
     it("says Watering while the valve is open, before the controller reports the shot", () => {
       const open = { ...entity(VALVE, "on", {}, ago(70_000)), last_changed: ago(70_000) };
-      expect(status(gt1(undefined, [open]))).toMatchObject({
+      expect(status(oneValve(undefined, [open]))).toMatchObject({
         tone: "watering",
         text: "Watering",
         detail: "The valve for every zone is open.",
       });
     });
     it("puts a rescue first, as the controller does", () => {
-      expect(status(gt1(night(47.9, { in_min: 12 })))).toMatchObject({
+      expect(status(oneValve(night(47.9, { in_min: 12 })))).toMatchObject({
         text: "Between shots",
         detail: `The room reads 47.9%, under the 48% rescue level. The next rescue shot is at ${at(12)}.`,
       });
     });
     it("promises no shot for a zone under its level with no wait left and none fired", () => {
       // Something the controller checks beyond these rules held it: the line says only the reading.
-      expect(status(gt1(night(47.9)))).toMatchObject({
+      expect(status(oneValve(night(47.9)))).toMatchObject({
         tone: "holding",
         text: "Holding",
         detail: "The room reads 47.9%, under the 48% rescue level.",
@@ -900,13 +904,13 @@ describe("room status line", () => {
       const above = night(52, { in_min: 28 }).map((item) =>
         item.rule === "p3_hold" ? { ...item, now: 62 } : item,
       );
-      expect(status(gt1(above))).toMatchObject({
+      expect(status(oneValve(above))).toMatchObject({
         tone: "holding",
         text: "Holding",
         detail: "all zones in band",
       });
       // Nor from a controller that stopped saying what it waits for, five minutes on.
-      const old = gt1(undefined, [
+      const old = oneValve(undefined, [
         entity("sensor.crop_steering_zone_1_waiting_for_app", "P3", {
           at: ago(6 * 60_000),
           conditions: night(48.5, { in_min: 28 }),
@@ -915,26 +919,29 @@ describe("room status line", () => {
       expect(status(old)).toMatchObject({ text: "Holding", detail: "all zones in band" });
     });
     it("says which zones are in band when one's own probe is out of the room's reading", () => {
-      // GT1, 17 Dec 2026: GT1-AT's probe stuck at 100% for hours left the room watered on GT1-BP's
-      // reading, and its line said "all zones in band" beside "GT1-AT: sensor data unavailable".
+      // A grow, 17 Dec 2026: its first zone's probe stuck at 100% for hours left the room watered
+      // on the other zone's reading, and its line said "all zones in band" beside the first zone's
+      // "sensor data unavailable".
       const own = (vwc: number | null) => [
         entity("sensor.crop_steering_zone_1_safety_status", "safe", { vwc }),
         entity("sensor.crop_steering_zone_2_safety_status", "safe", { vwc: 85.1 }),
       ];
       const band = [vwc("p2_topup", 84, 85.1)];
-      const words = "GT1-AT has no moisture reading, so the room is watered on GT1-BP's reading.";
-      expect(status(gt1(band, own(null)))).toMatchObject({
+      const words = "Bench 1 has no moisture reading, so the room is watered on Bench 2's reading.";
+      expect(status(oneValve(band, own(null)))).toMatchObject({
         tone: "holding",
         text: "Holding",
-        detail: `GT1-BP in band. ${words}`,
+        detail: `Bench 2 in band. ${words}`,
       });
       // With both zones' own readings in, both are in band.
-      expect(status(gt1(band, own(84.6))).detail).toBe("all zones in band");
+      expect(status(oneValve(band, own(84.6))).detail).toBe("all zones in band");
       // Between shots, the line says whose reading the room reads.
-      expect(status(gt1([vwc("p2_topup", 84, 83.9, { in_min: 3 })], own(null)))).toMatchObject({
-        text: "Between shots",
-        detail: `The room reads 83.9%, under the 84% maintenance trigger. The next shot is at ${at(3)}. ${words}`,
-      });
+      expect(status(oneValve([vwc("p2_topup", 84, 83.9, { in_min: 3 })], own(null)))).toMatchObject(
+        {
+          text: "Between shots",
+          detail: `The room reads 83.9%, under the 84% maintenance trigger. The next shot is at ${at(3)}. ${words}`,
+        },
+      );
     });
   });
   it("says a zone without a moisture reading, and whose shots it takes", () => {
@@ -1037,7 +1044,7 @@ describe("room status line", () => {
     expect(both.detail).toMatch(/^The room is Watching only\./);
   });
   it("says a setup change waits for watering off in plain words, with the way to it", () => {
-    // GT4, 2026-10-19: "Setup changed; disarm current and requested engine flags and verify
+    // A grow, 2026-10-19: "Setup changed; disarm current and requested engine flags and verify
     // hardware OFF", while the pill said Steering and nothing offered to switch watering off.
     for (const words of [
       "Setup changed; disarm current and requested engine flags and verify hardware OFF",
@@ -1075,7 +1082,7 @@ describe("room status line", () => {
     expect(running.action).toBeUndefined();
   });
   it("waits for the controller to take on a saved setup change before Steering", () => {
-    // GT4, 2026-10-19: switched back on before the controller took the change on, the room was
+    // A grow, 2026-10-19: switched back on before the controller took the change on, the room was
     // held until watering was cycled off again.
     const room = (states: States) => discoverRooms(states)[0];
     const behind = (have: unknown, want: unknown, extra: EntityState[] = []) =>
@@ -1145,7 +1152,7 @@ describe("room status line", () => {
     expect(beat(saved(true, "off")).setup_pending).toBeUndefined();
   });
   it("says Steering is on hold when the switches say Steering and nothing is watered", () => {
-    // GT4, 2026-10-19: the pill said Steering over a room held for a setup change.
+    // A grow, 2026-10-19: the pill said Steering over a room held for a setup change.
     const held = (states: States) =>
       onHold(roomMode(states, discoverRooms(states)[0]).mode, status(states).tone);
     expect(held(fixture())).toBe(false); // holding in band: steering as it should
@@ -1208,8 +1215,8 @@ describe("room status line", () => {
   it("shows the demo controller running in both rooms, and keeps it running", () => {
     const later = NOW + 30 * 60_000;
     const states = demoBeat(createDemo(NOW), later);
-    const [f2, f1] = discoverRooms(states).map((room) => roomStatus(states, room, later));
-    expect([f2.text, f1.text]).toEqual(["Watering", "Holding"]);
+    const [first, second] = discoverRooms(states).map((room) => roomStatus(states, room, later));
+    expect([first.text, second.text]).toEqual(["Watering", "Holding"]);
     vi.spyOn(Date, "now").mockReturnValue(later);
     for (const room of discoverRooms(states))
       expect(buildRoom(states, room).alerts.map((alert) => alert.title)).not.toContain(
@@ -1277,7 +1284,7 @@ describe("integration and controller versions", () => {
     expect(notice(paired("1.9.1"))).toBeUndefined();
     expect(notice(paired(undefined, "1.9.1"))).toBeUndefined();
   });
-  it("names the integration when it is behind, as on the GT site on 22 Nov 2026", () => {
+  it("names the integration when it is behind, as in a grow on 22 Nov 2026", () => {
     expect(notice(paired("1.9.0", "1.9.1"))).toEqual({
       id: "room:-versions",
       severity: "warning",

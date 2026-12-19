@@ -20,9 +20,9 @@ def test_a_zone_without_a_reading_first_waits_then_takes_the_shots_of_a_zone_tha
     assert _label(fake, 2) == "No moisture reading, waiting 15 minutes"
     c.loop_once(AT + timedelta(minutes=20))
     assert _label(fake, 2) == "No moisture reading, watered with Zone 1's shots"
-    c.rooms[0].zone_names = {1: "GT1"}  # a named zone is said by its name
+    c.rooms[0].zone_names = {1: "Bench A"}  # a named zone is said by its name
     c.loop_once(AT + timedelta(minutes=22))
-    assert _label(fake, 2) == "No moisture reading, watered with GT1's shots"
+    assert _label(fake, 2) == "No moisture reading, watered with Bench A's shots"
     assert _label(fake, 1) == "Optimal"
 
 

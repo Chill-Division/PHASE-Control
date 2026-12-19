@@ -14,16 +14,16 @@
         "zone_number": 1,
         "active": true,
         "name": "Zone 1",
-        "zone_switch": "switch.gt1_irrigation_switch",
+        "zone_switch": "switch.room_a_irrigation_switch",
         "vwc_sensors": [
-          "sensor.gt1_vwc"
+          "sensor.room_a_vwc"
         ],
         "ec_sensors": [
-          "sensor.gt1_ec"
+          "sensor.room_a_ec"
         ],
-        "vwc_front": "sensor.gt1_vwc",
+        "vwc_front": "sensor.room_a_vwc",
         "vwc_back": "",
-        "ec_front": "sensor.gt1_ec",
+        "ec_front": "sensor.room_a_ec",
         "ec_back": "",
         "plant_count": 4,
         "max_daily_volume": 20.0
@@ -44,17 +44,17 @@
   },
   "options": {},
   "states": {
-    "switch.gt1_irrigation_switch": [
+    "switch.room_a_irrigation_switch": [
       "off",
       {}
     ],
-    "sensor.gt1_vwc": [
+    "sensor.room_a_vwc": [
       "41",
       {
         "unit_of_measurement": "%"
       }
     ],
-    "sensor.gt1_ec": [
+    "sensor.room_a_ec": [
       "3100",
       {
         "unit_of_measurement": "µS/cm"
@@ -154,7 +154,7 @@
       },
       "_setup": {
         "revision": 1,
-        "fingerprint": "{\"active\": true, \"enable_flag\": \"switch.crop_steering_engine_enabled\", \"mainline\": \"\", \"plumbing\": \"valves_only\", \"pump\": \"\", \"valves\": {\"1\": \"switch.gt1_irrigation_switch\"}, \"zones\": [1]}",
+        "fingerprint": "{\"active\": true, \"enable_flag\": \"switch.crop_steering_engine_enabled\", \"mainline\": \"\", \"plumbing\": \"valves_only\", \"pump\": \"\", \"valves\": {\"1\": \"switch.room_a_irrigation_switch\"}, \"zones\": [1]}",
         "entry_id": "01M9C6PDGJAEXV099D2Q28S0QZ"
       },
       "_room_active": true

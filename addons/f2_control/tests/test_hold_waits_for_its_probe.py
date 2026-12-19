@@ -1,10 +1,10 @@
 """A dryback hold shot the probe hasn't shown yet holds the next one back.
 
-GT1, 9 Dec 2026: GT1-AT came into the night at 56.7%, 11 points under its own 68% line, and its probe
-showed none of the night's dryback hold shots for over 4 hours. One went in every 32 minutes, 11 in all,
-before it rose from 52.9% to 87%, and the one valve watered GT1-BP with every one. Now the next hold
+A grow, 9 Dec 2026: one zone came into the night at 56.7%, 11 points under its own 68% line, and its
+probe showed none of the night's dryback hold shots for over 4 hours. One went in every 32 minutes, 11
+in all, before it rose from 52.9% to 87%, and the one valve watered the grow's other zone with every one. Now the next hold
 shot waits until the probe it went by shows the last one: its reading UNSHOWN_RISE_PTS off its lowest
-since, or a point over where it was. On 11 Dec neither of GT1's probes showed one hold shot all night,
+since, or a point over where it was. On 11 Dec neither of the grow's probes showed one hold shot all night,
 and nothing more went in, so the wait lasts HOLD_WAIT_MAX_MIN at most. A rescue shot never waits.
 """
 from datetime import timedelta
@@ -13,23 +13,23 @@ import controller
 from test_one_valve_room import VALVE, ZONES, Clock, _room, probe
 from test_unshown_shots import _created, _shot
 
-# GT1-AT's own reading through the night of 9 December, minutes after its first hold shot at 20:00: it
+# That zone's own reading through the night of 9 December, minutes after its first hold shot at 20:00: it
 # fell to 52.9% and held there for over 4 hours, and rose only after 00:51.
-GT1_AT = ((0, 56.7), (32, 53.8), (65, 53.1), (97, 52.9), (259, 52.9), (291, 53.6), (323, 60.0), (390, 87.0))
+NIGHT_9_DEC = ((0, 56.7), (32, 53.8), (65, 53.1), (97, 52.9), (259, 52.9), (291, 53.6), (323, 60.0), (390, 87.0))
 FIRED = [0, 32, 65, 97, 129, 162, 194, 227, 259, 291, 323]  # its 11 hold shots, on the night
 
 
-def _gt1_at(minute):
-    """GT1-AT's reading `minute` minutes into the night, straight between the logged ones."""
-    for (m0, v0), (m1, v1) in zip(GT1_AT, GT1_AT[1:]):
+def _zone_1_at(minute):
+    """That zone's reading `minute` minutes into the night, straight between the logged ones."""
+    for (m0, v0), (m1, v1) in zip(NIGHT_9_DEC, NIGHT_9_DEC[1:]):
         if m0 <= minute <= m1:
             return round(v0 + (v1 - v0) * (minute - m0) / (m1 - m0), 2)
-    return GT1_AT[-1][1]
+    return NIGHT_9_DEC[-1][1]
 
 
 def _night(monkeypatch, valves=None, plumbing="pump_one_valve"):
     """The room at 23:00, lights off since 22:00, in P3 with a 30% dryback and P3 shots 30 minutes
-    apart: zone 1's own peak of the day 97.1% (its line 67.97%, GT1-AT's), the others' 94%."""
+    apart: zone 1's own peak of the day 97.1% (its line 67.97%, as on that night), the others' 94%."""
     c, fake, room = _room(monkeypatch, plumbing=plumbing, valves=valves)
     Clock.instant = Clock(2026, 10, 22, 23, 0)
     fake.set_state("select.crop_steering_zone_1_vwc_method", "Lowest")
@@ -50,16 +50,16 @@ def _pass(c, fake, room, minute, readings):
     c._loop_room(room, Clock.now())
 
 
-def test_gt1_on_the_readings_of_9_december_gets_5_hold_shots_not_11(monkeypatch, capsys):
+def test_the_readings_of_9_december_get_5_hold_shots_not_11(monkeypatch, capsys):
     c, fake, room = _night(monkeypatch)
     shots = []
     for minute in range(0, 400):
         before = len(fake.calls)
-        # GT1-BP (zone 2) held near 69%, over its own line, as it was until the shots reached it.
-        _pass(c, fake, room, minute, (_gt1_at(minute), 69.0, 70.0))
+        # The other zone (zone 2) held near 69%, over its own line, as it was until the shots reached it.
+        _pass(c, fake, room, minute, (_zone_1_at(minute), 69.0, 70.0))
         if any(dom == "switch" and svc == "turn_on" and d["entity_id"] == VALVE for dom, svc, d in fake.calls[before:]):
             shots.append(minute)
-    # The first, then one every 2 hours while GT1-AT's probe shows none. Once it rises a point over the
+    # The first, then one every 2 hours while zone 1's probe shows none. Once it rises a point over the
     # 52.9% it read at the third, at 03:53, the hold carries on, each shot waiting for the last to show.
     assert shots == [0, 120, 240, 293, 323]
     assert len(FIRED) == 11
@@ -75,7 +75,7 @@ def test_gt1_on_the_readings_of_9_december_gets_5_hold_shots_not_11(monkeypatch,
 def test_while_it_waits_the_dashboard_and_the_log_say_what_for(monkeypatch, capsys):
     c, fake, room = _night(monkeypatch)
     for minute in range(0, 61):
-        _pass(c, fake, room, minute, (_gt1_at(minute), 69.0, 70.0))
+        _pass(c, fake, room, minute, (_zone_1_at(minute), 69.0, 70.0))
     hold = next(item for item in fake.sets["sensor.crop_steering_zone_1_waiting_for_app"][1]["conditions"]
                 if item["rule"] == "p3_hold")
     assert hold["unshown"] is True and hold["zone"] == 1 and hold["unshown_from"] == 56.7
@@ -172,17 +172,17 @@ def test_the_card_gives_a_waiting_hold_no_time_and_names_the_rescue_instead():
 def test_next_text_says_which_shot_it_waits_on():
     at = Clock(2026, 12, 9, 22, 0)
     hold = {"rule": "p3_hold", "shot": True, "metric": "vwc", "op": "<", "value": 67.97, "now": 52.9,
-            "in_min": 0, "dryback": 30, "peak": 97.1, "zone": 1, "zone_name": "GT1-AT", "unshown": True,
+            "in_min": 0, "dryback": 30, "peak": 97.1, "zone": 1, "zone_name": "Bench A", "unshown": True,
             "unshown_at": Clock(2026, 12, 9, 20, 0).astimezone().isoformat(timespec="seconds")}
     text = controller.next_text([hold], at)
-    assert text == ("shot once GT1-AT's probe shows the 20:00 one (GT1-AT's VWC 52.9% under 67.97%, "
+    assert text == ("shot once Bench A's probe shows the 20:00 one (Bench A's VWC 52.9% under 67.97%, "
                     "the 30% dryback from its own 97.1% peak)")
     # Back over its line before the probe has shown it: both are said.
     assert controller.next_text([dict(hold, now=70.2)], at) == (
-        "shot when GT1-AT's VWC < 67.97% (now 70.2%), once GT1-AT's probe shows the 20:00 one, "
+        "shot when Bench A's VWC < 67.97% (now 70.2%), once Bench A's probe shows the 20:00 one, "
         "the 30% dryback from its own 97.1% peak")
     # A controller that says when the wait ends, and so does the line.
     hold["unshown_until"] = Clock(2026, 12, 9, 22, 0).astimezone().isoformat(timespec="seconds")
     assert controller.next_text([hold], at) == (
-        "shot once GT1-AT's probe shows the 20:00 one or at 22:00 (GT1-AT's VWC 52.9% under 67.97%, "
+        "shot once Bench A's probe shows the 20:00 one or at 22:00 (Bench A's VWC 52.9% under 67.97%, "
         "the 30% dryback from its own 97.1% peak)")

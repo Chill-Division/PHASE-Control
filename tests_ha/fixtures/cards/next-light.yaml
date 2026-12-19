@@ -1,6 +1,6 @@
 type: markdown
 content: |-
-  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
   {%- set c = {"P0": "#a15c07", "P1": "#0f7b5f", "P2": "#2459a8", "P3": "#3b3a7a", "critical": "#b3261e", "warning": "#e65100", "info": "#5b6672", "ok": "#2e7d32"} %}
   {%- macro clock(t) -%}{{ t.strftime('%I:%M %p') | lower | regex_replace('^0', '') }}{%- endmacro %}
   {%- macro day(t) -%}

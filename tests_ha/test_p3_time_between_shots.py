@@ -1,7 +1,7 @@
 """Every P3 shot, rescue or dryback hold, waits the room's "P3 Time Between Shots" after the last
 shot, in a real Home Assistant with the real controller.
 
-Seen live on GR2: three hold shots a few minutes apart, each before the last had reached the probe,
+Seen live in a grow: three hold shots a few minutes apart, each before the last had reached the probe,
 lifted the zone about 6 points past its hold, and a rescue waited for nothing at all, so a zone
 still reading under the rescue level after one got another every minute. The setting is a number,
 room-wide and per zone like P2's, 10 minutes unless changed. An install upgraded from before it

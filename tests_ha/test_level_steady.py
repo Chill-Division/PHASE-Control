@@ -1,7 +1,7 @@
 """A still reservoir's level reads, however long since it last changed, in a real Home Assistant read the
 way the controller reads it: its REST state.
 
-GR2, 3 October: the reservoir held at 664.56 mm for hours. Its ESPHome ultrasonic read it every 5
+A grow, 3 October: the reservoir held at 664.56 mm for hours. Its ESPHome ultrasonic read it every 5
 seconds, but Home Assistant's ESPHome integration drops a reading that repeats the last, so the state in
 Home Assistant was hours old, and 2.32.0 and 2.32.1 read the level as gone. A level is no reading only
 when Home Assistant has none: unavailable, or unknown, which ESPHome's timeout filter sends for a sensor

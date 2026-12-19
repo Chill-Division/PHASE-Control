@@ -1,6 +1,6 @@
 """Day planner + reference curve.
 
-Model numbers are the F2 Zone 1 fit from 9 days of history (2026-09-19): knee 36, 0.6 pts per 1% shot,
+Model numbers are a grow's zone fit from 9 days of history (2026-09-19): knee 36, 0.6 pts per 1% shot,
 0.72 pts/h lights-on, 0.37 pts/h lights-off. Recipe numbers follow Athena's Precision Irrigation Strategy.
 """
 import curve_tracker as ct
@@ -51,7 +51,7 @@ def test_an_unreachable_dryback_is_capped_and_reported_not_silently_chased():
 
 
 def test_a_vegetative_day_keeps_its_maintenance_shots_until_its_last_three_hours():
-    """GR2 on 28 Sep: a 30% vegetative dryback the nights could not reach cost the whole day's maintenance
+    """A grow on 28 Sep: a 30% vegetative dryback the nights could not reach cost the whole day's maintenance
     shots, the ramp to 85% and nothing more until the next morning: a generative day, unasked for."""
     p = _plan(recipe=ct.Recipe(**{**VEG.__dict__, "dryback_pct": 45.0}))
     assert p.p2_stop_h == 19.0  # 3 hours before lights-off, as the engine's own early stop

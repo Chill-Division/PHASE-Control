@@ -1,5 +1,5 @@
 """Multi-room namespacing — lock the contract that the DEFAULT room stays un-prefixed so
-existing single-room installs (e.g. F2) keep their exact entity ids, while named rooms get an
+existing single-room installs keep their exact entity ids, while named rooms get an
 isolated prefix."""
 
 import importlib.util
@@ -19,7 +19,7 @@ def _entry(data):
 
 
 def test_default_room_is_unprefixed():
-    # No room_prefix, or an explicit "" -> default room -> F2 entities unchanged.
+    # No room_prefix, or an explicit "" -> default room -> its entities unchanged.
     assert room.room_prefix(_entry({})) == ""
     assert room.room_prefix(_entry({"room_prefix": ""})) == ""
 

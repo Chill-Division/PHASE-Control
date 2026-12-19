@@ -1,4 +1,4 @@
-"""The exact first-install scenario: a tent whose one zone is named GT1, in a real Home Assistant,
+"""The exact first-install scenario: a room whose one zone is named Bench A, in a real Home Assistant,
 looked up in the real device registry (which is what the "Name and assign" dialog shows). Since
 1.3.0 a zone is named on the dashboard's Rooms & hardware, not in the setup wizard."""
 
@@ -18,21 +18,21 @@ def _zone_devices(hass, entry):
     }
 
 
-async def test_a_zone_named_gt1_is_offered_as_a_device_called_gt1(hass, hass_admin_user):
+async def test_a_zone_named_bench_a_is_offered_as_a_device_called_bench_a(hass, hass_admin_user):
     entry = await _install(hass)
     devices = _zone_devices(hass, entry)
     assert set(devices) == {"1"}  # one zone was set up: one zone device, no phantom zones
     assert devices["1"].name == "Zone 1"  # what the wizard calls it
-    await _save_zones(hass, hass_admin_user, zone_1={"name": "GT1"})
+    await _save_zones(hass, hass_admin_user, zone_1={"name": "Bench A"})
     devices = _zone_devices(hass, entry)
-    assert devices["1"].name == "GT1"
+    assert devices["1"].name == "Bench A"
     assert devices["1"].model == "Zone Controller"
 
 
 async def test_the_entity_ids_do_not_follow_the_name(hass, hass_admin_user):
     """The controller and every dashboard find a zone by id. A friendly name must never move one."""
     await _install(hass)
-    await _save_zones(hass, hass_admin_user, zone_1={"name": "GT1"})
+    await _save_zones(hass, hass_admin_user, zone_1={"name": "Bench A"})
     registry = er.async_get(hass)
     for entity_id in (
         "sensor.crop_steering_vwc_zone_1",
@@ -40,12 +40,12 @@ async def test_the_entity_ids_do_not_follow_the_name(hass, hass_admin_user):
         "number.crop_steering_zone_1_plant_count",
     ):
         assert registry.async_get(entity_id) is not None, entity_id
-    assert not [e for e in registry.entities if "gt1" in e]
+    assert not [e for e in registry.entities if "bench_a" in e]
 
 
 async def test_renaming_the_zone_renames_the_device(hass, hass_admin_user):
     entry = await _install(hass)
-    await _save_zones(hass, hass_admin_user, zone_1={"name": "GT1"})
+    await _save_zones(hass, hass_admin_user, zone_1={"name": "Bench A"})
     await _save_zones(hass, hass_admin_user, zone_1={"name": "Grow tent one"})
     assert _zone_devices(hass, entry)["1"].name == "Grow tent one"
 

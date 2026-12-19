@@ -208,7 +208,7 @@ def test_last_irrigation_publication_includes_event_local_offset_without_state_m
 
 @pytest.mark.parametrize("switch", [None, "on", "unavailable"])
 def test_the_rooms_ec_shot_sizing_sizes_a_shot_by_ec_until_it_is_off(rig, switch):
-    # GR1, 2 Nov 2026: its probes read bulk EC, about 0.6 against a target of 5, so every shot went in
+    # A grow, 2 Nov 2026: its probes read bulk EC, about 0.6 against a target of 5, so every shot went in
     # halved. The room's EC Shot Sizing switch (on, as it always was, and with an integration from
     # before it or one not answering) sizes it so; switched off, it goes in as set.
     c, fake, room, _ = rig

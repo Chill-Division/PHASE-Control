@@ -4,8 +4,8 @@ import { CARD_KINDS, CARD_LOOKS, cardSensors, cardYaml, type CardRoom } from "./
 
 /** The rooms of tests_ha/test_cards.py, which renders these cards in a real Home Assistant. */
 const ROOMS: CardRoom[] = [
-  { name: "GR1", prefix: "" },
-  { name: "GR2", prefix: "gr2_" },
+  { name: "Room A", prefix: "" },
+  { name: "Room B", prefix: "roomb_" },
 ];
 const fixture = (name: string) =>
   new URL(`../../../tests_ha/fixtures/cards/${name}.yaml`, import.meta.url);
@@ -43,14 +43,14 @@ describe("cards for Home Assistant", () => {
   });
 
   it("keeps a room's name from breaking the template", () => {
-    const yaml = cardYaml("next", "plain", [{ name: 'Tent "B" {{ 1 }}', prefix: "b_" }], true);
-    expect(yaml).toContain('{"name": "Tent \\"B\\"  1 ", "px": "b_"}');
+    const yaml = cardYaml("next", "plain", [{ name: 'Room "B" {{ 1 }}', prefix: "b_" }], true);
+    expect(yaml).toContain('{"name": "Room \\"B\\"  1 ", "px": "b_"}');
   });
 
   it("names the sensors it reads", () => {
     expect(cardSensors("refill", ROOMS)).toEqual([
       "sensor.crop_steering_refill_needed_by",
-      "sensor.crop_steering_gr2_refill_needed_by",
+      "sensor.crop_steering_roomb_refill_needed_by",
     ]);
   });
 

@@ -108,7 +108,7 @@ class ZoneParams:
     relearning: bool = False        # the zone's ramp is relearning its peak (the controller's Relearn peak).
     #                                 Its P1 shots go in at the size set whatever pore EC reads, so the ramp
     #                                 that finds the new peak is made of the shots the grower set. On 12 Dec
-    #                                 2026 GT1's EC read 1.6 against a P1 target of 5, every ramp shot went in
+    #                                 2026 a grow's EC read 1.6 against a P1 target of 5, every ramp shot went in
     #                                 halved, and its relearn took 14 shots over three hours. Its maintenance
     #                                 shots and the other EC rules are not this.
 
@@ -482,7 +482,7 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
     # apart. The P2 early move to P3 only ever starts the dryback sooner; this is what stops it. It
     # steers, so a held plan stops it and the daily budget holds it (CAP_EXEMPT); the rescue stays the
     # floor beneath it. A hold shot the probe hasn't shown yet holds the next one back (hold_unshown):
-    # GT1-AT's probe showed none of a night's hold shots for over 4 hours, and 11 went in, one every 32
+    # one grow's probe showed none of a night's hold shots for over 4 hours, and 11 went in, one every 32
     # minutes, before it rose from 52.9% to 87% (9 Dec 2026). The rescue never waits for it.
     hold, dried = p3_hold_level(s, p), dryback_reading(s)
     if (not fire and phase == "P3" and not s.steering_held and hold is not None and dried < hold
@@ -492,7 +492,7 @@ def decide(s: ZoneSnapshot, p: ZoneParams):
         fire, size, ir, kind = True, p.p3_emergency_shot, why, "p3_hold"
     # On one valve (dryback_zone) the same line holds by day. P2's trigger goes by the room's reading and
     # its peak, so a zone that dries back faster than the others passed its own line in the afternoon,
-    # and P3 then watered it back up at lights-off: GT1-AT, peaking at 97.1% while the room's reading
+    # and P3 then watered it back up at lights-off: a grow's zone, peaking at 97.1% while the room's reading
     # peaked at 80.9%, came into the night at 56.7%, 11 points under its own 68% line (9 Dec 2026). Now
     # the first zone to reach its own line waters them all in P2 too, as in P3 and P0, so none dries
     # back further than asked. A zone on its own valve is measured from one peak day and night already.

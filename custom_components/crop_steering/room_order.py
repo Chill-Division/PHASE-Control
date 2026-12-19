@@ -1,7 +1,7 @@
 """The order the dashboard lists the rooms in, chosen in its Settings.
 
-Owner, 2026-10-22: GR1 was set up after GR2, and the dashboard listed it second with no way to move
-it. The order is kept for the whole installation, so every device and every person sees the same,
+Owner, 2026-10-22: one grow was set up after another, and the dashboard listed it second with no way
+to move it. The order is kept for the whole installation, so every device and every person sees the same,
 and each room's descriptor publishes where it comes (`room_position`), so the order arrives with the
 rooms themselves and every open dashboard follows a change at once.
 

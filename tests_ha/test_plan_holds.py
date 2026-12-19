@@ -19,9 +19,9 @@ from test_setup_entry import _install
 DOMAIN = "crop_steering"
 HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
 ZONE_2 = {
-    "zone_2_switch": "switch.gt2_irrigation_switch",
-    "zone_2_vwc": ["sensor.gt2_vwc"],
-    "zone_2_ec": ["sensor.gt2_ec"],
+    "zone_2_switch": "switch.room_b_irrigation_switch",
+    "zone_2_vwc": ["sensor.room_b_vwc"],
+    "zone_2_ec": ["sensor.room_b_ec"],
 }
 
 
@@ -30,9 +30,9 @@ def _plan(hass, entry):
 
 
 async def _add_a_zone(hass, entry):
-    hass.states.async_set("switch.gt2_irrigation_switch", "off")
-    hass.states.async_set("sensor.gt2_vwc", "43", {"unit_of_measurement": "%"})
-    hass.states.async_set("sensor.gt2_ec", "3000", {"unit_of_measurement": "µS/cm"})
+    hass.states.async_set("switch.room_b_irrigation_switch", "off")
+    hass.states.async_set("sensor.room_b_vwc", "43", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.room_b_ec", "3000", {"unit_of_measurement": "µS/cm"})
     flow = await _open(hass, entry, "edit_zones")
     flow = await hass.config_entries.options.async_configure(
         flow["flow_id"], {"num_zones": 2}

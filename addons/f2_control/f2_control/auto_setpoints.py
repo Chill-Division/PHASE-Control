@@ -66,7 +66,7 @@ MIN_RATE_DAYS = 2  # such days needed per light state before the dryback rate is
 GAIN_HEADROOM_PTS = 2.0  # only ramp shots fired at least this far under the ceiling teach the gain
 # The most a 1% shot is believed to lift a zone, in points. A probe that sees the whole substrate gets
 # at most 1; a steeper zone has a probe under a dripper, or a pot size or plant count set larger than
-# the substrate the probe sees. GR2, 27 Nov to 1 Dec 2026: each morning one 2.5% shot lifted it from
+# the substrate the probe sees. A grow, 27 Nov to 1 Dec 2026: each morning one 2.5% shot lifted it from
 # about 74% to 86%, 4.8 points a 1% shot, and its later ramp shots started at its peak (_seed_gain).
 GAIN_MAX = 3.0
 QUIET_MIN = 30.0  # minutes since a shot before a dryback reading is clean (drainage has finished)
@@ -77,7 +77,7 @@ LADDER_PTS = 3.0  # the engine's ladder: the maintenance trigger sits at least t
 RESCUE_ROOM_PTS = 2.0 + LADDER_PTS
 # CEILING_SHOTS maintenance shots in a row that keep nothing (_flat), each fired and settling no more
 # than CEILING_NEAR_PTS under the trigger the zone's peak gives (_band), show where the zone settles
-# once a shot's water has drained: the highest reading they settled at (_top_up). GT1, 19 Dec 2026: the
+# once a shot's water has drained: the highest reading they settled at (_top_up). A grow, 19 Dec 2026: the
 # ramp's last shot settled at 88.8% on a probe still draining from 95%, which lifted the peak from 87.8%
 # to 88.8% and the trigger from 84.3% to 85.5%, a 3% shot (1.1 points a 1%) under it. The probe was at
 # 85.4% by 10:06 and stayed between 84.1% and 85.9%, back under the trigger within minutes of each shot,
@@ -93,16 +93,16 @@ CEILING_NEAR_PTS = SUSPECT_DROP_PTS
 MANAGED = ("p1_target_vwc", "field_capacity", "p2_vwc_threshold")
 # A relearning zone's Peak target and Full saturation, while its ramp finds the new peak: the most
 # either can be, so the ramp ends only where its shots stop lifting the moisture (a plateau) or at its
-# Maximum P1 shots, never at a target from before the press. GT3, 9 Dec 2026: Relearn Peak pressed
+# Maximum P1 shots, never at a target from before the press. A grow, 9 Dec 2026: Relearn Peak pressed
 # with the target at 82.8% could only learn where that target stopped the ramp.
 SEEK_PCT = 100.0
 # A relearning zone has no peak to check a plateau against, and a probe that water reaches only once
 # the substrate is nearly full creeps up about half a point a shot until then, which reads as flat.
-# On 12 Dec 2026 GT1's room reading crept from 49.2% at lights-on to 50.8% over ten ramp shots, then
+# On 12 Dec 2026 a grow's room reading crept from 49.2% at lights-on to 50.8% over ten ramp shots, then
 # went to 84% in twenty minutes when the water reached the probes. A reading 0.4 points higher at the
 # tenth shot would have been the 2-point climb a plateau needs, and the relearn would have learned 51%.
-# Replayed as relearns, most GT1 mornings from 30 Nov learned a peak 3 to 16 points low, and GT3's
-# 8 Dec learned 59% for a zone that filled at about 85%. So a relearn's plateau must hold for
+# Replayed as relearns, most of that grow's mornings from 30 Nov learned a peak 3 to 16 points low, and
+# another grow's 8 Dec learned 59% for a zone that filled at about 85%. So a relearn's plateau must hold for
 # SEEK_HOLD_SHOTS more ramp shots, each settling less than SEEK_HOLD_PTS over the ramp's highest
 # reading before them. On those same mornings none of the low peaks is believed, and the real
 # plateaus still are.
@@ -202,7 +202,7 @@ def _pooled_climb(learn, creep, climb):
     """Teach the gain one sample from a creep and the climb after it, their rise over all their water,
     if the creep started with room under the peak. A climb's shots alone would read the creep's water
     as their own. On 12 Dec 2026, after nine shots that each lifted it about half a point, one 5.2%
-    shot lifted GT1's room 13.9 points, 2.7 a 1% shot, and pulled the gain up. With the creep and the
+    shot lifted a grow's room 13.9 points, 2.7 a 1% shot, and pulled the gain up. With the creep and the
     rest of the climb it is 34.3 points for 46.7% of the substrate, 0.73 a 1% shot."""
     shots = creep + climb
     start = creep[0]["settled"] - creep[0]["rise"]
@@ -326,7 +326,7 @@ def ramp_outcome(learn, phase, vwc=None, met=False):
     flat = len(ramp) >= PLATEAU_SHOTS and all(r.get("flat") for r in ramp[-PLATEAU_SHOTS:])
     start = learn["ramp_start"] if learn["ramp_start"] is not None else top
     if phase == "P1":
-        # Owner, 2026-10-24: GR2's probe reads a shot 9 to 34 minutes after it fires, the drier the
+        # Owner, 2026-10-24: a grow's probe reads a shot 9 to 34 minutes after it fires, the drier the
         # coco the later, and its ramps sit flat for a couple of shots before climbing again. Judged
         # mid-ramp, three ramps that went on to reach their target raised CS-404. Only a plateau near a
         # peak the zone has held is decided here; the ramp's end decides the rest.
@@ -339,13 +339,13 @@ def ramp_outcome(learn, phase, vwc=None, met=False):
             learn.update(outcome="plateau", peak=peak, hold_days=HOLD_DAYS)
     elif phase in ("P2", "P3"):  # the engine ended the ramp itself
         if (learn["pending"] or {}).get("ramp"):
-            # The ramp's last shot has not settled, so it waits for it. GT3, 9 Dec 2026: Relearn Peak
+            # The ramp's last shot has not settled, so it waits for it. A grow, 9 Dec 2026: Relearn Peak
             # was pressed as the ramp ended at 87.3%, and the ramp was judged at once on its settled
             # shots. Its last shot, which had lifted the zone from 65.5% to 87%, was 14 minutes old and
             # did not count, so the zone learned 65.5% and its Peak target went down to 66.5%. A zone
             # with a peak to keep lost the same shot. A ramp that meets its target ends as the shot
             # that got it there lands, so judged at once on the shots before, it could never raise the
-            # peak. GR1, 12 Dec 2026, met its 80% target with a last shot that settled at 80.9%, was
+            # peak. Another grow, 12 Dec 2026, met its 80% target with a last shot that settled at 80.9%, was
             # judged on the 75.1% before it, and kept 78.9%. The next morning's relearn found 84.2%.
             return learn["outcome"]
         end = top if vwc is None else max(top, vwc)
@@ -378,7 +378,7 @@ def ramp_outcome(learn, phase, vwc=None, met=False):
 def _seed_gain(learn):
     """A zone with no gain, after a ramp whose every shot that could teach one (not flat, with room)
     lifted it more than GAIN_MAX a 1% shot (each `steep`): GAIN_MAX, the most believed. Rejected, those
-    shots left the zone without a gain, and so without a day plan, for good: GR2 from 27 Nov 2026 held
+    shots left the zone without a gain, and so without a day plan, for good: a grow from 27 Nov 2026 held
     its maintenance trigger 1.5 points under its peak all day (DEFAULT_BAND_PTS), never stopped them
     for the dryback, and started each day too wet for its first shot to teach anything else. A gain
     under the truth keeps the band narrower than the zone's own, and a later ramp's believable shots

@@ -1,6 +1,6 @@
 """A notification calls a zone what the operator called it.
 
-First real install: zones named GT1 and GT4, and the phone said "default Z2 probe dead". The
+First real install: two named zones, and the phone said "default Z2 probe dead". The
 operator's answer: "I don't have a zone_2". The room's descriptor has carried `zone_names` all
 along; the controller never read it.
 """
@@ -29,21 +29,21 @@ def _dead_probe_alerts(states):
 
 def test_a_named_zone_is_named_and_its_number_is_still_there():
     states = _room(2)
-    states[DESCRIPTOR][1]["zone_names"] = {"1": "GT1", "2": "GT4"}
+    states[DESCRIPTOR][1]["zone_names"] = {"1": "Bench A", "2": "Bench B"}
     _c, alerts, _fake = _dead_probe_alerts(states)
     title = alerts["f2_blind_default_z2"]["title"]
-    assert title == "GT4 (Z2): moisture sensor not reporting (CS-102)"
-    assert alerts["f2_blind_default_z1"]["title"].startswith("GT1 (Z1): ")
+    assert title == "Bench B (Z2): moisture sensor not reporting (CS-102)"
+    assert alerts["f2_blind_default_z1"]["title"].startswith("Bench A (Z1): ")
 
 
 def test_ids_entities_and_log_lines_keep_the_number():
     """Nothing that is looked up by id may follow a friendly name."""
     states = _room(2)
-    states[DESCRIPTOR][1]["zone_names"] = {"1": "GT1", "2": "GT4"}
+    states[DESCRIPTOR][1]["zone_names"] = {"1": "Bench A", "2": "Bench B"}
     _c, alerts, fake = _dead_probe_alerts(states)
     assert set(alerts) >= {"f2_blind_default_z1", "f2_blind_default_z2"}
     assert "sensor.crop_steering_vwc_zone_2" in alerts["f2_blind_default_z2"]["message"]
-    assert not [entity_id for entity_id in fake.sets if "gt4" in entity_id.lower()]
+    assert not [entity_id for entity_id in fake.sets if "bench" in entity_id.lower()]
 
 
 def test_a_rename_in_configure_reaches_the_next_notification_without_a_new_setup_revision():

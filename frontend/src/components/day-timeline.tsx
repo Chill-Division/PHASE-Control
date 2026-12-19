@@ -592,8 +592,8 @@ export function useLanes(
   const lanes = room.zones.map((zone): Lane => {
     // Whose settings the zone is watered by. On one valve that is the first zone's, for every zone,
     // as the controller does it (_valve_group): the others' own peak target and trigger are never
-    // used. GT1, 13 Dec 2026: GT1-BP's card drew its own Peak 94 and Trigger 79 while the room ran
-    // on GT1-AT's 84.1% and 56.9%.
+    // used. A grow, 13 Dec 2026: one zone's card drew its own Peak 94 and Trigger 79 while the room
+    // ran on the first zone's 84.1% and 56.9%.
     const owner = shared ? (room.zones[0] ?? zone) : zone;
     const ids = entities.zones.find((item) => item.id === zone.id);
     const { shots, bands, blocks } = zoneRecord(rows, decisions, ids, zone.id, day.start, now);

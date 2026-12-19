@@ -95,9 +95,9 @@ def test_the_room_decides_once_and_its_one_shot_is_counted_on_every_zone(monkeyp
 
 
 def test_each_zone_counts_its_own_water_and_starts_the_grow_day_from_nothing(monkeypatch):
-    # Owner, 2026-10-26: GT1, one valve for GT1-AT's 5 plants and GT1-LMC's 2, each plant one 4 L/h
-    # dripper. Every pass the second zone copied the first's water today, so GT1-LMC read 2.5 times
-    # GT1-AT's a plant, though every plant got the same.
+    # Owner, 2026-10-26: a grow with one valve for its first zone's 5 plants and its second's 2, each
+    # plant one 4 L/h dripper. Every pass the second zone copied the first's water today, so it read 2.5
+    # times the first's a plant, though every plant got the same.
     c, fake, room = _room(monkeypatch)
     for zone, plants in zip(ZONES, (5, 2, 2)):
         fake.set_state(f"number.crop_steering_zone_{zone}_plant_count", str(plants))
@@ -206,7 +206,7 @@ def test_a_zone_whose_probe_cannot_be_read_is_said_and_the_others_water(monkeypa
 
 
 def test_a_zone_whose_moisture_has_stopped_changing_stays_in_the_rooms_reading(monkeypatch):
-    # GR1, 30 Oct 2026: on a quiet night its probes held still for up to 80 minutes, each left the
+    # A grow, 30 Oct 2026: on a quiet night its probes held still for up to 80 minutes, each left the
     # room's reading after 20, and the room's moisture jumped to the others'.
     c, fake, room = _room(monkeypatch)
     group = c._valve_group(room)
@@ -261,7 +261,7 @@ def test_a_still_zone_is_said_when_it_would_have_been_out_as_long(monkeypatch):
 
 
 def test_a_still_probe_on_its_own_valve_is_kept_for_2_hours_too(monkeypatch):
-    # Out after 20 minutes until GR2's quiet night on 25 Nov 2026 (test_moisture_holds_still.py).
+    # Out after 20 minutes until a grow's quiet night on 25 Nov 2026 (test_moisture_holds_still.py).
     c, fake, room = _room(monkeypatch, plumbing="pump_valves",
                           valves={str(z): f"switch.v{z}" for z in ZONES})
     for zone in ZONES:
@@ -276,7 +276,7 @@ def test_a_still_probe_on_its_own_valve_is_kept_for_2_hours_too(monkeypatch):
 
 def test_a_one_valve_rooms_still_zone_stays_in_after_a_shot_as_before(monkeypatch):
     # The other zones' readings move the room's, so a zone a shot didn't move isn't taken out of it:
-    # out, it made the room's reading jump (GR1, 30 Oct 2026).
+    # out, it made the room's reading jump (a grow, 30 Oct 2026).
     c, fake, room = _room(monkeypatch)
     for zone in ZONES:
         room.state[zone]["last_shot"] = Clock.now() - timedelta(minutes=25)
@@ -296,8 +296,8 @@ def own_peaks(room):
 
 
 def test_the_rooms_peak_is_of_the_zones_in_its_reading(monkeypatch):
-    # GT1, 3 Nov 2026: GT1-AT read 100% while GT1-LMC was out, the room's reading was GT1-AT's alone,
-    # and its 100% stayed the day's peak: the night was held to a 60% line instead of about 52%.
+    # A grow, 3 Nov 2026: one zone read 100% while the other was out, the room's reading was the first's
+    # alone, and its 100% stayed the day's peak: the night was held to a 60% line instead of about 52%.
     c, fake, room = _room(monkeypatch)
     fake.set_state("select.crop_steering_zone_1_vwc_method", "Lowest")
     for zone, vwc in zip(ZONES, (87, 86, 88)):
@@ -317,7 +317,7 @@ def test_the_rooms_peak_is_of_the_zones_in_its_reading(monkeypatch):
 
 
 def test_a_zone_leaving_the_reading_makes_no_dryback(monkeypatch):
-    # GR1, 2 Nov 2026: a zone leaving the room's average dropped it by more than the 3% P0 waits for,
+    # A grow, 2 Nov 2026: a zone leaving the room's average dropped it by more than the 3% P0 waits for,
     # and P0 ended early.
     c, fake, room = _room(monkeypatch)
     for zone in ZONES:

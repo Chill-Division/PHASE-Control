@@ -63,8 +63,8 @@ async def _relays(hass):
 
 
 async def _room_with_a_reservoir(hass, admin):
-    hass.states.async_set("sensor.gt1_vwc", "41", {"unit_of_measurement": "%"})
-    hass.states.async_set("sensor.gt1_ec", "3100", {"unit_of_measurement": "µS/cm"})
+    hass.states.async_set("sensor.room_a_vwc", "41", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.room_a_ec", "3100", {"unit_of_measurement": "µS/cm"})
     hass.states.async_set("sensor.res_distance", "846.41", {"unit_of_measurement": "mm"})
     flow_id = await _to_zones_step(hass, "pump_valves")
     result = await hass.config_entries.flow.async_configure(flow_id, dict(ZONES))

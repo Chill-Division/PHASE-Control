@@ -145,7 +145,7 @@ def test_refill_leaves_a_refills_rise_out():
 
 
 def test_refill_counts_a_level_that_held_still():
-    # GR2, 5 Nov 2026: watered only in its morning ramp, the level held still from 08:55.
+    # A grow, 5 Nov 2026: watered only in its morning ramp, the level held still from 08:55.
     now = datetime(2026, 11, 5, 17, 30).timestamp()
 
     def at(hour, minute=0):

@@ -1,6 +1,6 @@
 """Zones that one valve waters together each dry back from their own peak.
 
-GT1, 27 Nov 2026: GT1-AT (zone 1) peaked at 99.4% and GT1-BP (zone 2) at 86.4%, and the room's peak,
+A grow, 27 Nov 2026: zone 1 peaked at 99.4% and zone 2 at 86.4%, and the room's peak,
 made one by its moisture method (Lowest), was 86.4%: a 30% dryback held both zones to one 60.5% line.
 The owner: a zone's dryback is the zone's, not the room's. Two zones peaking at 80% and 100% with a
 40% dryback hold at 48% and 60%, and the first zone to reach its own line waters them all, so neither
@@ -16,7 +16,7 @@ from test_core import P, S
 
 
 def night(**snap):
-    """GT1 at 22:00: the room reads 57.2% (Lowest), GT1-AT is the zone furthest into its own dryback."""
+    """The grow at 22:00: the room reads 57.2% (Lowest), zone 1 is the zone furthest into its own dryback."""
     return S(**dict(dict(phase="P3", vwc=57.2, lights_on=False, hours_to_lights_on=9, peak_vwc=99.4,
                          dryback_vwc=70.2, dryback_pct=(99.4 - 70.2) / 99.4 * 100, dryback_zone=1), **snap))
 
@@ -32,7 +32,7 @@ def test_the_dryback_reading_is_the_zone_furthest_into_its_own_dryback():
 
 
 def test_p3_holds_a_zone_at_its_own_line_though_the_rooms_reading_is_lower():
-    assert decide(night(), params())[2] is False  # GT1-AT at 70.2%, above its 69.6% line
+    assert decide(night(), params())[2] is False  # zone 1 at 70.2%, above its 69.6% line
     phase, _, fire, size, reason = decide(night(dryback_vwc=69.4), params())
     assert (phase, fire, size) == ("P3", True, 4)
     assert reason.kind == "p3_hold" and reason == "P3 hold dryback VWC 69.4<69.6 (30% of peak 99.4) Z1"

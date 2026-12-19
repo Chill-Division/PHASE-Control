@@ -1,6 +1,6 @@
 """A zone's Home Assistant device is called what the operator called the zone.
 
-Seen on a first install: the zone was set up as "GT1" and Home Assistant offered a device called
+Seen on a first install: the zone was set up as "Bench A" and Home Assistant offered a device called
 "Zone 1". Three platforms each named the device themselves ("Zone 1", "Crop Steering Zone 1"),
 so the winner was whichever registered last, and none of them used the configured name.
 """
@@ -24,8 +24,8 @@ def _entry(data=None, options=None):
 
 
 def test_the_device_takes_the_name_that_was_typed():
-    entry = _entry({"zones": {"1": {"name": "GT1"}, "2": {"name": "Veg bench"}}})
-    assert room.zone_device_name(entry, 1) == "GT1"
+    entry = _entry({"zones": {"1": {"name": "Bench A"}, "2": {"name": "Veg bench"}}})
+    assert room.zone_device_name(entry, 1) == "Bench A"
     assert room.zone_device_name(entry, 2) == "Veg bench"
 
 
@@ -66,9 +66,9 @@ def test_every_zone_number_up_to_the_limit_and_both_key_styles():
 
 def test_a_rename_saved_into_options_wins_and_whitespace_is_trimmed():
     entry = _entry(
-        {"zones": {"1": {"name": "Old"}}}, {"zones": {"1": {"name": "  GT1  "}}}
+        {"zones": {"1": {"name": "Old"}}}, {"zones": {"1": {"name": "  Bench A  "}}}
     )
-    assert room.zone_device_name(entry, 1) == "GT1"
+    assert room.zone_device_name(entry, 1) == "Bench A"
     assert room.zone_device_name(types.SimpleNamespace(data=None), 1) == "Zone 1"
 
 

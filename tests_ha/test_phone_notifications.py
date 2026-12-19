@@ -212,7 +212,7 @@ async def test_a_push_needs_no_administrator(hass):
 
 # -------------------------------------------------------------------------- what is sent
 ALERT = {
-    "title": "Tent · GT1 (Z1): probe reading stuck (CS-101)",
+    "title": "Tent · Bench A (Z1): probe reading stuck (CS-101)",
     "message": "The moisture reading hasn't changed for 3 hours.",
     "tag": "phase-probe_default_z1",
 }
@@ -431,7 +431,7 @@ async def test_an_alert_from_the_real_controller_reaches_the_phone_and_leaves_it
     phone chosen in Settings. The app's alerts reach that phone through phone_push."""
     await _install(hass)  # zone 1 has an EC probe mapped
     received = _stand_in(hass, PHONE)
-    hass.states.async_set("sensor.gt1_ec", "unavailable")  # the probe stops reading
+    hass.states.async_set("sensor.room_a_ec", "unavailable")  # the probe stops reading
     await async_update_entity(hass, EC)
     await hass.async_block_till_done()
     c, fake, _clock = controller_for(
@@ -456,7 +456,7 @@ async def test_an_alert_from_the_real_controller_reaches_the_phone_and_leaves_it
     assert _published(hass)["app_phone"] == PHONE  # and every room says so
 
     # The probe reads again. The notification goes, and its copy leaves the phone.
-    hass.states.async_set("sensor.gt1_ec", "3100", {"unit_of_measurement": "µS/cm"})
+    hass.states.async_set("sensor.room_a_ec", "3100", {"unit_of_measurement": "µS/cm"})
     await async_update_entity(hass, EC)
     await hass.async_block_till_done()
     _see(hass, fake)

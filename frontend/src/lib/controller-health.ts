@@ -91,15 +91,16 @@ const REFILL_WAIT = "waiting for a reservoir refill";
 const ROUTINE_HOLD =
   /^(refilling its reservoir \(|waiting for .+'s reservoir refill \(|waiting for its settings to load)/;
 /** A shot held while the room's recirculation solenoid reads on with no refill running (the
- * controller's RECIRC_HOLD). GR1, 10 Nov 2026: left on, it took 14 shots back into the reservoir. */
+ * controller's RECIRC_HOLD). A grow, 10 Nov 2026: left on, it took 14 shots back into the
+ * reservoir. */
 const RECIRC_HOLD = /^recirculation on \(/;
 /** Whether a hold, or a decision's "Z<zone> <phase> <hold>" entry, is the recirculation's. */
 export const recircHeld = (entry: string) => RECIRC_HOLD.test(entry.replace(/^Z\d+ \S+ /, ""));
 export const RECIRC_WORDS =
   "Recirculation is on, so a shot would only go back into the reservoir. Switch it off, and watering carries on by itself.";
 /** A shot held because two shots in a row took far more from the reservoir than this room's shots
- * usually do (the controller's LEAK_HOLD, CS-709). GR1, 21 Nov 2026: a lateral off its clip took about
- * 40 L a shot until the reservoir ran dry. */
+ * usually do (the controller's LEAK_HOLD, CS-709). A grow, 21 Nov 2026: a lateral off its clip took
+ * about 40 L a shot until the reservoir ran dry. */
 const LEAK_HOLD = /^leak suspected: /;
 /** Whether a hold, or a decision's "Z<zone> <phase> <hold>" entry, is the leak check's. */
 export const leakHeld = (entry: string) => LEAK_HOLD.test(entry.replace(/^Z\d+ \S+ /, ""));
@@ -143,8 +144,9 @@ export function zoneLabelWords(label: string): string {
   if (words === "watering switch unavailable") return "Watering switch unavailable";
   // A saved setup change the controller has not taken on: the room's line says so, and how on.
   if (/^Setup change/.test(words)) return SETUP_LABEL;
-  // Owner, 2026-10-25: GR2's batch mixing at the start of P1 raised a Critical "needs attention",
-  // with automatic refills set up. A hold that ends by itself is the zone waiting, not stopped.
+  // Owner, 2026-10-25: a grow's batch mixing at the start of P1 raised a Critical "needs
+  // attention", with automatic refills set up. A hold that ends by itself is the zone waiting, not
+  // stopped.
   if (ROUTINE_HOLD.test(words)) return `Waiting: ${words}`;
   // A shot waiting for the automatic refill the next passes start ends by itself too. Owner, 5 Nov
   // 2026: it was a Critical for the minutes before the refill began. Its why, the level against the

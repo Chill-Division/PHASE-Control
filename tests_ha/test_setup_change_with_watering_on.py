@@ -1,6 +1,6 @@
 """A setup change that switches nothing differently, saved and taken on with watering on.
 
-GT4, 2026-10-19: mapping the tank's distance sensor in Rooms & hardware meant switching watering off
+A grow, 2026-10-19: mapping the tank's distance sensor in Rooms & hardware meant switching watering off
 to save. Watering went straight back on, the controller (which looked for a change only every five
 minutes, and took one on only with watering off) found it on, and held the whole room until watering
 was cycled off again, while the dashboard said "Steering". Now a change that leaves every switch as
@@ -51,17 +51,17 @@ async def test_a_rename_saves_and_is_taken_on_with_watering_on(
 async def test_remapping_a_valve_still_needs_watering_off_and_waits_a_pass_for_it(
     hass, controller_for, hass_admin_user
 ):
-    hass.states.async_set("switch.gt1_second_valve", "off")
+    hass.states.async_set("switch.room_a_second_valve", "off")
     await _install(hass)
     c, fake, _clock = controller_for({"enable_flag": KILL})
     room = c.rooms[0]
     await _steering(hass)
     with pytest.raises(HomeAssistantError, match="must read OFF"):
-        await _save_zones(hass, hass_admin_user, zone_1={"valve": "switch.gt1_second_valve"})
+        await _save_zones(hass, hass_admin_user, zone_1={"valve": "switch.room_a_second_valve"})
 
-    # Saved with watering off, then switched straight back on, as GT4 was.
+    # Saved with watering off, then switched straight back on, as that grow was.
     await hass.services.async_call("switch", "turn_off", {"entity_id": KILL}, blocking=True)
-    await _save_zones(hass, hass_admin_user, zone_1={"valve": "switch.gt1_second_valve"})
+    await _save_zones(hass, hass_admin_user, zone_1={"valve": "switch.room_a_second_valve"})
     await _steering(hass)
     _sync(hass, fake)
     c._check_setups()
@@ -70,4 +70,4 @@ async def test_remapping_a_valve_still_needs_watering_off_and_waits_a_pass_for_i
     await hass.services.async_call("switch", "turn_off", {"entity_id": KILL}, blocking=True)
     _sync(hass, fake)
     c._check_setups()  # one pass, not the five-minute re-scan
-    assert room._setup_pending is None and room.hw["valves"] == {1: "switch.gt1_second_valve"}
+    assert room._setup_pending is None and room.hw["valves"] == {1: "switch.room_a_second_valve"}

@@ -10,10 +10,10 @@ export interface DrybackZone {
  * tonight's line from the day's own peak (core.py p3_hold_level), so a zone in P2 or P3, which has
  * had its peak, says the line from it. Before then, the line is worked out from the peak target, as
  * a plan, and says so. In a room whose zones share one valve, each zone dries back from its own
- * peak, and the first zone to reach its own line waters them all. On 27 Nov 2026 GT1-AT peaked at
- * 99.4% and GT1-BP at 86.4%, and the card said 59.6% from the 85.1% peak target while the controller
- * held one 60.5% line from the room's 86.4%. `zones` is the zone shown, or every zone on the one
- * valve. */
+ * peak, and the first zone to reach its own line waters them all. On 27 Nov 2026 one zone peaked at
+ * 99.4% and the other at 86.4%, and the card said 59.6% from the 85.1% peak target while the
+ * controller held one 60.5% line from the room's 86.4%. `zones` is the zone shown, or every zone on
+ * the one valve. */
 export function drybackWords(
   value: number,
   plannedPeak: number,

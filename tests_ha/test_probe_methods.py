@@ -20,7 +20,7 @@ EC_METHOD = "select.crop_steering_zone_1_ec_method"
 
 
 async def _install_two_probes(hass):
-    """The owner's GR2: THC-S probes at the door end and the AC end of one zone."""
+    """One of the owner's grows: THC-S probes at the door end and the AC end of one zone."""
     _seed(hass)
     hass.states.async_set(DOOR, "83.5", {"unit_of_measurement": "%"})
     hass.states.async_set(AC, "87.7", {"unit_of_measurement": "%"})
