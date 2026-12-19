@@ -1,4 +1,6 @@
-# Unreleased
+# 1.13.3
+
+Pair with integration 1.13.3.
 
 - Auto setpoints keeps the maintenance trigger one maintenance shot under where a zone settles once a shot's water has drained, after two maintenance shots in a row keep nothing near its peak, and until Relearn peak. On 19 Dec GT1's trigger sat over where its reading settled, and a 3% maintenance shot went in every 6.5 minutes, 34 by 13:56.
 
