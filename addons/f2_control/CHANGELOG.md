@@ -2,13 +2,13 @@
 
 Pair with integration 1.13.3.
 
-- Auto setpoints keeps the maintenance trigger one maintenance shot under where a zone settles once a shot's water has drained, after two maintenance shots in a row keep nothing near its peak, and until Relearn peak. On 19 Dec GT1's trigger sat over where its reading settled, and a 3% maintenance shot went in every 6.5 minutes, 34 by 13:56.
+- Auto setpoints keeps the maintenance trigger one maintenance shot under where a zone settles once a shot's water has drained, after two maintenance shots in a row keep nothing near its peak, and until Relearn peak. On 19 Dec a grow's trigger sat over where its reading settled, and a 3% maintenance shot went in every 6.5 minutes, 34 by 13:56.
 
 # 1.13.2
 
 Pair with integration 1.13.2.
 
-- Every setting is used as set across the whole range its box takes. Some boxes took more than the controller used, so a value past the controller's range ran as its nearest end and raised CS-401. On 18 Dec GT4's Maximum EC of 20 ran as 15. A value that ran as the old range's end now runs as set. Maximum EC's box starts at 3 mS/cm, where the controller's range does.
+- Every setting is used as set across the whole range its box takes. Some boxes took more than the controller used, so a value past the controller's range ran as its nearest end and raised CS-401. On 18 Dec a grow's Maximum EC of 20 ran as 15. A value that ran as the old range's end now runs as set. Maximum EC's box starts at 3 mS/cm, where the controller's range does.
 - CS-401 goes by itself within a minute once its setting is back in range, and its copy on the phones with it. Any that an earlier version left up go at the first pass after the update.
 - The export for an AI assistant lists this app's notifications showing in Home Assistant, for the room and for the app as a whole, with when each was last raised. Its log leaves out the alerts of the app's other rooms, as it already left out their other lines.
 
@@ -16,7 +16,7 @@ Pair with integration 1.13.2.
 
 Pair with integration 1.13.1.
 
-- A shot that takes a third of what the room's shots usually take from the reservoir, or less, no longer teaches the leak check, and one that falls well short raises CS-710 (a shot took almost nothing from the reservoir), an urgent code. On 17 Dec 13 ramp shots that gave no water had taught GR1's leak check a sixth of what its shots take, and the next normal shots held watering for a leak.
+- A shot that takes a third of what the room's shots usually take from the reservoir, or less, no longer teaches the leak check, and one that falls well short raises CS-710 (a shot took almost nothing from the reservoir), an urgent code. On 17 Dec 13 ramp shots that gave no water had taught a grow's leak check a sixth of what its shots take, and the next normal shots held watering for a leak.
 - The leak check learns again on a press of the room's Relearn Leak Check, which is Learn again in PHASE Control under Feed → Reservoir → Leak check, and a leak hold ends with it. On updating, a leak check that had learned under half a litre from the reservoir for each litre of shots learns again by itself, once.
 
 # 1.13.0

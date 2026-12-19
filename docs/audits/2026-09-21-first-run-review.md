@@ -6,7 +6,7 @@ Released as integration **2.18.1** / controller **0.15.2**.
 
 ## Why this review happened
 
-A first-time grower with a single-switch tent (one smart plug driving the pump) reached the last screen of the setup wizard, was told `switch.gt1_irrigation_switch must read OFF before changing setup`, and lost everything typed. 2.18.0 fixed that report. This review asked the next question: what else does a newcomer hit that the test suite cannot see?
+A first-time grower with a single-switch tent (one smart plug driving the pump) reached the last screen of the setup wizard, was told `switch.room_a_irrigation_switch must read OFF before changing setup`, and lost everything typed. 2.18.0 fixed that report. This review asked the next question: what else does a newcomer hit that the test suite cannot see?
 
 The answer turned on one fact. Every integration test in `tests/` runs against hand-written stubs in which voluptuous, the selectors and the config-flow base class are no-ops. They are fast, and they cannot see a schema Home Assistant rejects, a Home Assistant API that does not exist in an older version, or an entity id Home Assistant assigns. 2.18.0 added `tests_ha/`, which can. It had one blind spot, below.
 
