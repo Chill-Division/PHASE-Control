@@ -218,6 +218,32 @@ describe("the export", () => {
     );
     expect(text).not.toContain("### Moisture");
   });
+
+  it("gives where a zone settles once drained, once Auto setpoints has found it", () => {
+    const store = new ControllerStore(true);
+    const snapshot = store.getSnapshot();
+    const empty = { columns: [], series: [] };
+    const data: ExportData = {
+      room: snapshot.room,
+      states: snapshot.states,
+      timeZone: NZ,
+      start: T0,
+      end: T0 + 72 * 3_600_000,
+      hours: 72,
+      moisture: empty,
+      ec: empty,
+      reservoir: empty,
+      log: { lines: [], from: null, complete: true },
+      notifications: { list: [] },
+    };
+    expect(buildExport(data)).toContain("| Settles once drained | - |");
+    const zones = snapshot.room.zones.map((zone, index) =>
+      index === 0 && zone.auto ? { ...zone, auto: { ...zone.auto, settles: 85.6 } } : zone,
+    );
+    expect(buildExport({ ...data, room: { ...snapshot.room, zones } })).toContain(
+      "| Settles once drained | 85.6% |",
+    );
+  });
 });
 
 // GT4 at 19:35 on 18 Dec, in Auckland. Its export said "None." under Notifications now while CS-401

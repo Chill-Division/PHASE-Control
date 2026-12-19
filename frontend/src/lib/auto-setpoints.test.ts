@@ -56,7 +56,15 @@ describe("auto setpoint status", () => {
       drybackNote: null,
       p2Stop: null,
       relearning: false,
+      settles: null,
     });
+  });
+  it("reads where the zone settles once drained, a number or nothing", () => {
+    const settles = (value: unknown) =>
+      parseAutoSetpoints(entity("tracking", { settles: value }))!.settles;
+    expect(settles(85.6)).toBe(85.6);
+    expect(settles("85.6")).toBe(85.6);
+    for (const bad of [null, undefined, "", "n/a", Number.NaN]) expect(settles(bad)).toBeNull();
   });
   it.each(["pending", "reached", "plateau", "suspect", "short"])(
     "accepts the %s P1 outcome",

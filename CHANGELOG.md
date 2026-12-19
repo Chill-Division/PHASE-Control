@@ -10,6 +10,38 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **Maintenance shots no longer go in back to back when a zone can't stay over its trigger.** By day
+  Auto setpoints puts the maintenance trigger one maintenance shot under the zone's learned peak, so
+  each shot tops it back up. The peak is read 20 minutes after the ramp's last shot, and a probe
+  still draining then gives a peak over where the zone settles. On 19 Dec GT1's peak went from 87.8%
+  to 88.8% that way, and its trigger from 84.3% to 85.5%. Its reading settled at 84-86% from 10:06
+  and fell back under the trigger within minutes of each shot, so a 3% maintenance shot went in
+  every 6.5 minutes, 34 by 13:56. Now two maintenance shots in a row that keep nothing near the peak
+  show where the zone settles. The trigger then stays one maintenance shot under that level, from
+  day to day, until Relearn peak. On GT1's readings it would have gone to 82.3% after the third
+  shot. Shots that keep nothing further under the trigger still go in, because a plant drinking them
+  as fast as they go in, or a probe the water reaches late, reads the same.
+
+### 🔧 Technical notes
+
+- Controller: `auto_setpoints._top_up` counts maintenance shots (`pending["p2"]`) whose retained
+  rise is flat (`_flat`), read no more than `CEILING_NEAR_PTS` (3) under the trigger the peak gives
+  (`peak - _band`) when fired and when settled. Two in a row (`CEILING_SHOTS`) set `settles`, the
+  highest reading they settled at, when that is lower than before. `wanted` caps the maintenance trigger at
+  `settles - _band`, and a lower one, as after the planned stop, stays as it is. The rescue ladder
+  still applies after it. `settles` is kept with the zone's learned state, cleared by `relearn` and
+  published as the `settles` attribute of `sensor.crop_steering_<prefix>zone_N_auto_setpoints`.
+  `top_ups` holds the count and starts again each grow day. A state file from before them loads
+  with neither, as `tests/test_state_migration.py` now expects. `_say_settles` logs where the zone
+  settles when it is learned.
+- Dashboard: `parseAutoSetpoints` reads `settles`, and the export for an AI assistant gives it in
+  each zone's Auto setpoints table as "Settles once drained". The export's brief says how the
+  trigger follows it.
+- Docs: the maintenance trigger and Relearn peak in `docs/HOW_IT_WORKS.md`, and the attribute in
+  `docs/ENTITIES.md`.
+
 ## [1.13.2] - 2026-12-19
 
 Integration and controller **1.13.2**.

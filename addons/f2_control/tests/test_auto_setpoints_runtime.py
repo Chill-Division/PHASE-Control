@@ -220,3 +220,35 @@ def test_a_zone_too_steep_to_believe_says_once_why_it_plans_with_the_most_believ
     assert out.count("Auto setpoints: the ramp's shots lifted this zone 4.8 points a 1% shot, more than the 3 "
                      "it believes, so it plans with 3 until a ramp shows less.") == 1
     assert fake.sets["sensor.crop_steering_zone_1_auto_setpoints"][0] == "tracking"
+
+
+def test_maintenance_shots_that_keep_nothing_lower_the_trigger_under_where_the_zone_settles(capsys):
+    """GT1, 19 Dec 2026 (auto_setpoints.CEILING_SHOTS): the trigger sat at 85.5%, inside the 84.1% to 85.9%
+    the room's reading settled at, and a maintenance shot went in every 6.5 minutes from 10:06. The third
+    shows two in a row kept nothing, the log says where the zone settles, the next pass puts the trigger
+    a maintenance shot under it, and the zone keeps it through a restart."""
+    c, fake, room = _rig(numbers={
+        "number.crop_steering_zone_1_p1_target_vwc": ("89.8", {}),
+        "number.crop_steering_zone_1_field_capacity": ("91.8", {}),
+        "number.crop_steering_zone_1_p2_vwc_threshold": ("85.5", {}),
+        "number.crop_steering_zone_1_p3_emergency_vwc_threshold": ("48", {}),
+        "number.crop_steering_zone_1_p2_shot_size": ("3", {}),
+    })
+    st = room.state[1]
+    st["learn"] = dict(au.fresh(), peak=88.8, gain=1.096, outcome="short")
+    st["phase"] = "P2"
+    for minute, vwc in ((6, 85.4), (19, 85.6), (30, 85.6)):
+        _Clock.current = datetime(2026, 9, 19, 10, minute)
+        _tick(c, fake, room, vwc, _Clock.current)
+        c._advance_shot_counters(room, 1, 3.0)
+    out = capsys.readouterr().out
+    assert out.count("Auto setpoints: 2 maintenance shots in a row kept nothing, so this zone settles at 85.6% "
+                     "once a shot's water has drained, under its 88.8% peak. While Auto setpoints sets the "
+                     "maintenance trigger, the trigger stays one maintenance shot under 85.6% until Relearn "
+                     "peak") == 1
+    assert "number.crop_steering_zone_1_p2_vwc_threshold" not in _writes(fake)
+    _Clock.current = datetime(2026, 9, 19, 10, 31)
+    _tick(c, fake, room, 85.6, _Clock.current)
+    assert _writes(fake)["number.crop_steering_zone_1_p2_vwc_threshold"] == 82.3
+    assert fake.sets["sensor.crop_steering_zone_1_auto_setpoints"][1]["settles"] == 85.6
+    assert c._apply_saved_zone(c._fresh_zone(), c._serialize_zone(st))["learn"]["settles"] == 85.6

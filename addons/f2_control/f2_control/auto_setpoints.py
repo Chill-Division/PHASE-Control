@@ -33,6 +33,13 @@ should be, from how the probe actually behaved:
     same as a full substrate. So a relearn believes a plateau only once it has held for two more ramp
     shots (SEEK_HOLD_SHOTS), and the ramp may run that far past its Maximum P1 shots. A relearning
     ramp that ends without one, and short of its target, learns nothing, and the next ramp tries again.
+  * By day the maintenance trigger is the peak less what one maintenance shot lifts, so each shot
+    tops the zone back up to its peak. A probe still draining when the ramp's last shot settles gives
+    a peak over where the zone settles once that water has gone. With the trigger over that level,
+    the reading falls back under it within minutes of each shot, and a maintenance shot goes in as
+    often as P2 allows. So maintenance shots that keep nothing while the zone reads near its peak show
+    where it settles (`settles`, _top_up), and the trigger stays one maintenance shot under that until
+    a Relearn Peak press forgets it.
   * The rescue level is the operator's emergency floor and never one of these setpoints. The other
     targets keep clear of it: the maintenance trigger stays the engine's ladder above it, and a
     dryback that would end under it is planned only as deep as it lets the zone go.
@@ -68,6 +75,19 @@ LADDER_PTS = 3.0  # the engine's ladder: the maintenance trigger sits at least t
 # A dryback's hold sits at least this far over the rescue level: the trigger after the planned stop is
 # 2 points under the hold (setpoint_supervisor.desired) and LADDER_PTS over the rescue.
 RESCUE_ROOM_PTS = 2.0 + LADDER_PTS
+# CEILING_SHOTS maintenance shots in a row that keep nothing (_flat), each fired and settling no more
+# than CEILING_NEAR_PTS under the trigger the zone's peak gives (_band), show where the zone settles
+# once a shot's water has drained: the highest reading they settled at (_top_up). GT1, 19 Dec 2026: the
+# ramp's last shot settled at 88.8% on a probe still draining from 95%, which lifted the peak from 87.8%
+# to 88.8% and the trigger from 84.3% to 85.5%, a 3% shot (1.1 points a 1%) under it. The probe was at
+# 85.4% by 10:06 and stayed between 84.1% and 85.9%, back under the trigger within minutes of each shot,
+# so a maintenance shot went in every 6.5 minutes, 34 by 13:56. Its first two kept nothing, settling at
+# about 85.6%, which puts the trigger at 82.3% after the third. Further under the trigger, a plant
+# drinking its shots as fast as they go in, or a probe the water reaches late, reads the same, and those
+# shots still go in. A reading that drops further between shots is not where the zone settles either, so
+# the trigger never sits more than about two shots' lift and CEILING_NEAR_PTS under the peak.
+CEILING_SHOTS = PLATEAU_SHOTS
+CEILING_NEAR_PTS = SUSPECT_DROP_PTS
 # What Auto setpoints writes. Never the rescue level (p3_emergency_vwc_threshold): that is the
 # operator's emergency floor.
 MANAGED = ("p1_target_vwc", "field_capacity", "p2_vwc_threshold")
@@ -92,7 +112,7 @@ SEEK_HOLD_PTS = 0.5
 # so a plateau found at its last can still hold.
 SEEK_EXTRA_SHOTS = SEEK_HOLD_SHOTS
 
-_NUMBERS = ("peak", "gain", "day_rate", "night_rate")
+_NUMBERS = ("peak", "gain", "day_rate", "night_rate", "settles")
 
 
 def fresh():
@@ -101,7 +121,12 @@ def fresh():
             "hold_days": 0, "day": None, "ramp_start": None, "ramp": [], "pending": None,
             "outcome": "pending", "stalled_at": None, "last_change": "", "prev_peak": None, "prev_hold": 0,
             # The zone's Relearn Peak press last dealt with (its button's state, a time), or None.
-            "relearned": None}
+            "relearned": None,
+            # Where the zone settles once a shot's water has drained, when that is under its peak, or None
+            # (_top_up). Kept until a Relearn Peak press.
+            "settles": None,
+            # Where today's maintenance shots that kept nothing near the peak settled, in a row (_top_up).
+            "top_ups": []}
 
 
 def restore(saved):
@@ -126,6 +151,9 @@ def restore(saved):
             return base
         for k in ("day_acc", "night_acc"):
             out[k] = [float(out[k][0]), int(out[k][1])]
+        if not isinstance(out["top_ups"], list):
+            return base
+        out["top_ups"] = [float(v) for v in out["top_ups"]]
         return out
     except (TypeError, ValueError):
         return base
@@ -139,7 +167,8 @@ def new_day(learn, grow_day, vwc):
     """Idempotent per grow-day: a fresh ramp record, and one day off any plateau hold."""
     if learn["day"] == grow_day:
         return
-    learn.update(day=grow_day, ramp_start=vwc, ramp=[], pending=None, outcome="pending", stalled_at=None)
+    learn.update(day=grow_day, ramp_start=vwc, ramp=[], pending=None, outcome="pending", stalled_at=None,
+                 top_ups=[])
     learn["hold_days"] = max(0, learn["hold_days"] - 1)
     for rate, n, acc in (("day_rate", "day_n", "day_acc"), ("night_rate", "night_n", "night_acc")):
         total, count = learn[acc]
@@ -208,6 +237,33 @@ def _settle(learn, vwc):
         learn["ramp"].append(entry)
     if teaches and 0.05 <= sample <= GAIN_MAX:
         learn["gain"] = round(_ewma(learn["gain"], sample), 3)
+    if p.get("p2"):  # a pending shot saved before maintenance shots were marked teaches nothing here
+        _top_up(learn, p, vwc, flat)
+
+
+def _band(learn, pct):
+    """How far under the peak the maintenance trigger sits by day: what a shot of `pct` lifts the zone,
+    by its learned gain, or DEFAULT_BAND_PTS until it has one."""
+    return learn["gain"] * pct if learn["gain"] else DEFAULT_BAND_PTS
+
+
+def _top_up(learn, p, vwc, flat):
+    """A maintenance shot has settled at `vwc`. CEILING_SHOTS in a row that kept nothing, each fired and
+    settling no more than CEILING_NEAR_PTS under the trigger the peak gives, show the zone holds no more
+    than where they settled: `settles` becomes the highest of those readings, if that is lower than what
+    it was. A shot that kept its water, or read further under before or after, starts the count again.
+    Nothing is counted before the zone has a peak."""
+    peak = learn["peak"]
+    near = peak is not None and min(p["pre"], vwc) >= peak - _band(learn, p["pct"]) - CEILING_NEAR_PTS
+    if not (flat and near):
+        learn["top_ups"] = []
+        return
+    learn["top_ups"].append(round(vwc, 2))
+    if len(learn["top_ups"]) < CEILING_SHOTS:
+        return
+    level, learn["top_ups"] = max(learn["top_ups"]), []
+    if learn["settles"] is None or level < learn["settles"]:
+        learn["settles"] = level
 
 
 def shot(learn, phase, size_pct, pre_vwc, ts):
@@ -215,7 +271,8 @@ def shot(learn, phase, size_pct, pre_vwc, ts):
         return
     if learn["pending"]:  # the reading right before this shot is what the last one retained
         _settle(learn, pre_vwc)
-    learn["pending"] = {"t": ts, "pre": pre_vwc, "pct": size_pct, "ramp": phase in ("P0", "P1")}
+    learn["pending"] = {"t": ts, "pre": pre_vwc, "pct": size_pct, "ramp": phase in ("P0", "P1"),
+                        "p2": phase == "P2"}
 
 
 def tick(learn, vwc, phase, ts, lights_on, dryback_rate, minutes_since_shot):
@@ -338,8 +395,10 @@ def relearn(learn, phase=None):
     already over (`phase` P2 or P3) is not judged again, because its readings may be from before the
     change, so today's ramp record goes and the next lights-on starts a new one. Until a ramp gives the
     peak the zone is relearning (seeking), and its targets stay out of that ramp's way (p1_target).
-    How much a shot lifts the zone (`gain`) and how fast it dries stay: they still hold."""
-    learn.update(peak=None, hold_days=0, prev_peak=None, prev_hold=0, outcome="pending", stalled_at=None)
+    How much a shot lifts the zone (`gain`) and how fast it dries stay: they still hold. Where it
+    settles once drained (`settles`) goes with the peak, as the same change moves it."""
+    learn.update(peak=None, hold_days=0, prev_peak=None, prev_hold=0, outcome="pending", stalled_at=None,
+                 settles=None, top_ups=[])
     if phase in ("P2", "P3"):
         learn.update(ramp=[], pending=None)
 
@@ -456,8 +515,13 @@ def wanted(learn, current, vwc, phase, plan_ctx):
                         "shots_today": plan_ctx["shots_today"], "feed_ec": 0.0}, ec_seen_max=0.0)
         want["p2_vwc_threshold"] = d["p2_vwc_threshold"]
     else:
-        band = learn["gain"] * current["p2_shot_size"] if learn["gain"] else DEFAULT_BAND_PTS
-        want["p2_vwc_threshold"] = round(working_peak(learn) - band, 1)
+        want["p2_vwc_threshold"] = round(working_peak(learn) - _band(learn, current["p2_shot_size"]), 1)
+    if learn["settles"] is not None:
+        # A zone that settles under its peak once drained (_top_up): one maintenance shot under where it
+        # settles, or the reading would fall back under the trigger after every shot. A trigger already
+        # lower, as after the planned stop, overnight and through P0, stays as it is.
+        under = round(learn["settles"] - _band(learn, current["p2_shot_size"]), 1)
+        want["p2_vwc_threshold"] = min(want["p2_vwc_threshold"], under)
     # The rescue level is never moved: the trigger keeps the engine's ladder over it instead.
     want["p2_vwc_threshold"] = max(want["p2_vwc_threshold"],
                                    round(current["p3_emergency_vwc_threshold"] + LADDER_PTS, 1))
@@ -481,6 +545,7 @@ def status(learn, enabled, dryback_note=None, p2_stop=None):
         "frozen_reason": reason, "last_change": learn["last_change"], "relearning": seeking(learn),
         "dryback_note": dryback_note or None,
         "p2_stop": p2_stop or None,
+        "settles": learn["settles"],
     }
 
 
