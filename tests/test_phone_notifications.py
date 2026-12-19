@@ -1,7 +1,7 @@
 """Which notifications reach a phone, and which phones.
 
 The controller app sent every alert to the one notify service in its options, and again every 30
-minutes while its cause lasted. GT1's last 72 hours before this had 77 alerts, 71 of them CS-101
+minutes while its cause lasted. One grow's last 72 hours before this had 77 alerts, 71 of them CS-101
 and none urgent. The installation now keeps one set of settings, chosen in the dashboard's Settings
 (phone_notifications.py). Every push goes through crop_steering.phone_push, which applies them, and
 each room's descriptor publishes them with the phones Home Assistant knows. CS-601 and CS-602 come
@@ -210,7 +210,7 @@ def make_hass(notify=(PIXEL, IPHONE, TELEGRAM), phones=(), rooms=(), states=None
 
 
 def setup(hass, entry=None):
-    entry = entry or ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="gr1")
+    entry = entry or ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="rooma")
     asyncio.run(pn.async_setup_phone_notifications(hass, entry))
     return hass.data[DOMAIN]["_phone_notifications"]
 
@@ -231,7 +231,7 @@ def call(hass, name, data=None, user=None):
 def push(hass, **data):
     data.setdefault("title", "Watering held, a leak? (CS-709)")
     data.setdefault("message", "Two shots in a row took far more than usual.")
-    data.setdefault("tag", "phase-leak_gr1")
+    data.setdefault("tag", "phase-leak_rooma")
     return call(hass, "phone_push", data)
 
 
@@ -376,7 +376,7 @@ def test_a_routine_alert_carries_its_tag_group_and_the_way_to_the_dashboard(ha):
             {
                 "title": "Watering held, a leak? (CS-709)",
                 "message": "Two shots in a row took far more than usual.",
-                "data": {"tag": "phase-leak_gr1", **BASE},
+                "data": {"tag": "phase-leak_rooma", **BASE},
             },
         )
     ]
@@ -387,7 +387,7 @@ def test_an_urgent_alert_arrives_at_once(ha):
     setup(hass)
     call(hass, "phone_notifications_save", {"phones": [PIXEL]}, ADMIN)
     push(hass, urgent=True)
-    assert sent(hass)[0][1]["data"] == {"tag": "phase-leak_gr1", **BASE, **URGENT}
+    assert sent(hass)[0][1]["data"] == {"tag": "phase-leak_rooma", **BASE, **URGENT}
 
 
 def test_an_urgent_alert_rings_through_silent_mode_while_critical_is_on(ha):
@@ -400,10 +400,10 @@ def test_an_urgent_alert_rings_through_silent_mode_while_critical_is_on(ha):
         ADMIN,
     )
     push(hass, urgent=True)
-    push(hass, tag="phase-probe_gr1_z1")  # a routine one never does
+    push(hass, tag="phase-probe_rooma_z1")  # a routine one never does
     assert [data["data"] for _service, data in sent(hass)] == [
-        {"tag": "phase-leak_gr1", **BASE, **URGENT, **CRITICAL},
-        {"tag": "phase-probe_gr1_z1", **BASE},
+        {"tag": "phase-leak_rooma", **BASE, **URGENT, **CRITICAL},
+        {"tag": "phase-probe_rooma_z1", **BASE},
     ]
 
 
@@ -455,12 +455,12 @@ def test_a_clear_takes_the_tagged_notification_off_every_phone_at_any_level(ha):
     )
     # No title or message needed. A notify service that is not a phone's own would show the
     # words, so it is left out.
-    assert call(hass, "phone_push", {"tag": "phase-leak_gr1", "clear": True}) == {
+    assert call(hass, "phone_push", {"tag": "phase-leak_rooma", "clear": True}) == {
         "sent": [PIXEL],
         "skipped": None,
     }
     assert sent(hass) == [
-        (PIXEL, {"message": "clear_notification", "data": {"tag": "phase-leak_gr1"}})
+        (PIXEL, {"message": "clear_notification", "data": {"tag": "phase-leak_rooma"}})
     ]
 
 
@@ -476,7 +476,7 @@ def test_any_other_notify_service_gets_the_title_and_message_only(ha):
             "message": "Two shots in a row took far more than usual.",
         },
     )
-    assert sent(hass)[1][1]["data"]["tag"] == "phase-leak_gr1"
+    assert sent(hass)[1][1]["data"]["tag"] == "phase-leak_rooma"
 
 
 # ------------------------------------------------------------------------------- the levels
@@ -575,7 +575,7 @@ def test_a_new_app_phone_has_the_vitals_taken_off_the_one_before(ha):
     assert vitals_off(IPHONE)[0] in calls
     # and the push itself goes to the new one
     ((phone, data),) = [one for one in calls if one not in vitals_off(IPHONE)]
-    assert (phone, data["data"]["tag"]) == (PIXEL, "phase-leak_gr1")
+    assert (phone, data["data"]["tag"]) == (PIXEL, "phase-leak_rooma")
     # With a phone chosen the app's phone gets nothing, so it has nothing to take off.
     call(hass, "phone_notifications_save", {"phones": [TELEGRAM]}, ADMIN)
     hass.services.calls.clear()
@@ -790,15 +790,15 @@ def test_a_phone_signing_in_or_out_publishes_the_choices_again(ha):
 
 def test_the_services_and_listeners_go_with_the_last_room(ha):
     hass = make_hass()
-    gr1 = ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="gr1")
-    gr2 = ha_stubs.FakeEntry(data={"room_slug": "gr2"}, entry_id="gr2")
-    manager = setup(hass, gr1)
-    assert setup(hass, gr2) is manager  # one for the whole installation
+    rooma = ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="rooma")
+    roomb = ha_stubs.FakeEntry(data={"room_slug": "roomb"}, entry_id="roomb")
+    manager = setup(hass, rooma)
+    assert setup(hass, roomb) is manager  # one for the whole installation
     names = {name for _domain, name in hass.services.registered}
     assert names == set(pn.SERVICES)
-    asyncio.run(pn.async_unload_phone_notifications(hass, gr1))
+    asyncio.run(pn.async_unload_phone_notifications(hass, rooma))
     assert len(hass.services.registered) == 3 and len(hass.bus.listeners) == 2
-    asyncio.run(pn.async_unload_phone_notifications(hass, gr2))
+    asyncio.run(pn.async_unload_phone_notifications(hass, roomb))
     assert hass.services.registered == {} and hass.bus.listeners == []
     assert "_phone_notifications" not in hass.data[DOMAIN]
 
@@ -837,7 +837,7 @@ def _descriptor_method(name):
 
 
 def _descriptor(hass):
-    entry = ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="gr1")
+    entry = ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="rooma")
     return SimpleNamespace(
         hass=hass,
         _entry=entry,
@@ -895,7 +895,7 @@ class Room:
         self, ha, *, start, states=None, phones=(PIXEL,), entry=None, rooms=None
     ):
         self.entry = entry or ha_stubs.FakeEntry(
-            data={"room_slug": "default", "zones": {}}, entry_id="gr1"
+            data={"room_slug": "default", "zones": {}}, entry_id="rooma"
         )
         self.hass = make_hass(rooms=rooms or [self.entry], states=states)
         self.manager = setup(self.hass, self.entry)
@@ -1112,33 +1112,34 @@ def test_a_card_reaches_the_apps_phone_while_none_is_chosen(ha):
 
 
 def test_each_room_of_several_names_itself_in_its_push(ha):
-    gr1 = ha_stubs.FakeEntry(
-        data={"room_slug": "default", "room_name": "GR1", "zones": {}}, entry_id="gr1"
+    rooma = ha_stubs.FakeEntry(
+        data={"room_slug": "default", "room_name": "Room A", "zones": {}},
+        entry_id="rooma",
     )
-    gr2 = ha_stubs.FakeEntry(
+    roomb = ha_stubs.FakeEntry(
         data={
-            "room_slug": "gr2",
-            "room_prefix": "gr2_",
-            "room_name": "GR2",
+            "room_slug": "roomb",
+            "room_prefix": "roomb_",
+            "room_name": "Room B",
             "zones": {},
         },
-        entry_id="gr2",
+        entry_id="roomb",
     )
-    flag = "switch.crop_steering_gr2_engine_enabled"
+    flag = "switch.crop_steering_roomb_engine_enabled"
     room = Room(
         ha,
         start=T0 - timedelta(days=1),
         states={flag: "off"},
-        entry=gr2,
-        rooms=[gr1, gr2],
+        entry=roomb,
+        rooms=[rooma, roomb],
     )
     room.hass.states.set(
-        "sensor.crop_steering_gr2_ai_heartbeat", "healthy", {"enable_flag": flag}, T0
+        "sensor.crop_steering_roomb_ai_heartbeat", "healthy", {"enable_flag": flag}, T0
     )
     ((_phone, data),) = room.check(T0 + minutes(15))
     assert (data["title"], data["data"]["tag"]) == (
-        "GR2: engine not running (CS-602)",
-        "phase-engine_offline_gr2",
+        "Room B: engine not running (CS-602)",
+        "phase-engine_offline_roomb",
     )
     assert data["message"] == _card("engine_offline")[1]
 

@@ -1,6 +1,6 @@
 """The room's "EC Shot Sizing" switch on a real install: on until someone turns it off, on a new room
 and on an upgraded one (shots followed root-zone EC before it existed), under the id the controller
-reads. GR1, 2 Nov 2026: its probes read bulk EC, about 0.6 against a target of 5, and every shot set
+reads. A grow, 2 Nov 2026: its probes read bulk EC, about 0.6 against a target of 5, and every shot set
 to 5% went in at 2.5%; with the switch off they go in as set."""
 
 from test_setup_entry import _install

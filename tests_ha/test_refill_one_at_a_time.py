@@ -1,6 +1,6 @@
 """The room's "Refill One Reservoir at a Time" switch on a real install: on until someone allows the
 room to fill alongside others, on a new room and on an upgraded one, under the id the controller
-reads. Owner, 3 Nov 2026: GR1 and GR2 filled from the one water supply at once, and both batches came
+reads. Owner, 3 Nov 2026: two grows filled from the one water supply at once, and both batches came
 out too strong."""
 
 from test_setup_entry import _install

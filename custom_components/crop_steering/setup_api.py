@@ -629,8 +629,8 @@ async def save_setup(hass, payload):
     entry = _selected(hass, payload)
     data = prepare_setup(hass, payload, effective(entry), entry.entry_id)
     # A change that switches nothing differently (a sensor, a name, a size) asks for nothing to be
-    # off (GT4, 2026-10-19: mapping the tank's distance sensor meant watering off and on again);
-    # any other waits for the room's watering and every switch it touches to read off.
+    # off (a grow, 2026-10-19: mapping the tank's distance sensor meant watering off and on again).
+    # Any other waits for the room's watering and every switch it touches to read off.
     if switch_map(data) == switch_map(effective(entry)):
         plan = _plan_blocker(hass, entry, data)
         blockers = [plan] if plan else []

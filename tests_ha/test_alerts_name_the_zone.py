@@ -1,6 +1,6 @@
 """The name typed into the real wizard reaches the real controller's notifications.
 
-First real install: zones named GT1 and GT4, and the phone said "default Z2 probe dead". See
+First real install: two named zones, and the phone said "default Z2 probe dead". See
 addons/f2_control/tests/test_alerts_name_the_zone.py for the controller's own tests; this is the
 two halves together: the descriptor a real Home Assistant publishes, read by the real controller.
 """
@@ -32,12 +32,12 @@ async def test_fresh_install_a_zone_named_on_rooms_and_hardware_is_named_in_its_
     hass, controller_for, hass_admin_user
 ):
     await _install(hass)
-    await _save_zones(hass, hass_admin_user, zone_1={"name": "GT1"})
+    await _save_zones(hass, hass_admin_user, zone_1={"name": "Bench A"})
     c, fake, _clock = controller_for({"enable_flag": KILL})
-    assert c.rooms[0].zone_names == {1: "GT1"}
+    assert c.rooms[0].zone_names == {1: "Bench A"}
     c.loop_once(NOW)  # a bare install: never watered, so the watchdog speaks
     # The wizard's first question named the room "Tent": that, not the internal "default".
-    assert any(text.startswith("Tent · GT1 (Z1): ") for text in _texts(fake)), _texts(fake)
+    assert any(text.startswith("Tent · Bench A (Z1): ") for text in _texts(fake)), _texts(fake)
     assert not any("default" in text.split(" | ")[0] for text in _texts(fake)), _texts(fake)
 
     # Renamed again: the running controller follows, with no restart and no disarm cycle.
@@ -61,13 +61,13 @@ async def test_fresh_install_a_room_left_at_the_wizards_name_is_not_named(
     result = await flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY, result
     await hass.async_block_till_done()
-    await _save_zones(hass, hass_admin_user, zone_1={"name": "GT1"})
+    await _save_zones(hass, hass_admin_user, zone_1={"name": "Bench A"})
     descriptor = hass.states.get("sensor.crop_steering_engine_config")
     assert descriptor.attributes["room_name"] == "PHASE Control"
     c, fake, _clock = controller_for({"enable_flag": KILL})
     assert c.rooms[0].room_name == ""
     c.loop_once(NOW)  # a bare install: never watered, so the watchdog speaks
-    assert any(text.startswith("GT1 (Z1): ") for text in _texts(fake)), _texts(fake)
+    assert any(text.startswith("Bench A (Z1): ") for text in _texts(fake)), _texts(fake)
     assert not any("PHASE Control ·" in text for text in _texts(fake)), _texts(fake)
 
 

@@ -15,15 +15,15 @@ def room():
         "active": True,
         "plumbing": "pump_valves",
         "hardware": {
-            "pump_switch": "switch.gr2_irrigation_relay",
+            "pump_switch": "switch.room_b_irrigation_relay",
             "fresh_water_switch": "",
         },
         "zones": [
             {
                 "id": 1,
-                "name": "GR2",
+                "name": "Bench B",
                 "active": True,
-                "valve": "switch.gr2_solenoid",
+                "valve": "switch.room_b_solenoid",
                 "vwc_sensors": ["sensor.door_vwc", "sensor.ac_vwc"],
                 "ec_sensors": ["sensor.door_ec", "sensor.ac_ec"],
                 "plant_count": 40,
@@ -37,7 +37,7 @@ def room():
 
 def test_a_rename_is_said_as_a_rename_and_nothing_else():
     new = room()
-    new["room_name"] = "Growroom 2"
+    new["room_name"] = "Room 2"
     assert setup_changes(room(), new) == ["renamed from “Crop Steering System”"]
 
 
@@ -52,22 +52,22 @@ def test_mappings_probes_and_sizing_say_what_they_were_and_are():
     new = room()
     new["hardware"] = {
         "pump_switch": "",
-        "fresh_water_switch": "switch.gr2_fresh",
+        "fresh_water_switch": "switch.room_b_fresh",
         "doser_2_switch": "switch.d2",
     }
     new["plumbing"] = "valves_only"
     zone = new["zones"][0]
     zone.update(
-        valve="switch.gr2_valve_b",
+        valve="switch.room_b_valve_b",
         vwc_sensors=["sensor.door_vwc"],
         substrate_volume=3.3,
     )
     assert setup_changes(room(), new) == [
         "plumbing: zone valves only",
-        "pump switch.gr2_irrigation_relay → none",
-        "fresh-water solenoid none → switch.gr2_fresh",
+        "pump switch.room_b_irrigation_relay → none",
+        "fresh-water solenoid none → switch.room_b_fresh",
         "doser 2 none → switch.d2",
-        "zone 1 valve switch.gr2_solenoid → switch.gr2_valve_b",
+        "zone 1 valve switch.room_b_solenoid → switch.room_b_valve_b",
         "zone 1 moisture probes sensor.door_vwc, sensor.ac_vwc → sensor.door_vwc",
         "zone 1 pot volume (L) 3.2 → 3.3",
     ]
@@ -75,11 +75,11 @@ def test_mappings_probes_and_sizing_say_what_they_were_and_are():
 
 def test_zones_added_renamed_archived_and_the_room_archived_and_restored():
     new = room()
-    new["zones"][0].update(name="GR2 door end", active=False)
+    new["zones"][0].update(name="Bench B door end", active=False)
     new["zones"].append({**deepcopy(room()["zones"][0]), "id": 2, "name": "Zone 2"})
     assert setup_changes(room(), new) == [
         "zone 1 archived",
-        "zone 1 renamed from “GR2” to “GR2 door end”",
+        "zone 1 renamed from “Bench B” to “Bench B door end”",
         "zone 2 added",
     ]
     archived = {**room(), "active": False}

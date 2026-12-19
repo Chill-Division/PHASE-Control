@@ -388,7 +388,7 @@ room_order_save:
   fields:
     rooms:
       required: true
-      example: '["room:gr1_", "room:"]'
+      example: '["room:veg_", "room:"]'
       selector:
         object:
 whats_new_get:

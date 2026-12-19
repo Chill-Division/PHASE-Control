@@ -5,20 +5,20 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
 DOMAIN = "crop_steering"
-VALVE = "switch.gt1_irrigation_switch"
+VALVE = "switch.room_a_irrigation_switch"
 # The wizard asks each zone for its valve and its substrate probes; its label, plant count and
 # sizing are the dashboard's Rooms & hardware.
 ZONES = {
     "zone_1_switch": VALVE,
-    "zone_1_vwc": ["sensor.gt1_vwc"],
-    "zone_1_ec": ["sensor.gt1_ec"],
+    "zone_1_vwc": ["sensor.room_a_vwc"],
+    "zone_1_ec": ["sensor.room_a_ec"],
 }
 
 
 def _seed(hass, valve="off"):
     hass.states.async_set(VALVE, valve)
-    hass.states.async_set("sensor.gt1_vwc", "41", {"unit_of_measurement": "%"})
-    hass.states.async_set("sensor.gt1_ec", "3100", {"unit_of_measurement": "µS/cm"})
+    hass.states.async_set("sensor.room_a_vwc", "41", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.room_a_ec", "3100", {"unit_of_measurement": "µS/cm"})
 
 
 async def _to_zones_step(hass, plumbing="valves_only"):
@@ -53,7 +53,7 @@ async def test_a_valve_that_is_on_keeps_the_wizard_open_with_everything_typed(ha
     assert VALVE in result["description_placeholders"]["error"]
     assert "it is ON" in result["description_placeholders"]["error"]
     kept = _kept(result)
-    assert kept["zone_1_switch"] == VALVE and kept["zone_1_ec"] == ["sensor.gt1_ec"]
+    assert kept["zone_1_switch"] == VALVE and kept["zone_1_ec"] == ["sensor.room_a_ec"]
     hass.states.async_set(VALVE, "off")
     result = await hass.config_entries.flow.async_configure(flow_id, dict(ZONES))
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "hardware"
@@ -117,7 +117,7 @@ async def test_a_fresh_install_registers_every_entity_under_the_id_its_code_asks
 
 
 async def test_an_existing_install_keeps_the_entity_ids_its_registry_already_holds(hass):
-    """Older installs hold ids the code no longer asks for (F2's fused probe is
+    """Older installs hold ids the code no longer asks for (one facility's fused probe is
     `sensor.crop_steering_zone_1_vwc`, the code asks for `..._vwc_zone_1`). Dashboards, automations and
     recorder history hang off the registered id, so setting `entity_id` must never move one."""
     _seed(hass)

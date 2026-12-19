@@ -1,6 +1,6 @@
 """Each setting is used as set, across the whole range its Home Assistant box takes.
 
-On 18 Dec GT4's Maximum EC took 20 and the engine used 15, with CS-401 saying so. Its box took 1
+On 18 Dec a grow's Maximum EC took 20 and the engine used 15, with CS-401 saying so. Its box took 1
 to 20 and the engine 3 to 15. Other boxes took more than the engine used too, and the daily water
 limit's took less than the engine's floor. Every setting of a zone, at either end of its box and in
 either steering mode, now reaches the real controller without CS-401.

@@ -4,16 +4,16 @@
     "active": true,
     "plumbing": "pump_valves",
     "hardware": {
-      "pump_switch": "switch.gr2_irrigation_relay",
+      "pump_switch": "switch.room_b_irrigation_relay",
       "main_line_switch": "",
       "fresh_water_switch": ""
     },
     "zones": [
       {
         "id": 1,
-        "name": "GR2",
+        "name": "Bench B",
         "active": true,
-        "valve": "switch.gr2_solenoid",
+        "valve": "switch.room_b_solenoid",
         "vwc_sensors": ["sensor.door_vwc", "sensor.ac_vwc"],
         "ec_sensors": ["sensor.door_ec", "sensor.ac_ec"],
         "plant_count": 40,
@@ -26,18 +26,18 @@
   "cases": [
     {
       "what": "a zone renamed says that and nothing else",
-      "change": { "zones": { "1": { "name": "Tent 1" } } },
-      "said": ["zone 1 renamed from “GR2” to “Tent 1”"]
+      "change": { "zones": { "1": { "name": "Bench 1" } } },
+      "said": ["zone 1 renamed from “Bench B” to “Bench 1”"]
     },
     {
       "what": "the room renamed",
-      "change": { "room_name": "Growroom 2" },
+      "change": { "room_name": "Room 2" },
       "said": ["renamed from “Crop Steering System”"]
     },
     {
       "what": "nothing changed, a whole number sent back as a float and an unmapped switch left out",
       "change": {
-        "hardware": { "pump_switch": "switch.gr2_irrigation_relay", "fresh_water_switch": "" },
+        "hardware": { "pump_switch": "switch.room_b_irrigation_relay", "fresh_water_switch": "" },
         "zones": { "1": { "plant_count": 40.0 } }
       },
       "said": []
@@ -48,12 +48,12 @@
         "plumbing": "valves_only",
         "hardware": {
           "pump_switch": "",
-          "fresh_water_switch": "switch.gr2_fresh",
+          "fresh_water_switch": "switch.room_b_fresh",
           "doser_2_switch": "switch.d2"
         },
         "zones": {
           "1": {
-            "valve": "switch.gr2_valve_b",
+            "valve": "switch.room_b_valve_b",
             "vwc_sensors": ["sensor.door_vwc"],
             "substrate_volume": 3.3,
             "dripper_flow_rate": 2.123456789
@@ -62,10 +62,10 @@
       },
       "said": [
         "plumbing: zone valves only",
-        "pump switch.gr2_irrigation_relay → none",
-        "fresh-water solenoid none → switch.gr2_fresh",
+        "pump switch.room_b_irrigation_relay → none",
+        "fresh-water solenoid none → switch.room_b_fresh",
         "doser 2 none → switch.d2",
-        "zone 1 valve switch.gr2_solenoid → switch.gr2_valve_b",
+        "zone 1 valve switch.room_b_solenoid → switch.room_b_valve_b",
         "zone 1 moisture probes sensor.door_vwc, sensor.ac_vwc → sensor.door_vwc",
         "zone 1 pot volume (L) 3.2 → 3.3",
         "zone 1 dripper flow (L/h) 4 → 2.12346"
@@ -81,11 +81,11 @@
       "what": "zones added, renamed and archived",
       "change": {
         "zones": {
-          "1": { "name": "GR2 door end", "active": false },
+          "1": { "name": "Bench B door end", "active": false },
           "2": { "name": "Zone 2" }
         }
       },
-      "said": ["zone 1 archived", "zone 1 renamed from “GR2” to “GR2 door end”", "zone 2 added"]
+      "said": ["zone 1 archived", "zone 1 renamed from “Bench B” to “Bench B door end”", "zone 2 added"]
     },
     {
       "what": "the room archived",

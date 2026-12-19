@@ -17,7 +17,7 @@ async def test_a_valve_left_on_is_named_as_home_assistant_names_it(
     hass, controller_for, monkeypatch
 ):
     await _install(hass)
-    hass.states.async_set(VALVE, "off", {"friendly_name": "GT1 irrigation"})
+    hass.states.async_set(VALVE, "off", {"friendly_name": "Bench A irrigation"})
     c, fake, _clock = controller_for({"enable_flag": KILL})
     _see(hass, fake)
     for switch in ARMED:
@@ -38,9 +38,9 @@ async def test_a_valve_left_on_is_named_as_home_assistant_names_it(
     c._execute_shot(room, 1, 6, 2.0)
 
     assert room.hardware_fault["switches"] == [
-        {"entity_id": VALVE, "problem": "on", "name": "GT1 irrigation"}
+        {"entity_id": VALVE, "problem": "on", "name": "Bench A irrigation"}
     ]
-    named = f"GT1 irrigation ({VALVE}) still read ON 6 s after it was switched off"
+    named = f"Bench A irrigation ({VALVE}) still read ON 6 s after it was switched off"
     (notification,) = [
         data
         for domain, service, data in fake.calls

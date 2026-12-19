@@ -18,7 +18,7 @@ from test_upgrade_in_place import _upgrade
 DOMAIN = "crop_steering"
 KILL = "switch.crop_steering_engine_enabled"
 DESCRIPTOR = "sensor.crop_steering_engine_config"
-OTHER_VALVE = "switch.gt4_irrigation_switch"
+OTHER_VALVE = "switch.room_d_irrigation_switch"
 ARMED = (
     KILL,
     "switch.crop_steering_zone_1_enabled",

@@ -1,8 +1,8 @@
 """The room order, in a real Home Assistant: the order the dashboard lists the rooms in, chosen in its
 Settings and kept for the whole installation.
 
-Owner, 2026-10-22: GR1 was set up after GR2, and the dashboard listed it second with no way to move
-it. Each room's descriptor publishes its place (`room_position`): None until an order names the
+Owner, 2026-10-22: one grow was set up after another, and the dashboard listed it second with no way
+to move it. Each room's descriptor publishes its place (`room_position`): None until an order names the
 room, so an installation from before this, and every new one, lists its rooms as it always has.
 """
 
@@ -72,7 +72,7 @@ async def test_the_chosen_order_reaches_every_room_at_once_and_survives_a_restar
     await _add_room(hass)
     assert (_place(hass, FIRST), _place(hass, SECOND)) == (None, None)
 
-    # GR1 above GR2: the room set up second first.
+    # The room set up second, first.
     assert await _save(hass, ["room:veg_tent_", "room:"]) == {
         "order": ["room:veg_tent_", "room:"]
     }

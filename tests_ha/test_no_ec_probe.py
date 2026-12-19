@@ -49,11 +49,11 @@ async def test_a_zone_with_no_ec_probe_raises_no_cs_104(hass, controller_for):
 
 async def test_a_mapped_ec_probe_that_reads_nothing_still_raises_it(hass, controller_for):
     await _install(hass)  # zone 1 has an EC probe mapped
-    hass.states.async_set("sensor.gt1_ec", "unavailable")
+    hass.states.async_set("sensor.room_a_ec", "unavailable")
     await async_update_entity(hass, EC)  # the zone's EC sensor reads its probes on its next poll
     await hass.async_block_till_done()
     assert hass.states.get(EC).state == "unknown"
-    assert hass.states.get(EC).attributes["mapped"] == ["sensor.gt1_ec"]
+    assert hass.states.get(EC).attributes["mapped"] == ["sensor.room_a_ec"]
     c, fake, _clock = controller_for({"enable_flag": "switch.crop_steering_engine_enabled"})
     c.loop_once(_clock_now())
     assert len(_alerts(fake, "CS-104")) == 1

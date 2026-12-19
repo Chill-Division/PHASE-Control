@@ -252,7 +252,7 @@ def test_native_hardware_schema_retains_explicit_mappings(flow_module, monkeypat
 
 
 # --------------------------------------------------------------------------- the wizard keeps what you typed
-# Seen on a first tent install: the last step failed with "switch.gt1_irrigation_switch must read OFF
+# Seen on a first install: the last step failed with "switch.room_a_irrigation_switch must read OFF
 # before changing setup", the flow ABORTED, and every zone, sensor and sizing entry was gone.
 def _wizard(flow_module, *, zones=1):
     hass, _, states = rig()

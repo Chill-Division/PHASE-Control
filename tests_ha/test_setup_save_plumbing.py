@@ -108,13 +108,13 @@ async def test_an_upgraded_room_that_never_declared_is_not_declared_by_a_save(
     assert "plumbing" not in seed["data"]
     room = await _room(hass, hass_admin_user)
     assert (room["plumbing"], room["plumbing_inferred"]) == ("", "valves_only")
-    payload = _payload(room, room_name="GT1")
+    payload = _payload(room, room_name="Room A")
     assert "plumbing" not in payload
 
     await _service(hass, hass_admin_user, "setup_save", payload)
     await hass.async_block_till_done()
     after = await _room(hass, hass_admin_user)
-    assert (after["room_name"], after["plumbing"]) == ("GT1", "")
+    assert (after["room_name"], after["plumbing"]) == ("Room A", "")
     assert "plumbing" not in hass.states.get(DESCRIPTOR).attributes
 
     # Declaring it is an explicit change, and from then on it is enforced.

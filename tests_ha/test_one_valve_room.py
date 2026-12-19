@@ -32,7 +32,7 @@ async def _install(hass):
         hass.states.async_set(f"sensor.gt_ec_{zone}", "3100", {"unit_of_measurement": "µS/cm"})
     flow = hass.config_entries.flow
     result = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    result = await flow.async_configure(result["flow_id"], {"name": "GT1"})
+    result = await flow.async_configure(result["flow_id"], {"name": "Room A"})
     result = await flow.async_configure(
         result["flow_id"], {"num_zones": 2, "plumbing": "pump_one_valve"}
     )
@@ -109,7 +109,7 @@ async def test_rooms_and_hardware_keeps_one_valve_for_every_zone(hass, hass_admi
 
 
 async def test_by_day_the_first_zone_at_its_own_dryback_line_waters_them_all(hass, controller_for):
-    """GT1, 9 Dec 2026: the afternoon went by the room's one reading and its peak, and GT1-AT came into
+    """A grow, 9 Dec 2026: the afternoon went by the room's one reading and its peak, and one zone came into
     the night 11 points under its own line, which P3 then watered back up. In P2 the first zone to
     reach its own line waters every zone now, as in P3, and Home Assistant gets the line it holds."""
     await _install(hass)

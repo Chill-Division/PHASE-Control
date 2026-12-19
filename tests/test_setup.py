@@ -221,7 +221,7 @@ def switch_free():
     return {
         "entry_id": "one",
         "expected_revision": 0,
-        "room_name": "GT4",
+        "room_name": "Room D",
         "active": True,
         "zones": [
             {
@@ -248,14 +248,14 @@ def switch_free():
 
 
 def test_a_change_that_switches_nothing_differently_saves_with_watering_on():
-    """GT4, 2026-10-19: mapping the tank's distance sensor meant watering off to save, and the
+    """A grow, 2026-10-19: mapping the tank's distance sensor meant watering off to save, and the
     controller then held the room because watering went straight back on."""
     hass, entry, states = rig()
     states["switch.crop_steering_veg_engine_enabled"].state = "on"
     # A shot under way: the controller waits for it, the save need not.
     states["switch.p"].state = "on"
     result = asyncio.run(api.save_setup(hass, switch_free()))
-    assert result["revision"] == 1 and entry.data["room_name"] == "GT4"
+    assert result["revision"] == 1 and entry.data["room_name"] == "Room D"
     assert entry.data["zones"]["1"]["vwc_sensors"] == ["sensor.vwc"]
 
 
@@ -300,7 +300,7 @@ def test_the_switch_map_ignores_sensors_names_and_sizes():
     }
     after = {
         "num_zones": 1,
-        "room_name": "GT4",
+        "room_name": "Room D",
         "hardware": {
             "pump_switch": "switch.p",
             "reservoir_distance_sensor": "sensor.d",

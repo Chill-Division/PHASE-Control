@@ -1,7 +1,7 @@
 """Which phones PHASE Control's notifications reach, and which notifications reach them.
 
 The controller app sent every alert to the one notify service in its options, and sent it again
-every 30 minutes while its cause lasted. GT1's last 72 hours before this had 77 alerts, 71 of them
+every 30 minutes while its cause lasted. One grow's last 72 hours before this had 77 alerts, 71 of them
 CS-101 and none urgent. A phone that buzzes that often is a phone nobody reads, and the alert that
 matters goes unseen with the rest.
 

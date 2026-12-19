@@ -1,7 +1,7 @@
 """Auto Setpoints never spends a vegetative zone's afternoon on a dryback its nights cannot reach, in a
 real Home Assistant with the real controller.
 
-GR2 on 28 Sep: flower week 3, steering Vegetative, a 30% P3 dryback target and nights that dry about
+A grow on 28 Sep: flower week 3, steering Vegetative, a 30% P3 dryback target and nights that dry about
 12 points. Auto Setpoints stopped the maintenance shots the moment the ramp ended, and the zone dried
 from 85% to 60% by lights-off: a generative day nobody asked for. A day now keeps its maintenance
 shots until its last 3 hours when the zone steers Vegetative, or the middle of the day when it

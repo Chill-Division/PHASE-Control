@@ -1,7 +1,7 @@
 """Settings > Repairs says when a setting is not where the controller looks for it.
 
 First real install, 2026-09-21: Home Assistant was still running a pre-2.18 integration, which
-let Home Assistant choose the entity ids (`number.gt1_crop_steering_zone_1_plant_count`). The
+let Home Assistant choose the entity ids (`number.bench_a_crop_steering_zone_1_plant_count`). The
 controller reads `number.crop_steering_zone_1_plant_count`, found nothing, and ran on its built-in
 defaults: a 150 L daily cap on a two-plant tent. The only sign was a controller notification,
 "Setpoint entities missing". Entity ids are for life, so a restart does not cure it.
@@ -38,8 +38,8 @@ async def test_fresh_install_has_no_card(hass):
 
 async def test_a_setting_that_has_moved_is_named_with_where_it_should_be(hass):
     entry = await _install(hass)
-    _move(hass, PLANTS, "number.gt1_crop_steering_zone_1_plant_count")
-    _move(hass, CAP, "number.gt1_crop_steering_zone_1_max_daily_volume")
+    _move(hass, PLANTS, "number.bench_a_crop_steering_zone_1_plant_count")
+    _move(hass, CAP, "number.bench_a_crop_steering_zone_1_max_daily_volume")
     await hass.async_block_till_done()
     health.run_health_check(hass, entry)
     card = _card(hass)
@@ -47,13 +47,13 @@ async def test_a_setting_that_has_moved_is_named_with_where_it_should_be(hass):
     assert card.translation_placeholders["count"] == "2"
     listed = card.translation_placeholders["entities"]
     assert (
-        f"`number.gt1_crop_steering_zone_1_plant_count` should be `{PLANTS}`" in listed
+        f"`number.bench_a_crop_steering_zone_1_plant_count` should be `{PLANTS}`" in listed
     )
     assert CAP in listed
 
     # Put back, the card clears by itself. Nothing was renamed for the operator.
-    _move(hass, "number.gt1_crop_steering_zone_1_plant_count", PLANTS)
-    _move(hass, "number.gt1_crop_steering_zone_1_max_daily_volume", CAP)
+    _move(hass, "number.bench_a_crop_steering_zone_1_plant_count", PLANTS)
+    _move(hass, "number.bench_a_crop_steering_zone_1_max_daily_volume", CAP)
     await hass.async_block_till_done()
     health.run_health_check(hass, entry)
     assert _card(hass) is None

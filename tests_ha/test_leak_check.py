@@ -4,7 +4,7 @@ Each room has a Relearn Leak Check button on its own device, never pressed until
 dashboard's Learn again, on the Reservoir page's leak check, presses it through the integration's
 feed_relearn service, as the signed-in user. At its next pass the controller's leak check forgets how
 far the room's shots usually take the reservoir down, ends a leak hold, and learns it again from the
-next three shots. GR1, 18 Dec 2026: dry shots the day before had taught it a sixth of what its shots
+next three shots. A grow, 18 Dec 2026: dry shots the day before had taught it a sixth of what its shots
 take, and the next normal ones read as a leak."""
 
 from datetime import datetime

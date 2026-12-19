@@ -214,7 +214,7 @@ def test_nested_file_loads_per_room(tmp_path):
 # --------------------------------------------------------------------------- options compat
 # An old /data/options.json may carry the old facility-specific substrate_l / flow_lps numbers,
 # and, up to 2.25.0, the feed_ec_sensor / feed_ph_sensor of the source-water gate that is gone.
-# Loading it must still work and must NOT resurrect any F2-specific default entity id.
+# Loading it must still work and must NOT resurrect any facility-specific default entity id.
 
 
 def _init(opts, monkeypatch):
@@ -239,11 +239,11 @@ def test_old_options_with_the_feed_sensors_still_load(monkeypatch):
     assert room.slug == "default" and not hasattr(room, "feed_ec_sensor")
 
 
-def test_substrate_flow_defaults_are_generic_not_f2(monkeypatch):
-    # empty options -> code fallbacks; must be generic placeholders, not F2's real numbers
+def test_substrate_flow_defaults_are_generic_not_a_facilitys(monkeypatch):
+    # empty options -> code fallbacks, which must be generic placeholders, not one facility's real numbers
     c, room = _init({}, monkeypatch)
     assert c.substrate_l == 5.0
-    assert c.flow_lps == 0.02  # NOT F2's real 0.04
+    assert c.flow_lps == 0.02  # NOT one facility's real 0.04
 
 
 def test_old_options_with_the_cloudflare_judge_still_load(monkeypatch):
