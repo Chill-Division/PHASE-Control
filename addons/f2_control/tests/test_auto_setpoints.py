@@ -586,3 +586,97 @@ def test_the_overnight_threshold_sits_under_where_the_dryback_target_ends_so_p0_
     assert p0_tick(62.2) == "P0"
     assert p0_tick(night["p2_vwc_threshold"]) == "P0"  # its 3% additional dryback first
 
+
+
+# ------------------------------------------------------------------ a trigger the zone can't stay over
+# GT1 on 19 Dec 2026, the room's reading (GT1-BP's probe, GT1-AT's at 100% and out of it): the ramp's
+# last shot settled at 88.8% while the probe drained from 95%, so the peak went to 88.8% and the trigger
+# to 85.5%, one 3% shot under it. The probe settled at 84.1% to 85.9% from 10:06, back under the
+# trigger within minutes of each shot, and a maintenance shot went in every 6.5 minutes, 34 by 13:56.
+# These are its first three, and the reading before each.
+GT1_SHOTS = ((10 * 60 + 6, 85.4), (10 * 60 + 19, 85.6), (10 * 60 + 30, 85.6))
+GT1_CURRENT = dict(p1_target_vwc=89.8, field_capacity=91.8, p2_vwc_threshold=85.5, p3_emergency_vwc_threshold=48.0,
+                   p2_shot_size=3.0)
+
+
+def _gt1():
+    """GT1-AT's record at 09:27 on 19 Dec 2026, its ramp judged: a 88.8% peak, 1.096 points a 1% shot."""
+    return dict(au.fresh(), peak=88.8, gain=1.096, outcome="short", hold_days=0, day="2026-12-19")
+
+
+def _top_ups(learn, shots=GT1_SHOTS, pct=3.0):
+    """Maintenance shots at (minutes since midnight, the reading before it), each settling at the next."""
+    for minute, vwc in shots:
+        au.shot(learn, "P2", pct, vwc, T0 + minute * MIN)
+
+
+def _trigger(learn, current=GT1_CURRENT):
+    return au.wanted(learn, current, vwc=85.5, phase="P2", plan_ctx=None)["p2_vwc_threshold"]
+
+
+def test_maintenance_shots_that_keep_nothing_near_the_peak_put_the_trigger_under_where_the_zone_settles():
+    learn = _gt1()
+    assert _trigger(learn) == 85.5  # the peak less a 3% shot, over every reading GT1 gave after 10:06
+    _top_ups(learn, GT1_SHOTS[:2])
+    assert learn["settles"] is None and _trigger(learn) == 85.5  # one that kept nothing is not enough
+    _top_ups(learn, GT1_SHOTS[2:])  # the third settles the second: two in a row kept nothing
+    assert learn["settles"] == 85.6
+    assert _trigger(learn) == 82.3 == round(85.6 - 1.096 * 3.0, 1)
+    assert 82.3 < 84.1  # GT1's lowest reading after 10:30, so no fourth shot that day
+    assert au.status(learn, True)[1]["settles"] == 85.6
+
+
+def test_shots_that_keep_nothing_further_under_the_trigger_still_go_in():
+    """A plant drinking its shots as fast as they go in, or a probe the water reaches late, keeps the
+    reading under the trigger too. More than CEILING_NEAR_PTS under it, those shots teach nothing."""
+    learn = _gt1()
+    _top_ups(learn, ((600, 82.0), (606, 82.1), (612, 82.0), (618, 82.1)))
+    assert learn["settles"] is None and _trigger(learn) == 85.5
+
+
+def test_a_reading_that_drops_further_between_shots_is_not_where_the_zone_settles():
+    """A probe that reads several points lower for a minute after a shot: that shot kept nothing, but
+    the reading it settled at is no level the zone holds, and would put the trigger far down."""
+    learn = _gt1()
+    _top_ups(learn, ((600, 85.4), (606, 79.0), (612, 85.4)))
+    assert learn["settles"] is None and learn["top_ups"] == []
+
+
+def test_a_shot_that_keeps_its_water_starts_the_count_again():
+    learn = _gt1()
+    _top_ups(learn, ((600, 85.4), (606, 85.4), (612, 88.0)))  # the first kept nothing, the second 2.6 points
+    assert learn["settles"] is None and learn["top_ups"] == []
+    _top_ups(learn, ((640, 85.4),))  # the third, back down from 88% by then, kept nothing
+    assert learn["settles"] is None and learn["top_ups"] == [85.4]
+    _top_ups(learn, ((646, 85.6),))  # and the fourth: two in a row
+    assert learn["settles"] == 85.6
+
+
+def test_where_the_zone_settles_stays_through_the_days_and_a_restart_until_relearn_peak():
+    learn = _gt1()
+    _top_ups(learn)
+    au.new_day(learn, "2026-12-20", 62.8)
+    assert learn["settles"] == 85.6 and _trigger(learn) == 82.3  # the next day's trigger starts under it
+    assert au.restore(json.loads(json.dumps(learn))) == learn
+    # Only lower readings move it: two that keep nothing at 84.9% show the zone settles lower still.
+    _top_ups(learn, ((600, 84.9), (606, 84.9), (612, 84.9)))
+    assert learn["settles"] == 84.9
+    _top_ups(learn, ((620, 86.0), (626, 86.0), (632, 86.0)))
+    assert learn["settles"] == 84.9
+    au.relearn(learn, "P2")
+    assert learn["settles"] is None and learn["top_ups"] == []
+    # A record from before it loads with nothing learned, and a damaged one loads as a fresh zone.
+    older = {k: v for k, v in _gt1().items() if k not in ("settles", "top_ups")}
+    assert au.restore(older)["settles"] is None and au.restore(older)["top_ups"] == []
+    assert au.restore(dict(_gt1(), top_ups="85.6")) == au.fresh()
+
+
+def test_with_a_day_plan_the_trigger_stays_under_where_the_zone_settles_until_the_planned_stop():
+    learn = dict(_gt1(), day_rate=1.782, night_rate=1.374, day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
+    _top_ups(learn)
+    ctx = dict(lights_on_h=7, lights_off_h=20, shots_today=8, dryback_pct=25.0, p0_wait_min=60, p1_shot_pct=6.0,
+               p1_gap_min=12, start_vwc=62.8, generative=True)
+    day = au.wanted(learn, GT1_CURRENT, vwc=85.6, phase="P2", plan_ctx=dict(ctx, minutes_since_lights_on=210))
+    night = au.wanted(learn, GT1_CURRENT, vwc=70.0, phase="P3", plan_ctx=dict(ctx, minutes_since_lights_on=None))
+    assert day["p2_vwc_threshold"] == 82.3
+    assert night["p2_vwc_threshold"] == round(88.8 * 0.75 - 2.0, 1)  # as before: under where the dryback ends

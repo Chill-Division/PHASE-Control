@@ -2810,8 +2810,10 @@ class Controller:
         ec_rules = snap.ec if ec_rules is None else ec_rules
         self._relearn_if_asked(room, zone, learn, now)
         auto_setpoints.new_day(learn, self._grow_day_start(room, now).isoformat(), snap.vwc)
+        settles = learn["settles"]
         auto_setpoints.tick(learn, snap.vwc, st["phase"], now.timestamp(), lights_on,
                             snap.dryback_rate, self._minutes_since_shot(st, now))
+        self._say_settles(room, zone, learn, settles)
         enabled = self._on(f"switch.crop_steering_{room.prefix}auto_setpoints", False)
         planned = bool(getattr(room, "strategy_required", False))
         was, gain = learn["outcome"], learn["gain"]
@@ -2885,6 +2887,20 @@ class Controller:
             managed=[f"number.crop_steering_{room.prefix}zone_{zone}_{s}" for s in auto_setpoints.MANAGED],
         )
         ha_set(f"sensor.crop_steering_{room.prefix}zone_{zone}_auto_setpoints", state, attrs)
+
+    def _say_settles(self, room, zone, learn, was):
+        """The log's line when maintenance shots that kept nothing near the zone's peak have just shown
+        where it settles once drained (auto_setpoints._top_up), and the state saved with it. The trigger's
+        own change, while Auto setpoints sets it, comes in the next pass and has its own line."""
+        level = learn["settles"]
+        if level is None or level == was:
+            return
+        than = f"under its {learn['peak']:g}% peak" if was is None else f"lower than the {was:g}% it had learned"
+        self._say(room, zone, f"Auto setpoints: {auto_setpoints.CEILING_SHOTS} maintenance shots in a row kept "
+                              f"nothing, so this zone settles at {level:g}% once a shot's water has drained, "
+                              f"{than}. While Auto setpoints sets the maintenance trigger, the trigger stays "
+                              f"one maintenance shot under {level:g}% until Relearn peak")
+        self._save_state()
 
     def _relearn_if_asked(self, room, zone, learn, now):
         """A new press of the zone's Relearn Peak button: Auto setpoints forgets the zone's peak
@@ -5353,7 +5369,9 @@ class Controller:
         if not isinstance(st.get("learn"), dict):
             st["learn"] = auto_setpoints.fresh()
         if steering:
+            settles = st["learn"]["settles"]
             auto_setpoints.shot(st["learn"], st.get("phase"), size_pct, st.get("last_vwc"), now.timestamp())
+            self._say_settles(room, zone, st["learn"], settles)
             st["shots"] += 1
             if st.get("phase") == "P1" and st.get("p1_at_peak"):
                 # Past the peak, what goes in runs off: P1's additional runoff so far, % of the substrate,
