@@ -206,21 +206,27 @@ at the next shot. The peak it gives is its highest settled reading, so that shot
 as the shot that met its target lands, and that shot is the one most likely to show the zone holds
 more than its peak. A ramp that settles under the peak leaves the peak as it is.
 
-**Relearn peak** forgets the learned peak, for when the plants or the probe change. The zone's next
-ramp finds the new one, today's if it hasn't ended, and a ramp already over is not judged again. For
-that ramp the Peak target and Full saturation go up to 100%, so no target from before stops it, and it
-ends where the substrate stops taking water. With no peak to check that against, a probe the water
-reaches late, which creeps up about half a point a shot until the substrate is nearly full, would look
-full. So a relearn's plateau must hold for two more ramp shots, each settling less than half a point
-over it, and the ramp may fire two shots past Maximum P1 shots for them. A relearning ramp that ends
-without one learns no peak, unless it met its target (the Peak target as set with Auto setpoints off,
-or 100%), and the next morning's ramp tries again. That ramp's shots go in at full size, the size they
-are set to, even where EC shot sizing would halve them.
+**Relearn peak** forgets the learned peak, and where the zone settles once drained, for when the
+plants or the probe change. The zone's next ramp finds the new one, today's if it hasn't ended, and
+a ramp already over is not judged again. For that ramp the Peak target and Full saturation go up to
+100%, so no target from before stops it, and it ends where the substrate stops taking water. With no
+peak to check that against, a probe the water reaches late, which creeps up about half a point a
+shot until the substrate is nearly full, would look full. So a relearn's plateau must hold for two
+more ramp shots, each settling less than half a point over it, and the ramp may fire two shots past
+Maximum P1 shots for them. A relearning ramp that ends without one learns no peak, unless it met its
+target (the Peak target as set with Auto setpoints off, or 100%), and the next morning's ramp tries
+again. That ramp's shots go in at full size, the size they are set to, even where EC shot sizing
+would halve them.
 
 ### How it plans the day
 
 - **Maintenance trigger, through the day:** the peak less what one maintenance shot lifts, so each
-  shot tops the zone back up to about its peak.
+  shot tops the zone back up to about its peak. A probe still draining when the ramp's peak is read
+  gives a peak over where the zone settles once that water has gone, and the zone can't then stay
+  over the trigger. Two maintenance shots in a row that keep nothing near the peak show where it
+  settles, and the trigger stays one maintenance shot under that level from then on. Shots that keep
+  nothing further under the trigger still go in, because a plant drinking them as fast as they go in
+  reads the same.
 - **When maintenance shots stop:** as late as they can, while leaving the rest of the day and the
   night enough time to reach the dryback target, by the zone's learned drying rates. A vegetative
   zone keeps them until at least 3 hours before lights-off, a generative one until the middle of the
