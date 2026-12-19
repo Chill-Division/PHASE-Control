@@ -1,6 +1,6 @@
 """A zone's Relearn Peak: Auto setpoints forgets the peak it learned for the zone.
 
-On 18-20 Nov 2026 GT4's Auto setpoints held a peak of 88.5% that its substrate no longer reached:
+On 18-20 Nov 2026 a grow's Auto setpoints held a peak of 88.5% that its substrate no longer reached:
 each morning's ramp ran out of shots at 81-82%, 12-14 L a morning, and ended "suspect" (CS-404), so
 nothing was learned and the peak never came down. The button lets a person say the zone changed (a
 defoliation, a transplant, a probe moved): with no peak to measure against, the next ramp that stops
@@ -106,7 +106,7 @@ def test_a_press_mid_ramp_hands_over_to_p2_once_the_zone_has_held_where_it_stopp
     assert _writes(fake)[TARGET] == round(vwc - 0.1, 1)  # met, so the engine hands over to P2
 
 
-GT3 = {  # its targets on the morning of 9 Dec 2026
+MORNING_9_DEC = {  # its targets on the morning of 9 Dec 2026
     "number.crop_steering_zone_1_p1_target_vwc": ("82.8", {}),
     "number.crop_steering_zone_1_field_capacity": ("84.8", {}),
     "number.crop_steering_zone_1_p2_vwc_threshold": ("53", {}),
@@ -116,10 +116,10 @@ GT3 = {  # its targets on the morning of 9 Dec 2026
 
 
 def test_a_press_as_the_ramp_ends_leaves_it_and_the_next_ramp_runs_past_the_old_target(monkeypatch, capsys):
-    """GT3, 9 Dec 2026: pressed as the ramp ended at 87.3%, it judged that ramp again and learned
+    """A grow, 9 Dec 2026: pressed as the ramp ended at 87.3%, it judged that ramp again and learned
     65.5%, from the shots that had settled, and the Peak target went down to 66.5% with it. That ramp
     is now left alone, and the next one finds the peak with no target in its way."""
-    c, fake, room = _rig(numbers=GT3)
+    c, fake, room = _rig(numbers=MORNING_9_DEC)
     monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: None)
     _stale(room, peak=81.8)
     _, now = _flat_ramp(c, fake, room, rises=(0.0, 1.0, 2.0, 3.5), start=59.0)  # settled 59, 60, 62, 65.5
@@ -237,24 +237,24 @@ def test_the_press_dealt_with_is_kept_and_an_older_record_loads_without_one():
 
 
 T0, MIN = 1_800_000_000.0, 60.0
-# GT1 on 12 Dec 2026, the morning that relearned its peak. The room's reading (the lower of its two
+# Another grow on 12 Dec 2026, the morning that relearned its peak. The room's reading (the lower of its two
 # probes) right before each ramp shot, from 49.2% at lights-on, and each shot's size. Its probes had
 # not seen the water for the first ten, which crept up about half a point a shot. The tenth reading is
 # the 51.2% the probe sent in that second (the controller read 50.8%). Then the water reached them,
-# and from the twelfth the room's reading was GT1-BP's, full at about 84.5%. The last two are the two
+# and from the twelfth the room's reading was its second zone's, full at about 84.5%. The last two are the two
 # more ramp shots a relearn now takes.
-GT1_START = 49.2
-GT1_PRE = [47.0, 46.5, 46.6, 47.5, 48.0, 48.4, 48.9, 49.4, 50.1, 51.2, 64.7, 81.3, 83.8, 84.4, 84.4, 84.6]
-GT1_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2, 6.5, 6.8]
+CREEP_START = 49.2
+CREEP_PRE = [47.0, 46.5, 46.6, 47.5, 48.0, 48.4, 48.9, 49.4, 50.1, 51.2, 64.7, 81.3, 83.8, 84.4, 84.4, 84.6]
+CREEP_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2, 6.5, 6.8]
 
 
-def _gt1(learn, shots):
-    """GT1's ramp shots `shots` (indexes into GT1_PRE), 14 minutes apart, each settling the one before."""
+def _creep(learn, shots):
+    """The grow's ramp shots `shots` (indexes into CREEP_PRE), 14 minutes apart, each settling the one before."""
     if learn["day"] is None:
         learn.update(gain=1.5, relearned="2026-12-11T05:34:16+00:00")
-        au.new_day(learn, "2026-12-12", GT1_START)
+        au.new_day(learn, "2026-12-12", CREEP_START)
     for k in shots:
-        au.shot(learn, "P1", GT1_PCT[k], GT1_PRE[k], T0 + k * 14 * MIN)
+        au.shot(learn, "P1", CREEP_PCT[k], CREEP_PRE[k], T0 + k * 14 * MIN)
     return T0 + max(shots) * 14 * MIN
 
 
@@ -262,11 +262,11 @@ def test_a_relearn_does_not_take_a_probe_still_creeping_up_for_a_full_substrate(
     # Its first ten shots climbed 2 points from lights-on, each lifting it far less than a shot should,
     # which is a plateau for a zone that has a peak to check it against.
     learn = au.fresh()
-    _gt1(learn, range(10))
+    _creep(learn, range(10))
     assert au.ramp_outcome(learn, "P1") == "pending" and au.p1_target(learn, 51.2, "P1") == au.SEEK_PCT
-    _gt1(learn, range(10, 14))  # the water reaches the probes, and the room's reading stops at 84.4%
+    _creep(learn, range(10, 14))  # the water reaches the probes, and the room's reading stops at 84.4%
     assert au.ramp_outcome(learn, "P1") == "pending"  # it has only just stopped rising
-    _gt1(learn, range(14, 16))  # two more ramp shots, and it holds
+    _creep(learn, range(14, 16))  # two more ramp shots, and it holds
     assert (au.ramp_outcome(learn, "P1"), learn["peak"], learn["hold_days"]) == ("plateau", 84.6, au.HOLD_DAYS)
     assert au.p1_target(learn, 84.6, "P1") == 84.5 and not au.seeking(learn)  # met, so P1 hands over
 
@@ -284,7 +284,7 @@ def test_a_relearns_plateau_that_rises_again_within_two_shots_was_not_its_top():
 
 def test_a_relearning_ramp_that_runs_out_of_shots_before_its_plateau_holds_learns_nothing():
     learn = au.fresh()
-    last = _gt1(learn, range(10))  # the creep, and the engine ends the ramp at its last shot
+    last = _creep(learn, range(10))  # the creep, and the engine ends the ramp at its last shot
     au.tick(learn, 51.4, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # it settles
     assert au.ramp_outcome(learn, "P2", 51.4, met=False) == "suspect"
     assert learn["peak"] is None and au.seeking(learn) and au.unheld(learn)
@@ -299,7 +299,7 @@ def test_a_relearning_ramp_that_runs_out_of_shots_before_its_plateau_holds_learn
 def test_a_relearning_ramp_that_met_the_target_it_ran_to_learns_where_it_got_to():
     # With Auto setpoints off it keeps to the Peak target as set, and a reading of 100% meets SEEK_PCT.
     learn = au.fresh()
-    last = _gt1(learn, range(12))  # still climbing at 81.3% when the 82% target is met
+    last = _creep(learn, range(12))  # still climbing at 81.3% when the 82% target is met
     au.tick(learn, 82.3, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)
     assert (au.ramp_outcome(learn, "P2", 82.3, met=True), learn["peak"]) == ("reached", 82.3)
     assert au.p1_target(learn, 82.3, "P2") == 83.3  # tomorrow aims a point higher

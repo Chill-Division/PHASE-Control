@@ -1,8 +1,8 @@
-"""A room with ONE switch (a tent: one smart plug or solenoid, no separate pump or mainline relay).
+"""A room with ONE switch (a small grow: one smart plug or solenoid, no separate pump or mainline relay).
 
 The integration has always saved such a room: pump and mainline are optional there, and it even
 refuses one switch in two roles. The controller, though, demanded pump AND mainline AND valve, so the
-room saved, showed up, and never watered. Seen on a first tent install (switch.gt1_irrigation_switch).
+room saved, showed up, and never watered. Seen on a first install (switch.room_a_irrigation_switch).
 
 Rule now: a zone needs its valve. Pump and mainline are used when mapped and skipped when not. Every
 fail-closed guarantee still holds over whatever hardware the room has.
@@ -13,7 +13,7 @@ import controller
 from test_controller import _build, _desc
 
 KILL = "input_boolean.kill"
-VALVE = "switch.gt1_irrigation_switch"
+VALVE = "switch.room_a_irrigation_switch"
 FLAGS = {
     KILL: ("on", {}),
     "switch.crop_steering_zone_1_enabled": ("on", {}),
@@ -122,8 +122,8 @@ def test_a_valve_only_setup_revision_is_adopted_not_rejected_as_incomplete():
 
 def test_an_additional_valve_only_room_is_discovered():
     c, fake = _room()
-    fake.set_state("sensor.crop_steering_gt1_engine_config", "ok",
-                   _desc(prefix="gt1_", pump=None, mainline=None, valves={"1": "switch.gt1_valve"},
-                         slug="gt1", enable_flag="switch.crop_steering_gt1_engine_enabled"))
-    fake.set_state("sensor.crop_steering_gt1_vwc_zone_1", "40", {})
-    assert [r.slug for r in c._discover_rooms()] == ["gt1"]
+    fake.set_state("sensor.crop_steering_roomb_engine_config", "ok",
+                   _desc(prefix="roomb_", pump=None, mainline=None, valves={"1": "switch.roomb_valve"},
+                         slug="roomb", enable_flag="switch.crop_steering_roomb_engine_enabled"))
+    fake.set_state("sensor.crop_steering_roomb_vwc_zone_1", "40", {})
+    assert [r.slug for r in c._discover_rooms()] == ["roomb"]

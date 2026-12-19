@@ -7,7 +7,7 @@ Batch Now" is pressed, or by itself when the room's next round of shots would ta
 its minimum; it refuses to start, and stops part-way, with a reason, whenever that is not safe.
 
 The level is a distance sensor above the water: 125 mm when full and 850 mm when empty here, as on the
-owner's GR1 reservoir (the ESPHome template it replaces worked the same percentage out)."""
+owner's reservoir in one grow (the ESPHome template it replaces worked the same percentage out)."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -278,7 +278,7 @@ def test_a_fresh_water_that_does_not_read_off_is_not_said_to_be_off():
 
 
 def test_a_still_reservoir_reads_however_long_since_its_level_last_changed():
-    """GR2, 3 October: the reservoir held at 664.56 mm for hours and the ultrasonic read it every 5 s,
+    """A grow, 3 October: the reservoir held at 664.56 mm for hours and the ultrasonic read it every 5 s,
     but Home Assistant's ESPHome integration drops a reading that repeats the last, so the state was
     hours old. 2.32.0 and 2.32.1 read that as a sensor gone. A level is no reading only when Home
     Assistant has none: unavailable, unknown (what ESPHome's timeout filter sends), not a number."""
@@ -460,22 +460,22 @@ def test_an_automatic_refill_starts_after_three_passes_due_and_waits_until_one_i
     assert room.batch["armed"]
 
 
-def _filling_room(c, name="GR2"):
+def _filling_room(c, name="Room B"):
     """Another room whose reservoir is taking fresh water: its batch filling, its fill a minute from
     its end."""
-    other = controller.Room("gr2", "gr2_", {1: {}}, {"pump": None, "mainline": None, "valves": {1: "switch.gr2_v1"}},
-                            "input_boolean.gr2", 10, 22)
+    other = controller.Room("roomb", "roomb_", {1: {}}, {"pump": None, "mainline": None, "valves": {1: "switch.roomb_v1"}},
+                            "input_boolean.roomb", 10, 22)
     other.room_name = name
     other.batch.update(step="filling", fill_end=(_Clock.current + timedelta(seconds=60)).isoformat())
     c.rooms.append(other)
     return other
 
 
-WAITS = "reservoir refill waits: GR2's reservoir is taking fresh water, and one room fills at a time"
+WAITS = "reservoir refill waits: Room B's reservoir is taking fresh water, and one room fills at a time"
 
 
 def test_a_refill_due_while_another_room_takes_fresh_water_waits_and_starts_once_it_stops():
-    # Owner, 3 Nov 2026: GR1's refill came due in the minute GR2's started, both filled at once from
+    # Owner, 3 Nov 2026: one grow's refill came due in the minute another's started, both filled at once from
     # the one supply, and each got less water than its doses were mixed for.
     c, fake, room = _room(pct=4.0, auto="on")
     other = _filling_room(c)
@@ -530,15 +530,15 @@ def test_the_status_says_a_refill_waits_for_another_rooms_fill():
     _filling_room(c)
     _tick(c, room)
     assert fake.sets[STATUS][1]["blocked"] == (
-        "GR2's reservoir is taking fresh water, and one room fills at a time"
+        "Room B's reservoir is taking fresh water, and one room fills at a time"
     )
 
 
 def _two_rooms():
-    """GR1 and GR2, each with its own reservoir, dosers and pump, both under their 5% minimum with
+    """Room A and Room B, each with its own reservoir, dosers and pump, both under their 5% minimum with
     automatic refills on, filled from the one water supply."""
     states = {}
-    for px, name in (("", "GR1"), ("gr2_", "GR2")):
+    for px, name in (("", "Room A"), ("roomb_", "Room B")):
         kill = f"input_boolean.{px}kill"
         res = {
             "reservoir_distance_sensor": f"sensor.{px}res_distance",
@@ -567,7 +567,7 @@ def _two_rooms():
 
 def test_two_rooms_due_in_the_same_pass_refill_one_after_the_other():
     c, fake = _two_rooms()
-    assert sorted(getattr(r, "room_name", r.slug) for r in c.rooms) == ["GR1", "GR2"]
+    assert sorted(getattr(r, "room_name", r.slug) for r in c.rooms) == ["Room A", "Room B"]
     for _ in range(3):
         for room in c.rooms:  # as a pass does, first thing
             _tick(c, room)
@@ -596,7 +596,7 @@ def test_two_rooms_fill_together_only_when_both_are_allowed_to(here, there, toge
     c, fake, room = _room(pct=4.0, auto="on")
     other = _filling_room(c)
     fake.set_state("switch.crop_steering_refill_one_at_a_time", here)
-    fake.set_state("switch.crop_steering_gr2_refill_one_at_a_time", there)
+    fake.set_state("switch.crop_steering_roomb_refill_one_at_a_time", there)
     for _ in range(3):
         _tick(c, room)
     assert (room.batch["step"] == "filling") is together
@@ -727,7 +727,7 @@ def test_without_automatic_refills_watering_is_held_and_said_so_until_it_reads_e
 
 
 def test_watering_held_is_said_on_the_batch_status_before_any_shot_waits():
-    # GT1, 4 Nov 2026: at 4% with automatic refills off, nothing on the dashboard but the room's line
+    # A grow, 4 Nov 2026: at 4% with automatic refills off, nothing on the dashboard but the room's line
     # said so, and that only once a shot came due and waited. The batch status says it every pass.
     c, fake, room = _room(pct=4.0, auto="off")
     _tick(c, room)
@@ -936,18 +936,18 @@ def test_while_it_refills_the_rooms_shots_wait_and_other_rooms_while_it_fills_or
     other = controller.Room("veg", "veg_", {1: {}}, {"pump": None, "mainline": None, "valves": {1: "switch.veg_v1"}},
                             "input_boolean.veg", 10, 22)
     c.rooms.append(other)
-    room.room_name = "GR1"
+    room.room_name = "Room A"
     _tick(c, room)
     _press(c, fake, room)
     assert c._batch_hold(room) == "refilling its reservoir (filling)"
-    assert c._batch_hold(other) == "waiting for GR1's reservoir refill (filling)"
+    assert c._batch_hold(other) == "waiting for Room A's reservoir refill (filling)"
     _level(fake, 88.0)
     _step_on(c, room)
-    assert c._batch_hold(other) == "waiting for GR1's reservoir refill (filling and mixing)"
+    assert c._batch_hold(other) == "waiting for Room A's reservoir refill (filling and mixing)"
     _step_on(c, room)
-    assert c._batch_hold(other) == "waiting for GR1's reservoir refill (dosing)"
+    assert c._batch_hold(other) == "waiting for Room A's reservoir refill (dosing)"
     _step_on(c, room)  # between dosers, with the fresh water still running
-    assert c._batch_hold(other) == "waiting for GR1's reservoir refill (between dosers)"
+    assert c._batch_hold(other) == "waiting for Room A's reservoir refill (between dosers)"
     while room.batch["step"] != "mixing":
         _step_on(c, room)
     # recirculating once the fill has ended and the last dose is in: nothing timed runs
@@ -1247,7 +1247,7 @@ def test_in_a_pass_a_shot_due_waits_for_the_reservoir_and_the_next_round_is_plan
 
 # ---------------------------------------------------------------- the recirculation left on
 def test_a_shot_waits_while_the_recirculation_is_on_and_goes_once_it_is_off():
-    """GR1, 10 Nov 2026: the recirculation solenoid was left on, and 14 shots went back into the
+    """A grow, 10 Nov 2026: the recirculation solenoid was left on, and 14 shots went back into the
     reservoir. Its level never fell, so no refill started, and the plants dried. A shot now waits
     while it reads on, says why (CS-707), and leaves it on: people circulate the tank by hand."""
     c, fake, room = _room(pct=70.0)

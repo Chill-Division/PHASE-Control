@@ -24,7 +24,7 @@ def test_an_off_room_clears_them():
 
 
 def test_how_pore_ec_sizes_the_zones_shots_is_published_beside_it():
-    # GR1, 2 Nov 2026: shots set to 5% went in at 2.5%, the room's EC 0.62 against a target of 5, and
+    # A grow, 2 Nov 2026: shots set to 5% went in at 2.5%, the room's EC 0.62 against a target of 5, and
     # nothing on the dashboard said so. Today shows it beside the sizes from this.
     c, fake = _room()
     fake.set_state("sensor.crop_steering_ec_zone_1", "1.2")

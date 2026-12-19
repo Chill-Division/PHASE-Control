@@ -601,10 +601,11 @@ PLUMBING_LAYOUTS = {
 ONE_VALVE_LAYOUTS = frozenset({"pump_one_valve"})
 # How long a zone's moisture that has stopped changing is still steered by, in minutes. A reading that
 # had stayed the same for 20 minutes was not steered by (_read_sensor). In a one-valve room its zone left
-# the room's reading, which jumped to the others': GR1's probes held still for up to 80 minutes on quiet
-# nights (30 Oct 2026) and the jumps passed for drybacks, and GT1's 100% made the day's peak while its
-# other zone was out (3 Nov). A zone with a valve of its own went blind and was watered on its timer:
-# GR2's held still at 69.8% for 36 minutes on a quiet night in early veg (25 Nov), its EC still moving,
+# the room's reading, which jumped to the others': one grow's probes held still for up to 80 minutes on
+# quiet nights (30 Oct 2026) and the jumps passed for drybacks, and another's 100% made the day's peak
+# while its other zone was out (3 Nov). A zone with a valve of its own went blind and was watered on its
+# timer. A third grow's held still at 69.8% for 36 minutes on a quiet night in early veg (25 Nov), its EC
+# still moving,
 # and the timer's shot wet it back up to its peak 2.5 hours before lights-on. Two readings still leave
 # after 20 minutes (_group_readings, _own_moisture): 100%, the top of the scale, which a probe sitting
 # in water reads, and one under the rescue level, which would fire rescue shots that no daily limit stops.
@@ -612,7 +613,7 @@ STILL_KEEP_MIN = 120
 # How long a zone's EC may stay the same and still be steered by, in minutes. Moisture that hasn't changed
 # for 20 minutes is not steered by (_read_sensor), but a root-zone EC holds still for hours: a THC-S
 # reports it in coarse steps, and Home Assistant keeps no reading that repeats the last, so a steady EC
-# looked like a dead probe. GT3's held still for up to 3.9 hours (20-22 Nov 2026), and at 20 minutes it
+# looked like a dead probe. One grow's held still for up to 3.9 hours (20-22 Nov 2026), and at 20 minutes it
 # was dropped for 40% of its P2 time: EC shot sizing, dilution, flushes and EC learning all paused, and
 # CS-104 was raised each time. An EC correction already waits EC_SETTLE_MIN for a settled reading, so
 # trusting a still one longer can't make corrections come closer together.
@@ -620,9 +621,9 @@ EC_STILL_KEEP_MIN = 360
 # A run of lights-off shots that a zone's own probe doesn't show (CS-105). With the lights off plants
 # drink little, so a reading that keeps falling through shots says the water isn't reaching the probe, or
 # is taking hours to. Each shot that doesn't show is followed by the next once the time between P3 shots
-# has passed, and they add up: GT1-AT's dryback hold took 7 to 11 shots a night, 28 to 44% of its pot,
-# before its reading rose, 3 to 5 hours after the first (30 Nov to 6 Dec 2026), and its valve watered
-# GT1-BP with every one. Only a shot into a zone at least UNSHOWN_ROOM_PTS under its peak of the day
+# has passed, and they add up. In one grow a zone's dryback hold took 7 to 11 shots a night, 28 to 44% of
+# its pot, before its reading rose, 3 to 5 hours after the first (30 Nov to 6 Dec 2026), and its valve
+# watered the grow's other zone with every one. Only a shot into a zone at least UNSHOWN_ROOM_PTS under its peak of the day
 # starts a run: near full, water runs through and a reading rightly stays put. It changes no watering.
 # Since a dryback hold shot the probe hasn't shown holds the next one back (_hold_watch), a run of one
 # such shot is said as well, as a run of UNSHOWN_SHOTS rescues is: rescue shots never wait.
@@ -634,13 +635,13 @@ UNSHOWN_GAP_MIN = 120  # a longer wait for the next shot ends the run
 UNSHOWN_ROOM_PTS = 10.0  # how far under its peak of the day a zone has room for a shot to show
 # The longest the next dryback hold shot waits for the probe to show the last one (_hold_watch). A probe
 # the water reaches only once the cube is nearly full may never show one hold shot. On the night of
-# 11 Dec 2026 neither of GT1's probes rose after its one 4% hold shot at 23:43, and with nothing after it
-# GT1-AT dried from 61.9% to 49.4% by lights-on. So the next may go in once this has passed, one every
+# 11 Dec 2026 neither of a grow's probes rose after its one 4% hold shot at 23:43, and with nothing after
+# it one zone dried from 61.9% to 49.4% by lights-on. So the next may go in once this has passed, one every
 # HOLD_WAIT_MAX_MIN at most while none shows, instead of stacking or stopping.
 HOLD_WAIT_MAX_MIN = 120
 # How long after a shot a zone's moisture reading starts to count toward its peak of the day, in minutes
 # (_drained). Until then the probe can read water still running through, and P3's dryback, a percentage
-# of that peak, held the zone short of the dryback set. On 12 Dec 2026 GT1-BP read over 88% for half an
+# of that peak, held the zone short of the dryback set. On 12 Dec 2026 a grow's zone read over 88% for half an
 # hour as its ramp ran through it, peaking at 92.3%, and settled at 84.4% within the hour. Its 30%
 # dryback line was 64.6%, not 59.1%, and three hold shots held it at a 24% dryback from where it
 # settles. The quiet time Auto setpoints reads drybacks after (auto_setpoints.QUIET_MIN).
@@ -717,10 +718,10 @@ BATCH_STEP_WORDS = {"filling": "filling", "filling_mixing": "filling and mixing"
 # (Controller._recirc_on), where it waits and in the log. The dashboard knows it by its start.
 RECIRC_HOLD = "recirculation on (a shot would only go back into the reservoir)"
 # A shot that takes far more from the reservoir than this room's shots usually do: water escaping, from
-# a burst line, a loose fitting or a lateral off its clip (GR1, 21 Nov 2026: from the 10:15 shot each
+# a burst line, a loose fitting or a lateral off its clip (a grow, 21 Nov 2026: from the 10:15 shot each
 # 7.2 L shot took about 40 L, until the tank ran dry). Judged once the level has settled after a shot,
 # against how far this room's shots USUALLY take the level down for their litres, learned from its own
-# shots: a room whose drippers give more than set takes more from its tank every shot (GR1's took 1.45
+# shots: a room whose drippers give more than set takes more from its tank every shot (one grow's took 1.45
 # times their litres), and that is its normal. In points of the level, so a room whose refills have
 # never shown what 1% holds (filled by hand) is judged too; its litres are said where they have.
 DRAW_SETTLE_S = 120.0  # after a shot, how long before the level counts as settled
@@ -736,8 +737,8 @@ LEAK_NOISE_PCT = 2.0  # ...and more than this many points of the level over its 
 # A shot that takes almost nothing from the reservoir, this share of what this room's shots usually take
 # for their litres or less, and the leak litres (and LEAK_NOISE_PCT) short of it or more, is dry: its
 # water most likely didn't reach the plants. A pump that lost its prime, a valve that didn't open or a
-# blocked filter does that. GR1, 17 Dec 2026: the reservoir ran dry at 07:18, and the 13 ramp shots after
-# its refill took nothing from it while every probe kept drying. Each taught the check that GR1's shots
+# blocked filter does that. A grow, 17 Dec 2026: the reservoir ran dry at 07:18, and the 13 ramp shots after
+# its refill took nothing from it while every probe kept drying. Each taught the check that the grow's shots
 # take less, until it held a sixth of what they take, and the next two normal shots read as a leak. A dry
 # shot is said at once (CS-710), and it teaches nothing. Neither does one that takes this share or less but
 # is within the margin of it, a small shot on a level that wobbles, which nothing says.
@@ -1642,7 +1643,7 @@ class Controller:
     def _check_setups(self):
         """Between the re-scans, every pass: a room whose own descriptor carries a newer setup
         revision than the one in force is taken through the gate now, so a saved change waits a
-        pass for watering to be off, not the five minutes to the next re-scan (GT4, 2026-10-19:
+        pass for watering to be off, not the five minutes to the next re-scan (a grow, 2026-10-19:
         watering switched back on within the five minutes held the room until it was cycled off
         again)."""
         newer = {}
@@ -1782,7 +1783,7 @@ class Controller:
         a disarm cycle nobody knew was needed, and two hours of the P1 ramp were lost.
 
         A change that switches nothing differently (a sensor, a name) is taken on with the engine
-        switch on: it puts nothing new in charge of the hardware (GT4, 2026-10-19: mapping the
+        switch on: it puts nothing new in charge of the hardware (a grow, 2026-10-19: mapping the
         reservoir's distance sensor held the room until watering was cycled off again).
 
         `descriptors` maps a room's prefix to its descriptor; without it, every published one is
@@ -2514,9 +2515,9 @@ class Controller:
         the zones in its reading this pass, made
         one as their readings are (the first zone's moisture method), so the reading and the peak it
         dries back from are of the same zones. Taken from the room's reading, a zone that left it left a
-        peak behind (GT1, 3 Nov 2026: GT1-AT's 100% made the day's peak while GT1-LMC was out, and the
-        night was held to a 60% line instead of about 52%), and one leaving or coming back made a
-        dryback that wasn't there (GR1, 2 Nov: P0 ended early)."""
+        peak behind (a grow, 3 Nov 2026: one zone's 100% made the day's peak while its other zone was
+        out, and the night was held to a 60% line instead of about 52%), and one leaving or coming back
+        made a dryback that wasn't there (another grow, 2 Nov: P0 ended early)."""
         lead = room.state[group[0]]
         peaks = []
         for zone in group:
@@ -2537,8 +2538,8 @@ class Controller:
     def _group_dryback(room, group, own):
         """The zone of a one-valve room furthest into its own dryback, by its own reading and its own
         peak of the day: (zone, reading, peak, dryback %), or None while no zone in the room's reading
-        has both. Each zone dries back from its own peak (owner, 27 Nov 2026: GT1-AT peaked at 99.4%,
-        GT1-BP at 86.4%, and one 60.5% line from the room's 86.4% held both). P0's and P3's relative
+        has both. Each zone dries back from its own peak (owner, 27 Nov 2026: in a grow one zone peaked at
+        99.4%, the other at 86.4%, and one 60.5% line from the room's 86.4% held both). P0's and P3's relative
         rules go by this zone (ZoneSnapshot.dryback_vwc), so the first zone to reach its own line waters
         them all, and none dries back further than asked."""
         lead = None
@@ -2587,7 +2588,7 @@ class Controller:
         changed = False
         for zone in group[1:]:
             st = room.state[zone]
-            # Owner, 2026-10-26: GT1's second zone copied the first's water today every pass, so with
+            # Owner, 2026-10-26: a grow's second zone copied the first's water today every pass, so with
             # 5 plants and 2 on the one valve it read 2.5 times the first's a plant. Each zone counts its
             # own, from nothing at the grow-day the first zone starts.
             if st.get("last_daily_reset") != lead.get("last_daily_reset"):
@@ -2969,7 +2970,7 @@ class Controller:
 
     def _recirc_on(self, room):
         """The room's recirculation solenoid when it reads on with no refill running, or None. The pump's
-        water then goes back into the reservoir, not to the drippers: GR1, 10 Nov 2026, the solenoid
+        water then goes back into the reservoir, not to the drippers: a grow, 10 Nov 2026, the solenoid
         left on, 14 shots in an hour and a half went round the tank, its level never fell (so no refill
         started) and the plants dried. A refill runs it on purpose, and its own hold says so
         (_batch_hold). A switch that reads neither on nor off holds nothing here."""
@@ -2981,7 +2982,7 @@ class Controller:
     def _fill_wait(self, room):
         """Why this room's refill waits, in words, or None: another room's reservoir is taking fresh
         water. The rooms share the supply, and two fills at once each get less water in their fill time
-        than their doses are mixed for (owner, 3 Nov 2026: GR1 and GR2 refilled in the same minute, and
+        than their doses are mixed for (owner, 3 Nov 2026: two grows refilled in the same minute, and
         both came out too strong). A refill due, or asked for, starts once that room's fresh water stops.
         Two rooms fill together only when both are allowed to (their Refill One Reservoir at a Time
         switches off): either one set to one at a time keeps them apart."""
@@ -3033,7 +3034,7 @@ class Controller:
         """How far a litre of this room's shots takes its reservoir's level down, in points: what its
         shots have really taken (the leak check's usual, _usual_draw), or what a refill showed 1% holds,
         whichever is more, so a shot planned to fit never takes it further than planned. None before
-        either is known. GR1, 26 Nov 2026: its shots took about 1.3 times their litres from the
+        either is known. A grow, 26 Nov 2026: its shots took about 1.3 times their litres from the
         reservoir, and four of its eight refills from 23 Nov started at 0% to 4%, under its 5% minimum."""
         batch = room.batch
         per_pct = batch.get("litres_per_pct")
@@ -3044,7 +3045,7 @@ class Controller:
         """The part of a shot its reservoir has room for, as (size, reason), or None. A shot that would
         take the reservoir under its minimum waits for a refill (_reservoir_block), but a refill can't
         start while the reservoir is too full for its fill (_fill_overflow), and only a shot takes it
-        lower. GR1, 26 Nov 2026: at 13%, with its 145 L fill adding about 88%, nothing was watered from
+        lower. A grow, 26 Nov 2026: at 13%, with its 145 L fill adding about 88%, nothing was watered from
         08:19, and CS-703 said every half hour that the refill could not start. So the shot gives what
         the reservoir has above its minimum, and the refill starts once it reads that low (_batch_idle). Not a test shot, which runs
         its 10 s to test the drippers, and not when the fill is too big even at the minimum
@@ -3324,7 +3325,7 @@ class Controller:
     def _draw_plausible(self, room):
         """Once for each room's batch record: a usual under DRAW_PLAUSIBLE_L litres from the reservoir for
         each litre of shots is forgotten (_draw_forget). Dry shots most likely taught it, before they
-        taught nothing. GR1's was 0.24 L on 18 Dec 2026, where its shots take about 1.45 L."""
+        taught nothing. One grow's was 0.24 L on 18 Dec 2026, where its shots take about 1.45 L."""
         batch = room.batch
         if batch.get("draw_checked"):
             return
@@ -3493,7 +3494,7 @@ class Controller:
     def _watering_held(self, room):
         """The room's shots wait for its reservoir with nothing to refill it by itself: why, and why it
         can't refill ({"why", "cannot"}), or None. From the moment its next round of shots would take it
-        under its minimum (_refill_due), not only once a shot comes due and waits (CS-704): GT1, 4 Nov
+        under its minimum (_refill_due), not only once a shot comes due and waits (CS-704): a grow, 4 Nov
         2026, at 4% for hours with nothing on the dashboard but its line, Holding."""
         if self._refill_due(room) is not True:
             return None
@@ -3764,7 +3765,7 @@ class Controller:
         if overflow and not requested and self._fill_fits_at_minimum(room, plan):
             # Too full for its fill now, but not once shots have taken it down to its minimum: the next
             # shot makes the room, cut to what the reservoir has above its minimum if it must be
-            # (_reservoir_part), and this starts after it. Nothing to raise: GR1, 26 Nov 2026, said
+            # (_reservoir_part), and this starts after it. Nothing to raise: a grow, 26 Nov 2026, said
             # CS-703 every half hour from 08:24 while nothing was watered.
             batch["low_seen"] = 0
             if not getattr(room, "_overflow_said", False):
@@ -4779,7 +4780,7 @@ class Controller:
     # ---------- alerts / notify ----------
     @staticmethod
     def _zone_names(attrs):
-        """The names the operator gave the zones ({2: "GT4"}), from the room's descriptor. A zone
+        """The names the operator gave the zones ({2: "Bench B"}), from the room's descriptor. A zone
         still called "Zone N", or a descriptor without names, has none."""
         names = (attrs or {}).get("zone_names")
         found = {}
@@ -4803,7 +4804,7 @@ class Controller:
         return "" if name.lower() in DEFAULT_ROOM_NAMES else name
 
     def _where(self, room, zone=None):
-        """Where a notification is about, the way the operator named it: "Tent · GT4 (Z2)". An
+        """Where a notification is about, the way the operator named it: "Room A · Bench B (Z2)". An
         install with one unnamed room says nothing about the room; the internal "default" is
         never shown unless two rooms would otherwise read the same."""
         name = getattr(room, "room_name", "")
@@ -4834,7 +4835,7 @@ class Controller:
 
     @staticmethod
     def _zone_title(room, zone):
-        """A zone in a notification: "GT4 (Z2)" when the operator named it, else "Zone 2". The
+        """A zone in a notification: "Bench B (Z2)" when the operator named it, else "Zone 2". The
         number is always there, because the entity ids and the log say zone N."""
         name = getattr(room, "zone_names", {}).get(zone)
         return f"{name} (Z{zone})" if name else f"Zone {zone}"
@@ -5252,7 +5253,7 @@ class Controller:
         """CS-101 for a moisture reading of `f` that has stayed the same for `age_min` minutes, said with
         what the zone's EC did meanwhile. Moisture and EC come from one probe in most rooms, so an EC that
         has changed within `max_age_min` says that probe is probably still working: its moisture is
-        steady, or stuck at `top`, the top of its scale (GT1-AT, 3 Nov 2026: 100% for over an hour, said
+        steady, or stuck at `top`, the top of its scale (a grow, 3 Nov 2026: 100% for over an hour, said
         as a probe that might have stopped). An EC that has stayed the same too is said as well. A shot it
         hasn't moved for, more than `max_age_min` ago (`watered_min`, _unanswered_shot), is said before
         the EC: a working probe moves when its zone is watered."""
@@ -5393,7 +5394,7 @@ class Controller:
     def _hold_shot(self, room, zone, snap, now):
         """A dryback hold shot went in: the probe it went by has to show it before the next one comes
         (ZoneSnapshot.hold_unshown). On one valve that is the zone furthest into its own dryback, by its
-        own reading (snap.dryback_zone), else the zone's own. GT1, 9 Dec 2026: GT1-AT's probe showed none
+        own reading (snap.dryback_zone), else the zone's own. A grow, 9 Dec 2026: one zone's probe showed none
         of the night's hold shots for over 4 hours, and 11 went in before it rose. Kept in memory only:
         after a restart the next hold shot comes as it always did."""
         who = zone if snap.dryback_zone is None else snap.dryback_zone
@@ -7270,7 +7271,7 @@ class Controller:
                 for z, d in sorted(pub.items())
                 if d["block"] or "BLOCK" in d["reason"]
             ]
-            # GT1, 4 Nov 2026: probes renamed by a firmware update read nothing for hours, and the room
+            # A grow, 4 Nov 2026: probes renamed by a firmware update read nothing for hours, and the room
             # said "all zones in band" between its timer shots. A zone without a reading is never in band.
             blind = [
                 f"Z{z} {d['phase']} {self._no_reading_words(room, z, d)}"

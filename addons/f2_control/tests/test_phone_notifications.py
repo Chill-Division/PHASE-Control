@@ -1,5 +1,5 @@
 """Phone notifications. Every alert went to the one phone in the app's options, and most came again every
-30 minutes for as long as their cause lasted. GT1's last 72 hours before this had 77 alerts, 71 of them
+30 minutes for as long as their cause lasted. One grow's last 72 hours before this had 77 alerts, 71 of them
 CS-101, and none needed anyone right then.
 
 Once the integration has phone settings (Settings → Phone notifications), each room's descriptor
@@ -163,7 +163,7 @@ def test_an_empty_notify_service_option_goes_too_so_the_integration_forgets_the_
 
 
 def test_a_routine_problem_reaches_the_phone_once_while_home_assistant_hears_it_every_half_hour(monkeypatch):
-    # On GT1, over 72 hours, a probe holding still raised CS-101 every 30 minutes, and each reached the phone.
+    # In that grow, over 72 hours, a probe holding still raised CS-101 every 30 minutes, and each reached the phone.
     c, fake, room = _rig(monkeypatch)
     probe_alert(c)
     every_minute(c, 6 * 60, also=lambda: probe_alert(c))
@@ -476,13 +476,13 @@ def test_a_zone_copying_anothers_rescue_raises_none_of_its_own(monkeypatch):
 def test_on_one_valve_the_zone_the_shot_was_decided_on_is_named_once(monkeypatch):
     c, fake, room = _night(monkeypatch, zones=3, plumbing="pump_one_valve", mainline=None,
                            valves={str(z): "switch.fertigation" for z in (1, 2, 3)},
-                           zone_names={"1": "GT1-AT", "2": "GT1-LMC", "3": "GT1-BP"})
+                           zone_names={"1": "Bench A", "2": "Bench C", "3": "Bench B"})
     for zone in (1, 2, 3):
         probe(fake, zone, 30)
     c._loop_room(room, Clock.now())
     (note,) = [d for d in raised(fake) if d["notification_id"].startswith("f2_rescue_")]
     assert note["notification_id"] == "f2_rescue_default_z1"
-    assert note["title"] == "GT1-AT (Z1): rescue shot fired (CS-801)"
+    assert note["title"] == "Bench A (Z1): rescue shot fired (CS-801)"
     assert "One valve waters every zone in this room, so they all got it." in note["message"]
 
 

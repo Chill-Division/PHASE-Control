@@ -1,7 +1,7 @@
 """Auto setpoints: learn a zone from its own shots, fail P1 over to P2 when the substrate stops taking
 water, carry the achieved peak forward as the P1 target, and keep probing upward for a higher one.
 
-Numbers mirror F2 Zone 1 as measured 2026-09-19: the probe saturates near 36 %, a 3 % shot lifts about
+Numbers mirror a grow's zone as measured 2026-09-19: the probe saturates near 36 %, a 3 % shot lifts about
 1.8 points, and the live P1 target of 40 % is something that probe has never read.
 """
 import json
@@ -84,8 +84,8 @@ def test_shots_that_never_lifted_vwc_are_a_delivery_problem_not_saturation():
     assert "not reaching" in au.frozen_reason(learn)
 
 
-def _gt3_ramp(learn, peak=None):
-    """GT3, 9 Dec 2026: five ramp shots, each settling the one before it, then the engine ends the ramp
+def _ramp_9_dec(learn, peak=None):
+    """A grow, 9 Dec 2026: five ramp shots, each settling the one before it, then the engine ends the ramp
     at 87.3%, 14 minutes after the last shot, which lifted the zone from 65.5%. Returns its time."""
     learn["peak"] = peak
     au.new_day(learn, "2026-12-09", 61.5)
@@ -97,10 +97,10 @@ def _gt3_ramp(learn, peak=None):
 
 
 def test_with_no_peak_to_keep_a_ramp_is_judged_once_its_last_shot_has_settled():
-    # A Relearn Peak as GT3's ramp ended left no peak to keep, and judged at once, the ramp's highest
+    # A Relearn Peak as the grow's ramp ended left no peak to keep, and judged at once, the ramp's highest
     # settled reading was 65.5%, from before its last shot. The Peak target went down to 66.5%.
     learn = au.fresh()
-    last = _gt3_ramp(learn)
+    last = _ramp_9_dec(learn)
     assert au.ramp_outcome(learn, "P2", 87.3) == "pending" and learn["peak"] is None
     assert au.p1_target(learn, vwc=87.3, phase="P2") is None  # nothing moves while it waits
     au.tick(learn, 86.7, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # it settles
@@ -110,33 +110,33 @@ def test_with_no_peak_to_keep_a_ramp_is_judged_once_its_last_shot_has_settled():
 
 def test_a_zone_with_a_peak_to_keep_is_judged_once_its_last_shot_has_settled():
     learn = au.fresh()
-    last = _gt3_ramp(learn, peak=81.8)
+    last = _ramp_9_dec(learn, peak=81.8)
     assert au.ramp_outcome(learn, "P2", 87.3) == "pending" and learn["peak"] == 81.8
     au.tick(learn, 86.7, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)  # it settles
     assert au.ramp_outcome(learn, "P2", 86.7) == "reached"
     assert learn["peak"] == 86.7  # it holds more than its peak, so the peak goes up
     # A last shot that settles under a peak the zone has held never lowers it.
     learn = au.fresh()
-    last = _gt3_ramp(learn, peak=88.0)
+    last = _ramp_9_dec(learn, peak=88.0)
     au.tick(learn, 86.7, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)
     assert (au.ramp_outcome(learn, "P2", 86.7), learn["peak"]) == ("reached", 88.0)
 
 
-# GR1 on 12 Dec 2026, one peak for three zones. The room's reading right before each ramp shot, and each
+# A grow on 12 Dec 2026, one peak for three zones. The room's reading right before each ramp shot, and each
 # shot's size. The engine ended the ramp at its 80% target 12 minutes after the last shot, which settled
 # at 80.9% (the room's reading 20 minutes after it).
-GR1_PRE = [60.0, 62.2, 65.1, 66.0, 67.6, 69.2, 75.1]
-GR1_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5]
+MET_PRE = [60.0, 62.2, 65.1, 66.0, 67.6, 69.2, 75.1]
+MET_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5]
 
 
 def test_a_ramp_that_meets_its_target_raises_the_peak_to_where_its_last_shot_settles():
-    # Judged as the ramp ended, on the shots before its last (75.1% at most), GR1 kept the 78.9% it had,
+    # Judged as the ramp ended, on the shots before its last (75.1% at most), the grow kept the 78.9% it had,
     # and its next ramp aimed at 79.9% again. The relearn the next morning found 84.2%.
     learn = dict(au.fresh(), peak=78.9)
     au.new_day(learn, "2026-12-12", 60.2)
-    for k, (vwc, pct) in enumerate(zip(GR1_PRE, GR1_PCT)):
+    for k, (vwc, pct) in enumerate(zip(MET_PRE, MET_PCT)):
         au.shot(learn, "P1", pct, vwc, T0 + k * 12 * MIN)
-    last = T0 + (len(GR1_PRE) - 1) * 12 * MIN
+    last = T0 + (len(MET_PRE) - 1) * 12 * MIN
     au.tick(learn, 80.0, "P2", last + 12 * MIN, True, 0.0, 12)  # the engine ends the ramp at its target
     assert au.ramp_outcome(learn, "P2", 80.0) == "pending" and learn["peak"] == 78.9
     au.tick(learn, 80.9, "P2", last + au.SETTLE_MIN * MIN, True, 0.0, au.SETTLE_MIN)
@@ -159,7 +159,7 @@ def test_a_plateau_far_below_the_known_peak_is_not_believed():
 
 
 def test_a_ramp_that_reads_late_or_sits_flat_and_then_reaches_its_target_is_not_suspect():
-    # GR2, 24 October 2026: the THC-S read the first ramp shots 34 minutes late, so they settled flat, then
+    # A grow, 24 October 2026: the THC-S read the first ramp shots 34 minutes late, so they settled flat, then
     # the ramp climbed, sat at 77.7 for two shots and reached its target. Judged mid-ramp, it raised CS-404,
     # as on 19 and 20 October: three mornings that all went on to reach the target.
     learn = au.fresh()
@@ -180,26 +180,26 @@ def test_a_ramp_that_reads_late_or_sits_flat_and_then_reaches_its_target_is_not_
     assert au.frozen_reason(learn) is None and learn["peak"] == 84.8
 
 
-# GT1 on 12 Dec 2026. The room's reading right before each ramp shot, and each shot's size. Nine shots
+# Another grow on 12 Dec 2026. The room's reading right before each ramp shot, and each shot's size. Nine shots
 # that each lifted it about half a point, then the water reached its probes, and the climb ended at 84%.
-GT1_PRE = [47.0, 46.5, 46.6, 47.5, 48.0, 48.4, 48.9, 49.4, 50.1, 50.8, 64.7, 81.3, 83.8, 84.4]
-GT1_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2]
+CREEP_PRE = [47.0, 46.5, 46.6, 47.5, 48.0, 48.4, 48.9, 49.4, 50.1, 50.8, 64.7, 81.3, 83.8, 84.4]
+CREEP_PCT = [3.0, 3.2, 3.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2]
 
 
-def _gt1_ramp(learn, shots, gain=1.5):
+def _creep_ramp(learn, shots, gain=1.5):
     if learn["day"] is None:
         learn["gain"] = gain
         au.new_day(learn, "2026-12-12", 49.2)
     for k in shots:
-        au.shot(learn, "P1", GT1_PCT[k], GT1_PRE[k], T0 + k * 14 * MIN)
+        au.shot(learn, "P1", CREEP_PCT[k], CREEP_PRE[k], T0 + k * 14 * MIN)
 
 
 def test_a_climb_after_a_creep_teaches_one_gain_sample_over_all_their_water():
     learn = au.fresh()
-    _gt1_ramp(learn, range(12))  # the creep, then 64.7% and 81.3%, still climbing
+    _creep_ramp(learn, range(12))  # the creep, then 64.7% and 81.3%, still climbing
     assert learn["gain"] == 1.5  # nothing taught yet, not 13.9 points from one 5.2% shot
     assert [r.get("climb", False) for r in learn["ramp"]][-2:] == [True, True]
-    _gt1_ramp(learn, range(12, 13))  # 83.8%, 2.5 points for a 5.8% shot, weak for a gain of 1.5
+    _creep_ramp(learn, range(12, 13))  # 83.8%, 2.5 points for a 5.8% shot, weak for a gain of 1.5
     # So the climb ended at 81.3%. From 47% before the creep, 34.3 points for 46.7% of the substrate,
     # 0.73 a 1% shot, and the gain moves from 1.5 toward it.
     assert learn["gain"] == round(1.5 + au.ALPHA * (34.3 / 46.7 - 1.5), 3)
@@ -208,7 +208,7 @@ def test_a_climb_after_a_creep_teaches_one_gain_sample_over_all_their_water():
 def test_a_climb_still_going_as_the_ramp_ends_teaches_once_at_its_end():
     learn = au.fresh()
     learn["peak"] = 84.0
-    _gt1_ramp(learn, range(11))  # the creep, then 64.7%, and the engine ends the ramp at its shots
+    _creep_ramp(learn, range(11))  # the creep, then 64.7%, and the engine ends the ramp at its shots
     au.tick(learn, 81.3, "P2", T0 + (10 * 14 + au.SETTLE_MIN) * MIN, True, 0.0, au.SETTLE_MIN)
     assert learn["gain"] == 1.5
     assert au.ramp_outcome(learn, "P2", 81.3) == "reached"
@@ -218,7 +218,7 @@ def test_a_climb_still_going_as_the_ramp_ends_teaches_once_at_its_end():
 
 def test_a_climbs_marks_survive_a_restart_and_an_older_record_loads_without_them():
     learn = au.fresh()
-    _gt1_ramp(learn, range(12))  # mid-climb, so its shots are marked to teach together
+    _creep_ramp(learn, range(12))  # mid-climb, so its shots are marked to teach together
     again = au.restore(json.loads(json.dumps(learn)))
     assert again["ramp"] == learn["ramp"] and any(r.get("climb") for r in again["ramp"])
     older = json.loads(json.dumps(learn))
@@ -242,7 +242,7 @@ def test_the_spike_right_after_a_shot_is_not_the_peak():
 
 
 def test_a_shot_is_judged_by_what_it_retained_right_before_the_next_one():
-    # Seen on the twin of F2 Zone 1: eight minutes after a big shot the probe still rides the spike and
+    # Seen on the twin of a grow's zone: eight minutes after a big shot the probe still rides the spike and
     # reads +1.3..+1.8 even at saturation. Shot-to-shot the same ramp reads 1.6, 1.3, 1.5, then 0.5, 0.2.
     learn = au.fresh()
     au.new_day(learn, "d", 31.5)
@@ -301,15 +301,15 @@ def test_learned_state_survives_a_restart():
 
 
 # ------------------------------------------------------------------ a zone too steep to believe
-GR2_RATES = dict(day_rate=0.6, night_rate=1.1, day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
-GR2 = dict(p1_target_vwc=86.2, field_capacity=88.2, p2_vwc_threshold=84.7, p3_emergency_vwc_threshold=45.0,
-           p2_shot_size=3.0)
-GR2_DAY = dict(lights_on_h=7, lights_off_h=20, shots_today=3, dryback_pct=40.0, p0_wait_min=60, p1_shot_pct=5.0,
-               p1_gap_min=13, start_vwc=73.7, generative=True)
+STEEP_RATES = dict(day_rate=0.6, night_rate=1.1, day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
+STEEP = dict(p1_target_vwc=86.2, field_capacity=88.2, p2_vwc_threshold=84.7, p3_emergency_vwc_threshold=45.0,
+             p2_shot_size=3.0)
+STEEP_DAY = dict(lights_on_h=7, lights_off_h=20, shots_today=3, dryback_pct=40.0, p0_wait_min=60, p1_shot_pct=5.0,
+                 p1_gap_min=13, start_vwc=73.7, generative=True)
 
 
-def _gr2_morning(learn):
-    """GR2's ramp on 30 Nov 2026 as the controller drives it: each shot settles the one before it at the
+def _steep_morning(learn):
+    """A grow's ramp on 30 Nov 2026 as the controller drives it: each shot settles the one before it at the
     reading right before it, and the engine ends the ramp at its 86.2% target. Here the last shot then
     settles at that reading too."""
     au.new_day(learn, "2026-11-30", 73.7)
@@ -320,30 +320,30 @@ def _gr2_morning(learn):
 
 
 def test_a_zone_whose_ramp_shots_with_room_all_read_too_steep_is_planned_with_the_most_believed_gain():
-    """GR2, 27 Nov to 1 Dec 2026: each morning one 2.5% shot lifted it from about 74% to 86%, 4.8 points
+    """A grow, 27 Nov to 1 Dec 2026: each morning one 2.5% shot lifted it from about 74% to 86%, 4.8 points
     a 1% shot, and the ramp's later shots started at its 86.2% peak. With no gain it had no day plan:
     its maintenance trigger sat 1.5 points under its peak all day, nothing stopped the maintenance shots
     for the dryback, and its dawn reading was under the trigger, so P0 was skipped every morning."""
-    learn = dict(au.fresh(), peak=86.2, hold_days=2, **GR2_RATES)
-    assert _gr2_morning(learn) == "short"
+    learn = dict(au.fresh(), peak=86.2, hold_days=2, **STEEP_RATES)
+    assert _steep_morning(learn) == "short"
     assert learn["ramp"][0]["steep"] == 4.8 and "steep" not in learn["ramp"][1]  # the second had no room
     assert learn["gain"] == au.GAIN_MAX and au.model(learn) is not None
-    watering = dict(GR2_DAY, minutes_since_lights_on=60)
-    day = au.wanted(learn, GR2, vwc=86.2, phase="P2", plan_ctx=watering)
-    night = au.wanted(learn, GR2, vwc=80.0, phase="P3", plan_ctx=dict(GR2_DAY, minutes_since_lights_on=None))
+    watering = dict(STEEP_DAY, minutes_since_lights_on=60)
+    day = au.wanted(learn, STEEP, vwc=86.2, phase="P2", plan_ctx=watering)
+    night = au.wanted(learn, STEEP, vwc=80.0, phase="P3", plan_ctx=dict(STEEP_DAY, minutes_since_lights_on=None))
     assert day["p2_vwc_threshold"] == round(86.2 - au.GAIN_MAX * 3.0, 1) == 77.2  # one maintenance shot's lift
     assert night["p2_vwc_threshold"] == round(86.2 * 0.6 - 2.0, 1) == 49.7  # under the dryback's end: P0 runs
-    _recipe, plan = au.day_plan(learn, GR2, watering)
+    _recipe, plan = au.day_plan(learn, STEEP, watering)
     assert au.clock(plan.p2_stop_h) == "13:30"  # generative: maintenance may stop from the middle of the day
     # What the zone had before: no plan, and the default band, day and night.
     without = dict(learn, gain=None)
-    assert au.day_plan(without, GR2, watering) is None
-    assert au.wanted(without, GR2, vwc=86.2, phase="P2", plan_ctx=watering)["p2_vwc_threshold"] == 84.7
+    assert au.day_plan(without, STEEP, watering) is None
+    assert au.wanted(without, STEEP, vwc=86.2, phase="P2", plan_ctx=watering)["p2_vwc_threshold"] == 84.7
 
 
 def test_a_zone_that_has_a_gain_keeps_it_and_a_steep_shot_is_still_not_believed():
-    learn = dict(au.fresh(), peak=86.2, hold_days=2, gain=0.6, **GR2_RATES)
-    assert _gr2_morning(learn) == "short"
+    learn = dict(au.fresh(), peak=86.2, hold_days=2, gain=0.6, **STEEP_RATES)
+    assert _steep_morning(learn) == "short"
     assert learn["ramp"][0]["steep"] == 4.8 and learn["gain"] == 0.6
 
 
@@ -441,7 +441,7 @@ def test_status_tells_the_operator_what_it_is_doing():
 
 # ------------------------------------------------------------------ the engine's P1 EC gate
 def test_a_p1_ec_target_stricter_than_the_p2_target_must_not_hold_a_plateaued_ramp_in_flush():
-    # live F2 Zone 1 on 2026-09-19: pore EC 5.2, P1 EC target 4.5 (gate 5.18), P2 EC target 6.0
+    # a live grow's zone on 2026-09-19: pore EC 5.2, P1 EC target 4.5 (gate 5.18), P2 EC target 6.0
     assert au.p1_ec_gate(5.2, 4.5, 6.0) == 4.6  # just enough: 4.6 x 1.15 = 5.29
     assert au.p1_ec_gate(5.0, 4.5, 6.0) is None  # already passes
     assert au.p1_ec_gate(7.5, 4.5, 6.0) is None  # genuinely high EC: the engine's flush is what we want
@@ -517,7 +517,7 @@ def test_against_the_real_engine_a_plateau_hands_p1_over_to_p2_and_the_peak_carr
 
 
 def test_a_dryback_target_under_the_rescue_level_is_planned_only_as_deep_as_the_rescue_lets_it_go():
-    """GR2, 5 Oct 2026: a generative zone peaking at 84.8% with a 45% dryback target (hold 46.6%) and a
+    """A grow, 5 Oct 2026: a generative zone peaking at 84.8% with a 45% dryback target (hold 46.6%) and a
     50% rescue level. Auto setpoints stopped maintenance shots half-way through the day for the full
     45%, stepped the trigger down to 44.5% and, to keep the ladder, the rescue level down to 41.5%. The
     rescue is the operator's emergency floor: it stays at 50%, the dryback is planned only as deep as
@@ -548,7 +548,7 @@ def test_a_dryback_target_under_the_rescue_level_is_planned_only_as_deep_as_the_
 
 
 def test_the_overnight_threshold_sits_under_where_the_dryback_target_ends_so_p0_still_runs():
-    """GR2, 1 Oct 2026: the plan reckoned only about 25% of a 30% dryback reachable and held the
+    """A grow, 1 Oct 2026: the plan reckoned only about 25% of a 30% dryback reachable and held the
     threshold 2 points under that, 62.2%, from 17:00 through the night. The night dried to the target
     anyway (P3 now holds the zone there), so at lights-on the zone read under the threshold and P0 was
     skipped: "P0 bypass VWC 61<=rewater 63". The threshold now sits 2 points under where 30% ends."""
@@ -589,47 +589,47 @@ def test_the_overnight_threshold_sits_under_where_the_dryback_target_ends_so_p0_
 
 
 # ------------------------------------------------------------------ a trigger the zone can't stay over
-# GT1 on 19 Dec 2026, the room's reading (GT1-BP's probe, GT1-AT's at 100% and out of it): the ramp's
+# A grow on 19 Dec 2026, the room's reading (one zone's probe, the other's at 100% and out of it): the ramp's
 # last shot settled at 88.8% while the probe drained from 95%, so the peak went to 88.8% and the trigger
 # to 85.5%, one 3% shot under it. The probe settled at 84.1% to 85.9% from 10:06, back under the
 # trigger within minutes of each shot, and a maintenance shot went in every 6.5 minutes, 34 by 13:56.
 # These are its first three, and the reading before each.
-GT1_SHOTS = ((10 * 60 + 6, 85.4), (10 * 60 + 19, 85.6), (10 * 60 + 30, 85.6))
-GT1_CURRENT = dict(p1_target_vwc=89.8, field_capacity=91.8, p2_vwc_threshold=85.5, p3_emergency_vwc_threshold=48.0,
-                   p2_shot_size=3.0)
+STORM_SHOTS = ((10 * 60 + 6, 85.4), (10 * 60 + 19, 85.6), (10 * 60 + 30, 85.6))
+STORM_CURRENT = dict(p1_target_vwc=89.8, field_capacity=91.8, p2_vwc_threshold=85.5,
+                     p3_emergency_vwc_threshold=48.0, p2_shot_size=3.0)
 
 
-def _gt1():
-    """GT1-AT's record at 09:27 on 19 Dec 2026, its ramp judged: a 88.8% peak, 1.096 points a 1% shot."""
+def _storm():
+    """The grow's record at 09:27 on 19 Dec 2026, its ramp judged: a 88.8% peak, 1.096 points a 1% shot."""
     return dict(au.fresh(), peak=88.8, gain=1.096, outcome="short", hold_days=0, day="2026-12-19")
 
 
-def _top_ups(learn, shots=GT1_SHOTS, pct=3.0):
+def _top_ups(learn, shots=STORM_SHOTS, pct=3.0):
     """Maintenance shots at (minutes since midnight, the reading before it), each settling at the next."""
     for minute, vwc in shots:
         au.shot(learn, "P2", pct, vwc, T0 + minute * MIN)
 
 
-def _trigger(learn, current=GT1_CURRENT):
+def _trigger(learn, current=STORM_CURRENT):
     return au.wanted(learn, current, vwc=85.5, phase="P2", plan_ctx=None)["p2_vwc_threshold"]
 
 
 def test_maintenance_shots_that_keep_nothing_near_the_peak_put_the_trigger_under_where_the_zone_settles():
-    learn = _gt1()
-    assert _trigger(learn) == 85.5  # the peak less a 3% shot, over every reading GT1 gave after 10:06
-    _top_ups(learn, GT1_SHOTS[:2])
+    learn = _storm()
+    assert _trigger(learn) == 85.5  # the peak less a 3% shot, over every reading the grow gave after 10:06
+    _top_ups(learn, STORM_SHOTS[:2])
     assert learn["settles"] is None and _trigger(learn) == 85.5  # one that kept nothing is not enough
-    _top_ups(learn, GT1_SHOTS[2:])  # the third settles the second: two in a row kept nothing
+    _top_ups(learn, STORM_SHOTS[2:])  # the third settles the second: two in a row kept nothing
     assert learn["settles"] == 85.6
     assert _trigger(learn) == 82.3 == round(85.6 - 1.096 * 3.0, 1)
-    assert 82.3 < 84.1  # GT1's lowest reading after 10:30, so no fourth shot that day
+    assert 82.3 < 84.1  # the grow's lowest reading after 10:30, so no fourth shot that day
     assert au.status(learn, True)[1]["settles"] == 85.6
 
 
 def test_shots_that_keep_nothing_further_under_the_trigger_still_go_in():
     """A plant drinking its shots as fast as they go in, or a probe the water reaches late, keeps the
     reading under the trigger too. More than CEILING_NEAR_PTS under it, those shots teach nothing."""
-    learn = _gt1()
+    learn = _storm()
     _top_ups(learn, ((600, 82.0), (606, 82.1), (612, 82.0), (618, 82.1)))
     assert learn["settles"] is None and _trigger(learn) == 85.5
 
@@ -637,13 +637,13 @@ def test_shots_that_keep_nothing_further_under_the_trigger_still_go_in():
 def test_a_reading_that_drops_further_between_shots_is_not_where_the_zone_settles():
     """A probe that reads several points lower for a minute after a shot: that shot kept nothing, but
     the reading it settled at is no level the zone holds, and would put the trigger far down."""
-    learn = _gt1()
+    learn = _storm()
     _top_ups(learn, ((600, 85.4), (606, 79.0), (612, 85.4)))
     assert learn["settles"] is None and learn["top_ups"] == []
 
 
 def test_a_shot_that_keeps_its_water_starts_the_count_again():
-    learn = _gt1()
+    learn = _storm()
     _top_ups(learn, ((600, 85.4), (606, 85.4), (612, 88.0)))  # the first kept nothing, the second 2.6 points
     assert learn["settles"] is None and learn["top_ups"] == []
     _top_ups(learn, ((640, 85.4),))  # the third, back down from 88% by then, kept nothing
@@ -653,7 +653,7 @@ def test_a_shot_that_keeps_its_water_starts_the_count_again():
 
 
 def test_where_the_zone_settles_stays_through_the_days_and_a_restart_until_relearn_peak():
-    learn = _gt1()
+    learn = _storm()
     _top_ups(learn)
     au.new_day(learn, "2026-12-20", 62.8)
     assert learn["settles"] == 85.6 and _trigger(learn) == 82.3  # the next day's trigger starts under it
@@ -666,17 +666,17 @@ def test_where_the_zone_settles_stays_through_the_days_and_a_restart_until_relea
     au.relearn(learn, "P2")
     assert learn["settles"] is None and learn["top_ups"] == []
     # A record from before it loads with nothing learned, and a damaged one loads as a fresh zone.
-    older = {k: v for k, v in _gt1().items() if k not in ("settles", "top_ups")}
+    older = {k: v for k, v in _storm().items() if k not in ("settles", "top_ups")}
     assert au.restore(older)["settles"] is None and au.restore(older)["top_ups"] == []
-    assert au.restore(dict(_gt1(), top_ups="85.6")) == au.fresh()
+    assert au.restore(dict(_storm(), top_ups="85.6")) == au.fresh()
 
 
 def test_with_a_day_plan_the_trigger_stays_under_where_the_zone_settles_until_the_planned_stop():
-    learn = dict(_gt1(), day_rate=1.782, night_rate=1.374, day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
+    learn = dict(_storm(), day_rate=1.782, night_rate=1.374, day_n=au.MIN_RATE_DAYS, night_n=au.MIN_RATE_DAYS)
     _top_ups(learn)
     ctx = dict(lights_on_h=7, lights_off_h=20, shots_today=8, dryback_pct=25.0, p0_wait_min=60, p1_shot_pct=6.0,
                p1_gap_min=12, start_vwc=62.8, generative=True)
-    day = au.wanted(learn, GT1_CURRENT, vwc=85.6, phase="P2", plan_ctx=dict(ctx, minutes_since_lights_on=210))
-    night = au.wanted(learn, GT1_CURRENT, vwc=70.0, phase="P3", plan_ctx=dict(ctx, minutes_since_lights_on=None))
+    day = au.wanted(learn, STORM_CURRENT, vwc=85.6, phase="P2", plan_ctx=dict(ctx, minutes_since_lights_on=210))
+    night = au.wanted(learn, STORM_CURRENT, vwc=70.0, phase="P3", plan_ctx=dict(ctx, minutes_since_lights_on=None))
     assert day["p2_vwc_threshold"] == 82.3
     assert night["p2_vwc_threshold"] == round(88.8 * 0.75 - 2.0, 1)  # as before: under where the dryback ends

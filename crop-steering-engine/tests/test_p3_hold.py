@@ -2,7 +2,7 @@
 
 P3 used to water only below the rescue level, and the dryback target was read only by P2's early move
 to P3, which can start the dryback sooner but never stop it. A night that dried faster than the day
-went on past the target to the rescue level (seen live on GR2: a 30% dryback from an 86.5% peak should
+went on past the target to the rescue level (seen live in a grow: a 30% dryback from an 86.5% peak should
 end at 60.55%; drying 2.3 points an hour from 74.2% at 21:05, the zone was on course for about 51% by
 07:00, with the next shot at the 50% rescue level). Now each time a P3 zone dries to the day's peak
 less the dryback target it gets a rescue-sized shot, the time between P3 shots apart.
@@ -14,11 +14,11 @@ from crop_steering_engine import CAP_EXEMPT, decide, zone_status_label
 from crop_steering_engine.core import p3_hold_level
 from test_core import P, S
 
-GR2 = dict(peak_vwc=86.5, lights_on=False, hours_to_lights_on=6)
+PEAK_NIGHT = dict(peak_vwc=86.5, lights_on=False, hours_to_lights_on=6)
 
 
 def night(**snap):
-    return S(phase="P3", **dict(GR2, **snap))
+    return S(phase="P3", **dict(PEAK_NIGHT, **snap))
 
 
 def params(**kw):
@@ -60,7 +60,7 @@ def test_without_a_p3_time_between_shots_it_waits_the_p2_one_as_before():
 
 
 def test_the_p3_time_between_shots_spaces_the_hold_and_the_rescue_alike():
-    """Seen live on GR2: three hold shots a few minutes apart, each before the last had reached the
+    """Seen live in a grow: three hold shots a few minutes apart, each before the last had reached the
     probe, lifted the zone about 6 points past its hold. A rescue waited for nothing at all: a zone
     still reading under the rescue level after one got another every minute."""
     p = params(p2_time_between_min=5, p3_time_between_min=10)
@@ -84,7 +84,7 @@ def test_the_daily_water_limit_holds_it_but_never_the_rescue():
 
 
 def test_a_hold_shot_its_probe_has_not_shown_holds_the_next_one_back():
-    """GT1, 9 Dec 2026: GT1-AT's probe showed none of the night's hold shots for over 4 hours, and one
+    """A grow, 9 Dec 2026: one zone's probe showed none of the night's hold shots for over 4 hours, and one
     went in every 32 minutes, 11 in all, before it rose from 52.9% to 87%. The next waits for it now."""
     waiting = decide(night(vwc=52.9, minutes_since_shot=32, hold_unshown=True), params())
     assert waiting[2] is False and waiting[4].kind == "idle"

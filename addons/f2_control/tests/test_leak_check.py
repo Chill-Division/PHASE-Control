@@ -1,8 +1,8 @@
 """A shot that takes far more from the reservoir than this room's shots usually do: water escaping, from
 a burst line, a loose fitting or a lateral off its clip.
 
-GR1, 21 Nov 2026: a lateral came off its clip at the 10:15 shot. Each 7.2 L shot took about 40 L from
-the reservoir from then on (76% to 57%, then 37%, 15% and empty by 12:26), where GR1's shots took about
+A grow, 21 Nov 2026: a lateral came off its clip at the 10:15 shot. Each 7.2 L shot took about 40 L from
+the reservoir from then on (76% to 57%, then 37%, 15% and empty by 12:26), where the grow's shots took about
 1.45 times their litres all morning, and nothing said so. Now, once the level has settled after a shot,
 how far it took the level down is judged against how far this room's shots usually take it for their
 litres, learned from its own shots: the first that takes far more warns (CS-708), the second in a row holds watering (CS-709),
@@ -32,11 +32,11 @@ from test_nutrient_batch import (  # noqa: F401 - clock is the autouse fake cloc
     clock,
 )
 
-PER_PCT = 145 / 70  # what 1% of the reservoir holds, as a refill showed (GR1's 145 L fill)
-USUAL = 1.45 / PER_PCT  # GR1's shots take 1.45 L from it a litre: 0.7 points of its level
+PER_PCT = 145 / 70  # what 1% of the reservoir holds, as a refill showed (the grow's 145 L fill)
+USUAL = 1.45 / PER_PCT  # the grow's shots take 1.45 L from it a litre: 0.7 points of its level
 
 
-def _gr1(pct=90.0, learned=True, **plan):
+def _flower_room(pct=90.0, learned=True, **plan):
     c, fake, room = _room(plan={**FLOWER, **plan}, pct=pct)
     room.batch["litres_per_pct"] = PER_PCT
     if learned:
@@ -75,10 +75,10 @@ def _taking(per_shot_l, litres=7.2):
 
 # ---------------------------------------------------------------- what this room's shots usually take
 def test_the_first_shots_teach_the_rooms_usual_draw_and_judge_nothing():
-    """GR1's shots took about 1.45 times their litres from the tank (its drippers give more than set,
+    """The grow's shots took about 1.45 times their litres from the tank (its drippers give more than set,
     or the fill holds less than 145 L): that is its normal, not a leak. The first three shots only teach
     it, even one that took four times its litres."""
-    c, fake, room = _gr1(learned=False)
+    c, fake, room = _flower_room(learned=False)
     shot = _taking(7.2 * 1.45)
     shot(c, fake, room, start=90.0)
     _settle(c, room)
@@ -91,7 +91,7 @@ def test_the_first_shots_teach_the_rooms_usual_draw_and_judge_nothing():
 
 
 def test_a_shot_before_the_usual_is_learned_is_never_a_leak():
-    c, fake, room = _gr1(learned=False)
+    c, fake, room = _flower_room(learned=False)
     _taking(40.0)(c, fake, room, start=90.0)
     _settle(c, room, passes=2)
     assert not _alerts(fake, "CS-708") and room.batch["leaky"] == 0
@@ -99,21 +99,21 @@ def test_a_shot_before_the_usual_is_learned_is_never_a_leak():
 
 
 def test_a_normal_shot_moves_the_usual_a_little_and_an_odd_one_no_further_than_twice_it():
-    c, fake, room = _gr1()
+    c, fake, room = _flower_room()
     _taking(7.2 * 2.0)(c, fake, room, start=90.0)  # 2 L a litre: 0.97 points
     _settle(c, room)
     two = 2.0 / PER_PCT
     assert room.batch["draw_pct_per_l"] == pytest.approx(USUAL + controller.DRAW_ALPHA * (two - USUAL), abs=0.001)
     assert room.batch["draw_n"] == 11
-    c, fake, room = _gr1()
+    c, fake, room = _flower_room()
     _taking(7.2 * 1.45 * 2.9)(c, fake, room, start=90.0)  # 2.9 times the usual: no leak, counted as twice
     _settle(c, room)
     assert room.batch["draw_pct_per_l"] == pytest.approx(USUAL * (1 + controller.DRAW_ALPHA), abs=0.001)
 
 
-# ---------------------------------------------------------------- GR1, 21 Nov 2026
-def test_gr1_the_first_leaky_shot_warns_and_the_second_holds_watering():
-    c, fake, room = _gr1(pct=76.0)
+# ---------------------------------------------------------------- a grow, 21 Nov 2026
+def test_the_first_leaky_shot_warns_and_the_second_holds_watering():
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)  # 10:15: 19 points, about 39 L, where 7.2 L usually take 10
     _settle(c, room)
     assert not _alerts(fake, "CS-708")  # read again a pass later first: one bad echo is no leak
@@ -147,7 +147,7 @@ def test_gr1_the_first_leaky_shot_warns_and_the_second_holds_watering():
 
 
 def test_one_bad_echo_is_no_leak_and_the_fuller_reading_is_the_one_judged():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)
     _settle(c, room)
     _level(fake, 71.0)  # the next pass reads 5 points down: the 19 was an echo off the side
@@ -158,7 +158,7 @@ def test_one_bad_echo_is_no_leak_and_the_fuller_reading_is_the_one_judged():
 
 
 def test_a_shot_that_starts_before_the_second_reading_joins_the_first():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)
     _settle(c, room)  # leaky on the first reading: read again next pass
     _shot(c, fake, room, 7.2, 37.0)  # the next shot comes first, and the two are judged as one
@@ -173,7 +173,7 @@ def test_a_shot_that_starts_before_the_second_reading_joins_the_first():
 
 
 def test_a_shot_long_after_one_never_judged_starts_afresh():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)
     _later(3600)  # no pass judged it meanwhile
     _shot(c, fake, room, 7.2, 52.0)
@@ -181,7 +181,7 @@ def test_a_shot_long_after_one_never_judged_starts_afresh():
 
 
 def test_a_level_that_reads_nothing_once_it_settles_judges_nothing():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)
     fake.set_state(DISTANCE, "unavailable")
     _settle(c, room)
@@ -189,7 +189,7 @@ def test_a_level_that_reads_nothing_once_it_settles_judges_nothing():
 
 
 def test_a_normal_shot_after_a_warning_takes_it_down():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)
     _settle(c, room, passes=2)
     assert room.batch["leaky"] == 1
@@ -200,7 +200,7 @@ def test_a_normal_shot_after_a_warning_takes_it_down():
 
 
 def test_shots_in_a_row_are_judged_together_from_the_level_before_the_first():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 3.6, 73.5)
     _later(30)  # the next zone's shot, before the first's level has settled
     _shot(c, fake, room, 3.6, 71.0)
@@ -210,7 +210,7 @@ def test_shots_in_a_row_are_judged_together_from_the_level_before_the_first():
 
 
 def test_with_its_hold_off_the_leak_check_only_warns():
-    c, fake, room = _gr1(pct=76.0, leak_hold=False)
+    c, fake, room = _flower_room(pct=76.0, leak_hold=False)
     for after in (57.0, 37.0, 15.0):
         _shot(c, fake, room, 7.2, after)
         _settle(c, room, passes=2)
@@ -223,7 +223,7 @@ def test_with_its_hold_off_the_leak_check_only_warns():
 
 
 def test_a_factor_of_zero_switches_the_check_off():
-    c, fake, room = _gr1(pct=76.0, leak_factor=0)
+    c, fake, room = _flower_room(pct=76.0, leak_factor=0)
     for after in (57.0, 37.0):
         _shot(c, fake, room, 7.2, after)
         _settle(c, room, passes=2)
@@ -232,11 +232,11 @@ def test_a_factor_of_zero_switches_the_check_off():
 
 
 def test_a_room_can_set_how_far_over_its_usual_a_shot_must_go():
-    c, fake, room = _gr1(pct=76.0, leak_factor=5.0)
+    c, fake, room = _flower_room(pct=76.0, leak_factor=5.0)
     _shot(c, fake, room, 7.2, 57.0)  # 39 L: 3.8 times the usual 10 L, under 5
     _settle(c, room, passes=2)
     assert not _alerts(fake, "CS-708")
-    c, fake, room = _gr1(pct=76.0, leak_min_l=40.0)
+    c, fake, room = _flower_room(pct=76.0, leak_min_l=40.0)
     _shot(c, fake, room, 7.2, 57.0)  # 29 L over the usual, under 40
     _settle(c, room, passes=2)
     assert not _alerts(fake, "CS-708")
@@ -246,7 +246,7 @@ def test_in_a_big_reservoir_a_drop_its_level_can_wobble_by_is_no_leak():
     """A 1000 L reservoir: 1% is 10 L, and a level sensor's wobble of a point or two is 10-20 L. A 2 L
     shot that reads 1.5 points down took 15 L by the level: over three times its usual, and 13 L over
     it, but within 2% of the reservoir."""
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     room.batch.update(litres_per_pct=10.0, draw_pct_per_l=0.1)  # 1 L from it a litre
     _shot(c, fake, room, 2.0, 74.5)
     _settle(c, room, passes=2)
@@ -260,14 +260,14 @@ def test_in_a_big_reservoir_a_drop_its_level_can_wobble_by_is_no_leak():
 def test_a_reservoir_filled_by_hand_is_judged_in_points_of_its_level():
     """No refill has shown what 1% of it holds: the litres a leak must take over the usual count as
     this room's own shots take the level down (10 L of shots, 7 points), and it is said in points."""
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     room.batch["litres_per_pct"] = None
     _shot(c, fake, room, 7.2, 57.0)
     _settle(c, room, passes=2)
     (warning,) = _alerts(fake, "CS-708")
     assert warning["message"].startswith(
         "A 7.2 L shot took 19% of the reservoir, where this room's shots that size usually take 5.0%. ")
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     room.batch["litres_per_pct"] = None
     _shot(c, fake, room, 7.2, 64.0)  # 12 points: 2.4 times the usual 5
     _settle(c, room, passes=2)
@@ -275,7 +275,7 @@ def test_a_reservoir_filled_by_hand_is_judged_in_points_of_its_level():
 
 
 def test_nothing_is_judged_across_a_refill():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 7.2, 57.0)
     room.batch["started"] = _Clock.now().isoformat()  # a refill started (and finished) since the shot
     _settle(c, room, passes=2)
@@ -283,21 +283,21 @@ def test_nothing_is_judged_across_a_refill():
 
 
 def test_a_level_that_rose_teaches_nothing():
-    c, fake, room = _gr1(pct=60.0)
+    c, fake, room = _flower_room(pct=60.0)
     _shot(c, fake, room, 7.2, 90.0)  # filled by hand meanwhile
     _settle(c, room)
     assert room.batch["draw_n"] == 10 and room._draw is None
 
 
 def test_a_shot_too_small_for_the_level_to_show_teaches_nothing():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     _shot(c, fake, room, 1.5, 75.0)
     _settle(c, room)
     assert room.batch["draw_n"] == 10
 
 
 def test_a_shot_that_gave_no_water_is_forgotten():
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     c._draw_begin(room)  # the shot was cut before anything opened: no water counted
     _settle(c, room)
     assert room._draw is None
@@ -313,7 +313,7 @@ def test_without_a_level_nothing_is_judged():
 
 # ---------------------------------------------------------------- while watering is held
 def _held(pct=37.0):
-    c, fake, room = _gr1(pct=pct)
+    c, fake, room = _flower_room(pct=pct)
     room.batch.update(leaky=2, leak_hold={"at": _Clock.now().isoformat(), "litres": 7.2, "shots": 1,
                                           "took": 20.0, "usual": 5.04, "per_pct": PER_PCT})
     return c, fake, room
@@ -390,7 +390,7 @@ def test_switching_the_room_off_ends_the_hold_too():
 
 @pytest.mark.parametrize("setting", [{"leak_hold": False}, {"leak_factor": 0}])
 def test_setting_the_check_not_to_hold_or_off_ends_the_hold(setting):
-    c, fake, room = _gr1(pct=37.0, **setting)
+    c, fake, room = _flower_room(pct=37.0, **setting)
     room.batch.update(leaky=2, leak_hold={"at": _Clock.now().isoformat(), "litres": 7.2, "took": 20.0,
                                           "usual": 5.04})
     _tick(c, room)
@@ -480,7 +480,7 @@ def test_a_saved_batch_from_before_the_leak_check_loads_with_nothing_learned_or_
 def test_a_reservoir_two_rooms_read_the_same_level_of_is_not_judged():
     """Its level can't tell one room's shots from the other's: another room's shot while this one's
     settles would read as this one taking more."""
-    c, fake, room = _gr1(pct=76.0)
+    c, fake, room = _flower_room(pct=76.0)
     other = controller.Room("other", "other_", room.zones, room.hw, KILL, 10, 22)
     c.rooms.append(other)
     _shot(c, fake, room, 7.2, 57.0)
@@ -488,16 +488,16 @@ def test_a_reservoir_two_rooms_read_the_same_level_of_is_not_judged():
 
 
 # ---------------------------------------------------------------- shots that took almost nothing
-# GR1, 17 Dec 2026: the reservoir ran dry at 07:18, and the 13 ramp shots after its refill took nothing from
+# A grow, 17 Dec 2026: the reservoir ran dry at 07:18, and the 13 ramp shots after its refill took nothing from
 # it while every probe kept drying (most likely the pump had lost its prime). Each taught the check that
-# GR1's shots take less, until it held a sixth of what they take, and the next two normal shots, at 14:54
+# the grow's shots take less, until it held a sixth of what they take, and the next two normal shots, at 14:54
 # and 17:24, read as a leak: CS-708, then the hold. A 20 L shot takes 14 points of this room's level
 # (29 L), and a dry shot must fall the leak litres (10 L, 4.8 points) short of that too.
 RELEARN = "button.crop_steering_relearn_leak_check"
 
 
 def test_a_shot_that_took_almost_nothing_says_so_teaches_nothing_and_holds_nothing():
-    c, fake, room = _gr1(pct=82.0)
+    c, fake, room = _flower_room(pct=82.0)
     _shot(c, fake, room, 20.0, 81.8)
     _settle(c, room)
     assert not _alerts(fake, "CS-710")  # read again a pass later first
@@ -518,8 +518,8 @@ def test_a_shot_that_took_almost_nothing_says_so_teaches_nothing_and_holds_nothi
     assert c._phone_cause({"room": room, "zone": None, "code": "CS-710"}) is True  # reminds while it lasts
 
 
-def test_gr1_17_dec_thirteen_dry_ramp_shots_leave_the_usual_and_the_next_normal_shot_is_no_leak():
-    c, fake, room = _gr1(pct=82.0)
+def test_17_dec_thirteen_dry_ramp_shots_leave_the_usual_and_the_next_normal_shot_is_no_leak():
+    c, fake, room = _flower_room(pct=82.0)
     ramp = (20.1, 21.5, 23.0, 24.4, 25.9, 27.3, 28.8, 30.2, 31.6, 33.1, 34.5, 36.0, 37.4)
     for n, litres in enumerate(ramp):
         _shot(c, fake, room, litres, 82.0 - 0.8 * (n % 2))  # the level flips between two readings
@@ -530,7 +530,7 @@ def test_gr1_17_dec_thirteen_dry_ramp_shots_leave_the_usual_and_the_next_normal_
     assert not _alerts(fake, "CS-708") and not _alerts(fake, "CS-709")
     _level(fake, 30.0)  # 11:45: watered by hand, the pump primed again
     _tick(c, room)
-    for after in (20.0, 10.0):  # 14:54 and 17:24: 14.4 L shots taking 21 L, as GR1's always have
+    for after in (20.0, 10.0):  # 14:54 and 17:24: 14.4 L shots taking 21 L, as the grow's always have
         _shot(c, fake, room, 14.4, after)
         _settle(c, room, passes=2)
     assert not _alerts(fake, "CS-708") and not _alerts(fake, "CS-709")
@@ -541,7 +541,7 @@ def test_gr1_17_dec_thirteen_dry_ramp_shots_leave_the_usual_and_the_next_normal_
 
 
 def test_a_level_slow_to_show_a_shot_is_no_dry_shot_and_its_later_reading_teaches():
-    c, fake, room = _gr1(pct=82.0)
+    c, fake, room = _flower_room(pct=82.0)
     _shot(c, fake, room, 20.0, 82.0)  # not moved yet when the shot has settled
     _settle(c, room)
     _level(fake, 68.0)  # the next pass shows its 14 points
@@ -555,7 +555,7 @@ def test_a_level_slow_to_show_a_shot_is_no_dry_shot_and_its_later_reading_teache
 def test_a_small_shot_on_a_level_that_wobbles_is_said_by_no_one_and_teaches_nothing():
     """A 5 L shot usually takes 3.5 points, under the 4.8 a dry shot must fall short by: one that read no
     drop may be the level's wobble. It still teaches nothing, as it would pull the usual down."""
-    c, fake, room = _gr1(pct=82.0)
+    c, fake, room = _flower_room(pct=82.0)
     _shot(c, fake, room, 5.0, 82.0)
     _settle(c, room, passes=2)
     assert not _alerts(fake, "CS-710") and room.batch["dry"] == 0
@@ -563,7 +563,7 @@ def test_a_small_shot_on_a_level_that_wobbles_is_said_by_no_one_and_teaches_noth
 
 
 def test_a_leaky_shot_ends_a_dry_warning_and_a_dry_shot_ends_a_run_of_leaky_ones():
-    c, fake, room = _gr1(pct=82.0)
+    c, fake, room = _flower_room(pct=82.0)
     _shot(c, fake, room, 20.0, 82.0)
     _settle(c, room, passes=2)
     assert room.batch["dry"] == 1
@@ -622,7 +622,7 @@ def test_a_learn_again_press_older_than_half_an_hour_is_noted_not_acted_on(capsy
 
 
 def test_learn_again_with_nothing_learned_says_so_and_a_restart_never_takes_the_press_for_a_new_one(capsys):
-    c, fake, room = _gr1(pct=60.0, learned=False)
+    c, fake, room = _flower_room(pct=60.0, learned=False)
     pressed = _relearn(fake)
     _tick(c, room)
     assert "Someone asked the leak check to learn again. It had learned nothing yet." in capsys.readouterr().out
@@ -636,9 +636,9 @@ def test_learn_again_with_nothing_learned_says_so_and_a_restart_never_takes_the_
 
 # ---------------------------------------------------------------- what dry shots taught before 1.13.1
 def test_a_usual_under_half_a_litre_a_litre_is_forgotten_once_and_its_hold_ends(capsys):
-    """GR1's usual on 18 Dec 2026 was 0.24 L from the reservoir for each litre of shots, taught by the dry
+    """A grow's usual on 18 Dec 2026 was 0.24 L from the reservoir for each litre of shots, taught by the dry
     shots, where its shots take about 1.45 L, and its leak hold had held watering since 07:26."""
-    c, fake, room = _gr1(pct=60.0, learned=False)
+    c, fake, room = _flower_room(pct=60.0, learned=False)
     room.batch.update(draw_pct_per_l=0.24 / PER_PCT, draw_n=40, leaky=2, draw_checked=False,
                       leak_hold={"at": _Clock.now().isoformat(), "litres": 18.7, "shots": 1, "took": 14.0,
                                  "usual": 2.2, "per_pct": PER_PCT})
@@ -657,11 +657,11 @@ def test_a_usual_under_half_a_litre_a_litre_is_forgotten_once_and_its_hold_ends(
 
 
 def test_a_usual_a_room_can_take_is_kept_by_the_one_check():
-    c, fake, room = _gr1(pct=60.0, learned=False)
+    c, fake, room = _flower_room(pct=60.0, learned=False)
     room.batch.update(draw_pct_per_l=0.6 / PER_PCT, draw_n=12, draw_checked=False)  # drippers giving less
     _tick(c, room)
     assert (room.batch["draw_n"], room.batch["draw_checked"]) == (12, True)
-    c, fake, room = _gr1(pct=60.0, learned=False)
+    c, fake, room = _flower_room(pct=60.0, learned=False)
     room.batch.update(litres_per_pct=None, draw_pct_per_l=0.05, draw_n=12, draw_checked=False)  # by hand
     _tick(c, room)
     assert (room.batch["draw_n"], room.batch["draw_checked"]) == (12, True)  # no litres to judge it by

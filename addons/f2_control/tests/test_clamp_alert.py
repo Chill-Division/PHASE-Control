@@ -1,8 +1,8 @@
 """The "setting outside the engine's range" alert is for anybody's room, and says what to do.
 
-First real install: a tent set its field capacity to 95 %, which the number entity accepted and the
-engine limited to 90. The notification was titled "F2 config clamp": F2 is one facility's room
-name, and nothing in the text said the value had been limited, or how to clear it. The engine now
+First real install: a grow set its field capacity to 95 %, which the number entity accepted and the
+engine limited to 90. The notification was titled with one facility's room name and "config clamp",
+and nothing in the text said the value had been limited, or how to clear it. The engine now
 takes every moisture level its setting accepts (95 included), so these use 35: below field
 capacity's floor of 40, a value only an older install can still hold.
 """
@@ -31,7 +31,7 @@ def test_a_value_the_engine_limits_is_reported_in_words_anyone_can_act_on():
     states = _room(1)
     states["number.crop_steering_zone_1_field_capacity"] = ("35", {})
     (alert,) = _loop(states)
-    assert "F2" not in alert["title"] and "range" in alert["title"]
+    assert "config clamp" not in alert["title"] and "range" in alert["title"]
     assert "field_capacity=35" in alert["message"] and "40" in alert["message"]
     assert "nearest allowed value" in alert["message"] and alert["title"].endswith("(CS-401)")
     assert alert["notification_id"] == "f2_cfg_default_z1_field_capacity"  # same id: it replaces the old card
@@ -46,15 +46,15 @@ def test_the_alert_names_the_zone_the_way_every_other_notification_does():
     from test_zone_count import DESCRIPTOR
 
     states = _room(1)
-    states[DESCRIPTOR][1]["zone_names"] = {"1": "GT1"}
+    states[DESCRIPTOR][1]["zone_names"] = {"1": "Bench A"}
     states["number.crop_steering_zone_1_field_capacity"] = ("35", {})
     (alert,) = _loop(states)
-    assert alert["title"].startswith("GT1 (Z1): ") and "default" not in alert["title"]
+    assert alert["title"].startswith("Bench A (Z1): ") and "default" not in alert["title"]
     assert alert["notification_id"] == "f2_cfg_default_z1_field_capacity"
 
 
 # ---------------------------------------------------------------- it goes once the setting is in range
-# GT4's Maximum EC notification came back every 30 minutes from 11:59 to 19:35 on 18 Dec, and nothing but
+# A grow's Maximum EC notification came back every 30 minutes from 11:59 to 19:35 on 18 Dec, and nothing but
 # Dismiss took it down. It now goes at the first pass that finds its setting back in range.
 FC = "number.crop_steering_zone_1_field_capacity"
 OPTIONS = {"num_zones": 1, "enable_flag": "input_boolean.f2_control_enabled"}
@@ -101,7 +101,7 @@ def test_one_raised_before_a_restart_goes_too():
 
 
 def test_after_the_update_any_old_notification_goes_once():
-    """A state file from before the list. GT4's Maximum EC of 20 had CS-401 up from 1.12.3, and the
+    """A state file from before the list. A grow's Maximum EC of 20 had CS-401 up from 1.12.3, and the
     engine now uses 20 as set: its notification goes at the first pass, with any other setting's but
     the one still out of range, and the next pass takes nothing down."""
     states = _room(1)

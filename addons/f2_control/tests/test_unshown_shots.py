@@ -2,9 +2,9 @@
 watering. The dryback hold waits for its probe now (test_hold_waits_for_its_probe), so one hold shot the
 next waits on is a run to say, as UNSHOWN_SHOTS rescues are.
 
-GT1, 30 Nov to 6 Dec 2026: GT1-AT, under its overnight dryback line, kept falling through its dryback hold
+A grow, 30 Nov to 6 Dec 2026: one zone, under its overnight dryback line, kept falling through its dryback hold
 shots, one every 30 minutes, and its reading rose only 3 to 5 hours after the first, after 7 to 11 of
-them, 28 to 44% of its pot. Its valve watered GT1-BP with every one. Nothing said so: the room's line
+them, 28 to 44% of its pot. Its valve watered the grow's other zone with every one. Nothing said so: the room's line
 read "Holding: all zones in band" between the shots.
 """
 from datetime import timedelta
@@ -51,8 +51,8 @@ def _pass(c, fake, room, minutes, readings):
 
 
 @pytest.mark.parametrize("method", ["Lowest", "Average"])
-def test_gt1_a_zone_falling_through_its_shots_is_said_once_with_its_valve_mates(monkeypatch, capsys, method):
-    # GT1 steers on its Lowest probe. On the Average the room reads higher, but it is still zone 1's own
+def test_a_zone_falling_through_its_shots_is_said_once_with_its_valve_mates(monkeypatch, capsys, method):
+    # That grow steers on its Lowest probe. On the Average the room reads higher, but it is still zone 1's own
     # reading that has to show the shots.
     c, fake, room = _night(monkeypatch, method=method)
     shots = []

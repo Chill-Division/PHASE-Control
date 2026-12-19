@@ -1,7 +1,7 @@
 """Every notification carries an error code, names the room and zone the operator's way, and a
 zone without a usable moisture reading says which of three different things is wrong.
 
-First real install, after 2.20.3: "default GT4 (Z2) probe dead — blind schedule", "No live VWC at
+First real install, after 2.20.3: "default Bench B (Z2) probe dead, blind schedule", "No live VWC at
 sensor.crop_steering_vwc_zone_2 and no healthy sibling". The probe was fine; it sat in a cube with
 no plant, so its reading never moved. "default" is the controller's internal name for the first
 room, and the one sentence covered a missing sensor, an unavailable one, an impossible number and
@@ -68,8 +68,8 @@ def _probe_alert(value, *, last_updated=None, names=None, room_name=None, both=F
 def test_a_reading_that_has_not_moved_is_not_called_a_dead_probe():
     """The case on the first real install: a probe in a cube with no plant."""
     stale = (datetime.now(timezone.utc) - timedelta(minutes=47)).isoformat()
-    alert = _probe_alert("31.2", last_updated=stale, names={"1": "GT1", "2": "GT4"}, both=True)
-    assert alert["title"] == "GT4 (Z2): moisture reading hasn't changed (CS-101)"
+    alert = _probe_alert("31.2", last_updated=stale, names={"1": "Bench A", "2": "Bench B"}, both=True)
+    assert alert["title"] == "Bench B (Z2): moisture reading hasn't changed (CS-101)"
     message = alert["message"]
     assert "stayed at 31.2% for 47 minutes" in message
     assert "no plant in it" in message
@@ -91,7 +91,7 @@ def test_a_still_reading_whose_ec_kept_changing_says_the_probe_is_probably_worki
 
 
 def test_a_still_100_whose_ec_kept_changing_is_the_top_of_its_scale():
-    # GT1-AT, 3 Nov 2026: 100% for over an hour, said as a probe that might have stopped.
+    # A grow, 3 Nov 2026: 100% for over an hour, said as a probe that might have stopped.
     message = _probe_alert("100", last_updated=STALE_47, both=True)["message"]
     assert ("stayed at 100% for 47 minutes, but its EC has kept changing, so the probe is probably "
             "still working. 100% is the top of its scale, which a probe reads sitting in water") in message
@@ -176,15 +176,15 @@ def test_the_ec_notification_names_the_sensor_actually_read():
 
 
 def test_a_zone_with_a_working_neighbour_says_which_one_it_copies():
-    alert = _probe_alert("unavailable", names={"1": "GT1", "2": "GT4"})
-    assert "gets the same shots as GT1 (Z1), whose probe is working" in alert["message"]
+    alert = _probe_alert("unavailable", names={"1": "Bench A", "2": "Bench B"})
+    assert "gets the same shots as Bench A (Z1), whose probe is working" in alert["message"]
     assert "timer" not in alert["message"]
 
 
 # ------------------------------------------------------------------ which room
 def test_the_room_is_called_what_the_operator_called_it():
-    alert = _probe_alert("unavailable", names={"2": "GT4"}, room_name="Tent")
-    assert alert["title"] == "Tent · GT4 (Z2): moisture sensor not reporting (CS-102)"
+    alert = _probe_alert("unavailable", names={"2": "Bench B"}, room_name="Room A")
+    assert alert["title"] == "Room A · Bench B (Z2): moisture sensor not reporting (CS-102)"
 
 
 def test_one_unnamed_room_says_nothing_about_the_room():
@@ -222,7 +222,7 @@ def test_notification_ids_do_not_follow_the_wording():
     """UPGRADE IN PLACE: the new text replaces the card an older controller raised, instead of
     adding a second one beside it."""
     states = _room(2)
-    states[DESCRIPTOR][1].update(zone_names={"2": "GT4"}, room_name="Tent")
+    states[DESCRIPTOR][1].update(zone_names={"2": "Bench B"}, room_name="Room A")
     states["sensor.crop_steering_vwc_zone_2"] = ("unavailable", {})
     _c, alerts = _alerts(states)
     assert "f2_blind_default_z2" in alerts

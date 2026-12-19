@@ -1,7 +1,7 @@
 """A zone's moisture that has stopped changing is still steered by for up to STILL_KEEP_MIN (2 hours),
 on a valve of its own as in a one-valve room.
 
-GR2, 25 Nov 2026, early veg, one zone on its own valve: on a quiet night its moisture held at 69.8% for
+A grow, 25 Nov 2026, early veg, one zone on its own valve: on a quiet night its moisture held at 69.8% for
 36 minutes, its EC still moving. At 20 minutes the controller took the probe for dead (CS-101), and 15
 minutes later its timer watered the zone, 3.8 L at 04:29, back up to its peak 2.5 hours before
 lights-on. In the 3.5 days before, it had taken that probe for dead 7 more times, each time saved by the
@@ -95,7 +95,7 @@ def test_a_still_reading_is_steered_by_for_2_hours_then_the_timer_takes_over():
     assert "stayed at 60% for 2.3 hours, but its EC has kept changing" in alert
 
 
-def test_gr2_a_quiet_night_in_early_veg_gets_no_timer_shot():
+def test_a_quiet_night_in_early_veg_gets_no_timer_shot():
     # 25 Nov 2026, 04:29, lights 07:00-20:00 there (10:00-22:00 here): 69.8% since 03:53, last watered
     # at 14:55 the day before, the overnight target far below.
     _Clock.current = _Clock(2026, 9, 26, 4, 29)

@@ -206,7 +206,7 @@ def refill_estimate(readings, current, threshold, now):
     start = now - DAY_S
     day = sorted((r for r in readings if start <= r[0] <= now), key=lambda r: r[0])
     # Home Assistant records a change, not a level that holds still: the level in force before the day
-    # counts as recorded (GR2, 5 Nov 2026, watered only in its morning ramp).
+    # counts as recorded (a grow, 5 Nov 2026, watered only in its morning ramp).
     first = min((r[0] for r in readings if r[0] <= now), default=math.inf)
     if first > now - LEAST_HISTORY_S:
         return None, None, "It needs about a day of recorded level first."

@@ -184,7 +184,7 @@ def _slow_switch_report(monkeypatch, fake, clock, entity, service, lag_s):
 
 def test_slow_pump_off_report_does_not_latch_false_fault(rig, monkeypatch):
     # Live 2026-09-14 18:52: veg_main_pump reported OFF 1.6 s after turn_off, past the
-    # fixed 1 s read-back — a false hold that stopped F2 irrigation for 16 h.
+    # fixed 1 s read-back, a false hold that stopped a grow's irrigation for 16 h.
     c, fake, clock = rig
     _slow_switch_report(monkeypatch, fake, clock, "switch.p", "turn_off", 1.6)
     c._execute_shot(c.rooms[0], 1, 6, 6)

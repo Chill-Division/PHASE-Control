@@ -4,7 +4,7 @@ Drives the real Controller against an in-memory fake HA (no live HA, no /data fi
 confirming the shipped add-on fixes:
 
   * #14  default room takes hardware from the integration's engine_config descriptor;
-         NO facility (F2) fallback — an unmapped room holds safe.
+         NO facility fallback, so an unmapped room holds safe.
   * #20  a shot is interruptible: the kill switch / manual override stops water mid-shot.
   * #21  facility-specific holds are configurable (empty by default); notify unset = no push.
   * #26  rooms added after startup (and a late default-room descriptor) join without a restart.
@@ -60,7 +60,7 @@ def _desc(prefix="", pump="switch.p", mainline="switch.m", valves=None, num=1, *
 
 
 # --------------------------------------------------------------------- #14
-def test_default_room_hardware_comes_from_descriptor_not_f2():
+def test_default_room_hardware_comes_from_descriptor_not_a_facility_default():
     eid = "sensor.crop_steering_engine_config"
     c, _ = _build(
         {"num_zones": 1},
@@ -74,7 +74,7 @@ def test_default_room_hardware_comes_from_descriptor_not_f2():
     assert hw["pump"] == "switch.my_pump"
     assert hw["mainline"] == "switch.my_main"
     assert hw["valves"] == {1: "switch.my_valve"}
-    # the retired F2 defaults must NOT appear anywhere
+    # the retired facility defaults must NOT appear anywhere
     assert "switch.veg_main_pump" not in (hw["pump"], hw["mainline"])
     assert "switch.f2_row1" not in hw["valves"].values()
 
@@ -175,7 +175,7 @@ def test_hold_entities_are_configurable_and_f2_ids_no_longer_hardcoded():
         "sensor.crop_steering_vwc_zone_1": ("50", {}),
         "input_boolean.f2_control_enabled": ("on", {}),
         "switch.crop_steering_zone_1_enabled": ("on", {}),
-        # the OLD hardcoded F2 hold — must be IGNORED now
+        # the OLD hardcoded facility hold must be IGNORED now
         "input_boolean.f2_fill_mode": ("on", {}),
         # a configured hold
         "input_boolean.my_dose": ("off", {}),
