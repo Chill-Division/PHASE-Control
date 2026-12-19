@@ -30,6 +30,10 @@ export interface AutoSetpointStatus {
   /** A Relearn peak press forgot the learned peak, and the zone's next ramp is finding the new one.
    * While Auto setpoints writes, that ramp's Peak target and Full saturation are at 100%. */
   relearning: boolean;
+  /** Where the zone settles once a shot's water has drained, VWC %, when maintenance shots that kept
+   * nothing near its peak have shown it is under the peak. While Auto setpoints sets the maintenance
+   * trigger, the trigger stays one maintenance shot under it. Null until then, and after Relearn peak. */
+  settles: number | null;
 }
 const finite = (value: unknown): number | null => {
   const parsed =
@@ -73,6 +77,7 @@ export function parseAutoSetpoints(entity: EntityState | undefined): AutoSetpoin
         ? attributes.p2_stop
         : null,
     relearning: attributes.relearning === true,
+    settles: finite(attributes.settles),
   };
 }
 export const autoStateLabel = (state: AutoSetpointState) => state[0].toUpperCase() + state.slice(1);

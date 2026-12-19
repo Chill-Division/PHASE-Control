@@ -219,7 +219,7 @@ How PHASE waters, in brief:
 - A dryback is a percentage of the day's peak. A 30% dryback from an 84% peak ends at 58.8%.
 - Each zone's moisture and EC come from its probes, combined by the zone's choice (Average, Median, Lowest or Highest). In a room whose zones share one valve, every zone gets the same shots, and each zone dries back from its own peak of the day.
 - EC shot sizing scales ramp and maintenance shots by root-zone EC against the phase's EC target. Under half the target they go in at half size, under 0.8 of it at 0.7, and over it they get bigger, up to double over 1.5 times it. A ramp relearning its peak goes in at full size.
-- Auto setpoints learns each zone from its own shots. It records what each shot kept (its rise 20 minutes on, or just before the next shot), how many points a 1% shot lifts the zone (its gain), how fast the zone dries by day and by night, and its peak, where two ramp shots in a row stop lifting it (a plateau). A plateau's peak is held for 3 days, then the ramp aims a point higher. Relearn peak forgets the peak, and the next ramp finds a new one, which has to hold for two more shots. With Auto setpoints on, it sets the Peak target, Full saturation and the maintenance trigger from what it has learned.
+- Auto setpoints learns each zone from its own shots. It records what each shot kept (its rise 20 minutes on, or just before the next shot), how many points a 1% shot lifts the zone (its gain), how fast the zone dries by day and by night, and its peak, where two ramp shots in a row stop lifting it (a plateau). A plateau's peak is held for 3 days, then the ramp aims a point higher. Relearn peak forgets the peak, and the next ramp finds a new one, which has to hold for two more shots. With Auto setpoints on, it sets the Peak target, Full saturation and the maintenance trigger from what it has learned. By day the trigger sits one maintenance shot under the peak. Two maintenance shots in a row that keep nothing near the peak show where the zone settles once a shot's water has drained, and the trigger then stays one maintenance shot under that level until Relearn peak.
 
 Notifications now gives the controller's notifications showing in Home Assistant, each title ending in its error code, then what the dashboard's Overview lists under Needs you.
 
@@ -279,6 +279,7 @@ function zoneSection(zone: Zone, room: RoomView, timeZone: string): string {
         [
           ["State", auto.state],
           ["Learned peak", auto.learnedPeak === null ? "-" : `${num(auto.learnedPeak, 1)}%`],
+          ["Settles once drained", auto.settles === null ? "-" : `${num(auto.settles, 1)}%`],
           ["Gain, points a 1% shot", auto.gain],
           ["Dryback by day, points an hour", auto.dayRate],
           ["Dryback by night, points an hour", auto.nightRate],
