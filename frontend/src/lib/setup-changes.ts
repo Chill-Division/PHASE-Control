@@ -108,7 +108,7 @@ function switchMap(room: SwitchedRoom): string {
 }
 /** Whether saving `now` over `old` maps a switch differently. Only then does it need watering off
  * to save, and the controller watering off to take it on: a sensor, a name or a size changes with
- * watering on (GT4, 2026-10-19: mapping the tank's distance sensor held the room). */
+ * watering on (a grow, 2026-10-19: mapping the tank's distance sensor held the room). */
 export function changesSwitches(old: SwitchedRoom, now: SwitchedRoom): boolean {
   return switchMap(old) !== switchMap(now);
 }

@@ -358,7 +358,7 @@ try {
     assert.equal(await advisory("p3_emergency_vwc_threshold").count(), 0);
   });
   await check("irrigation plan: what Auto setpoints sets can't be typed in or dragged", async () => {
-    // GT1, 13 Dec 2026: a maintenance trigger dragged from 56.9% to 79% while Auto setpoints ran
+    // A grow, 13 Dec 2026: a maintenance trigger dragged from 56.9% to 79% while Auto setpoints ran
     // was back at 56.9% two minutes later. Flower 2's zone 1 supervisor is tracking.
     await go("strategy");
     await openCard("P2 · Maintenance");
@@ -430,9 +430,9 @@ try {
     assert.equal(await last("Zone 3"), "Last pressed never");
   });
   await check("Watching only says so, and starts steering where it says it", async () => {
-    // Watching only: the room on, its watering (engine) switch off. GT1, 2026-10-17: the Overview
-    // said Not watering with no way back but the mode pill, beside a Critical "needs attention"
-    // card for its zone whose only button was View zone.
+    // Watching only: the room on, its watering (engine) switch off. A grow, 2026-10-17: the
+    // Overview said Not watering with no way back but the mode pill, beside a Critical "needs
+    // attention" card for its zone whose only button was View zone.
     await go("overview", "room:f1_");
     await runRoom("Watching only");
     const row = page.locator('[data-room-status="room:f1_"]');
@@ -805,7 +805,7 @@ try {
     await noOverflow();
     await page.setViewportSize({ width: 1440, height: 1000 });
     // Owner, 2026-10-25: while a batch runs every shot in the room waits, and that is information,
-    // not a Critical "needs attention" (GR2's raised one with automatic refills set up).
+    // not a Critical "needs attention" (a grow's raised one with automatic refills set up).
     await go("overview");
     const needs = page.locator("[data-needs-you] .needs-row");
     await expectVisible(needs.first());
@@ -819,8 +819,8 @@ try {
     assert.ok(!notices.some(([tone]) => tone === "critical"), JSON.stringify(notices));
   });
   await check("reservoir: the leak check's Learn again forgets what the room's shots take", async () => {
-    // GR1, 18 Dec 2026: shots that gave no water had taught its leak check a sixth of what its shots
-    // take, and the next normal ones held watering for a leak.
+    // A grow, 18 Dec 2026: shots that gave no water had taught its leak check a sixth of what its
+    // shots take, and the next normal ones held watering for a leak.
     await go("reservoir");
     const card = page.locator("[data-leak-check]");
     const last = async () => (await card.locator("[data-leak-relearn-last]").innerText()).replace(/\s+/g, " ");
@@ -993,7 +993,7 @@ try {
     await page.goto("about:blank");
   });
   await check("rooms & hardware: a name saves with watering on, a switch asks for it off", async () => {
-    // GT4, 2026-10-19: mapping the tank's distance sensor meant watering off and on again, and
+    // A grow, 2026-10-19: mapping the tank's distance sensor meant watering off and on again, and
     // "must read OFF … it is ON" then stayed on the page beside "Watering off".
     await go("setup"); // Flower 2, Steering
     const asks = page.locator("[data-switching]");
@@ -1018,7 +1018,7 @@ try {
     await page.goto("about:blank"); // the next check starts from a fresh demo
   });
   await check("a saved setup change: watering waits for the controller, then comes back", async () => {
-    // GT4, 2026-10-19: switched back on before the controller took the change on, the room was
+    // A grow, 2026-10-19: switched back on before the controller took the change on, the room was
     // held until watering was cycled off again, while the pill said Steering.
     await go("setup"); // Flower 2, Steering
     await page.getByRole("button", { name: "Map Zone 1 valve", exact: true }).click();
@@ -1131,8 +1131,8 @@ try {
     assert.ok(who.includes("All zones"), who.join(", "));
     assert.ok(who.every((name) => ["All zones", "Room"].includes(name)), who.join(", "));
     // Every zone's card draws the band it is watered by, the room's: zone 1's 64% peak target and
-    // 61% trigger. Zone 2's own 55% trigger waters nothing on one valve (GT1, 13 Dec 2026: GT1-BP's
-    // card drew its own unused Peak 94 and Trigger 79).
+    // 61% trigger. Zone 2's own 55% trigger waters nothing on one valve (a grow, 13 Dec 2026: its
+    // second zone's card drew its own unused Peak 94 and Trigger 79).
     const cards = "[data-zone-card]";
     await room.waitForFunction(
       (cards) =>
@@ -1594,7 +1594,7 @@ try {
     );
     await pinned.close();
     // Overnight a lane says how far it has dried from today's peak, what the P3 dryback target
-    // reads; the morning's P0 figure beside "P3" read as tonight's (GR2, 28 Sep).
+    // reads. The morning's P0 figure beside "P3" read as tonight's (a grow, 28 Sep).
     pinned = await at(23, 30);
     const zones = await pinned.locator("[data-zone-card] .zone-card-name").allInnerTexts();
     assert.ok(zones.length > 0);
@@ -2345,7 +2345,7 @@ try {
     await axe("settings cards");
   });
   await check("settings: a room's reservoir refills one at a time, or alongside other rooms", async () => {
-    // Owner, 3 Nov 2026: GR1 and GR2 filled from the one water supply at once, and both batches came
+    // Owner, 3 Nov 2026: two grows filled from the one water supply at once, and both batches came
     // out too strong. Flower 2 can refill; Flower 1, with no reservoir, has nothing to choose.
     await go("settings");
     const group = page.getByRole("group", { name: "Refill Flower 2’s reservoir" });
@@ -2367,7 +2367,7 @@ try {
     await axe("settings refills");
   });
   await check("settings: the rooms are listed in the order chosen there, everywhere", async () => {
-    // Owner, 2026-10-22: GR1 was set up after GR2, and was listed second with no way to move it.
+    // Owner, 2026-10-22: a room set up after another was listed second with no way to move it.
     await go("settings");
     await expectVisible(page.getByRole("list", { name: "Room order" }));
     const names = (where) => page.locator(where).allInnerTexts();

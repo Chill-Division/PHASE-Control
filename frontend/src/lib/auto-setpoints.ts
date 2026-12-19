@@ -138,8 +138,8 @@ export function managedBy(
   );
 }
 /** Beside a setting Auto setpoints sets, which Today's targets can't change while it runs: a value
- * typed in went back within minutes (GT1, 13 Dec 2026: a maintenance trigger raised from 56.9% to
- * 79% was back at 56.9% two minutes later). */
+ * typed in went back within minutes (a grow, 13 Dec 2026: a maintenance trigger raised from 56.9%
+ * to 79% was back at 56.9% two minutes later). */
 export const AUTO_OWNED_WORDS =
   "Auto setpoints sets this while it is on, so a value typed here would not last. To set it yourself, turn Auto setpoints off for the room.";
 /** The keys of `fields` (the planning chart's, a setting each) whose setting Auto setpoints sets now. */

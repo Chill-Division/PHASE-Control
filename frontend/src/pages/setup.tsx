@@ -414,8 +414,8 @@ export function Setup({
       plumbing: asksPlumbing && plumbing ? plumbing : original.plumbing,
     });
   // Home Assistant's check as it answered when the room was read, kept to what still reads on now
-  // and in plain words: switching watering off clears it here at once (GT4, 2026-10-19: "must read
-  // OFF … it is ON: turn it off, then submit again" stayed beside "Watering off"). What reads
+  // and in plain words: switching watering off clears it here at once (a grow, 2026-10-19: "must
+  // read OFF … it is ON: turn it off, then submit again" stayed beside "Watering off"). What reads
   // neither on nor off keeps the integration's words, which say what to check.
   const blockers = (draft?.safety.blockers ?? []).flatMap((text) => {
     const entity = /^(\S+) must read OFF/.exec(text)?.[1];

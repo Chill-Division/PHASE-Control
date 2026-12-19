@@ -114,8 +114,8 @@ export function Settings({
       setPredictBusy(false);
     }
   }
-  // Owner, 3 Nov 2026: GR1 and GR2 filled from the one water supply at once, and both batches came out
-  // too strong. Each room that can refill says whether it fills alone or alongside other rooms.
+  // Owner, 3 Nov 2026: two grows filled from the one water supply at once, and both batches came
+  // out too strong. Each room that can refill says whether it fills alone or alongside other rooms.
   const alone = controller.room.refillOneAtATime;
   const refills =
     controller.rooms.length > 1 &&

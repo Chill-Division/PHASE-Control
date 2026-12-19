@@ -1,7 +1,7 @@
 type: markdown
 title: Today's water
 content: |-
-  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
   {%- for r in rooms %}
   {%- set d = states.sensor['crop_steering_' ~ r.px ~ 'engine_config'] %}
   {%- set zones = d.attributes.get('active_zone_ids') or [] if d is not none else [] %}

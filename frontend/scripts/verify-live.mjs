@@ -75,9 +75,11 @@ for (const prefix of ["", "f1_"]) {
     num_zones: 2,
     friendly_name: `${name} engine config`,
     enable_flag: flag,
-    // F1 runs a matching pair that reports its versions; the default room models an older pair that does not
+    // The f1_ room runs a matching pair that reports its versions. The default room models an older
+    // pair that does not.
     ...(prefix ? { integration_version: "1.9.1" } : {}),
-    // F1's pump is mapped: the Overview's reservoir card then shows a reading that can go stale.
+    // The f1_ room's pump is mapped, so the Overview's reservoir card shows a reading that can go
+    // stale.
     ...(prefix ? { pump: "switch.f1_irrigation_pump" } : {}),
   });
   if (prefix) put("switch.f1_irrigation_pump", "off");
@@ -260,9 +262,9 @@ try {
     await visible(field("p1_target_vwc"));
   });
   await check("a shot size says what the room's pore EC makes it go in at", async () => {
-    // GR1, 2 Nov 2026: the ramp was set to start at 5% and every shot went in at 2.5%, its EC 0.62
-    // against a target of 5, and nothing said so. The controller publishes how EC sizes the shots
-    // beside what the zone waits for; Today says it under each shot size.
+    // A grow, 2 Nov 2026: the ramp was set to start at 5% and every shot went in at 2.5%, its EC
+    // 0.62 against a target of 5, and nothing said so. The controller publishes how EC sizes the
+    // shots beside what the zone waits for, and Today says it under each shot size.
     const k = "crop_steering_f1_zone_1_";
     const percent = { min: 0.5, max: 20, step: 0.5, unit_of_measurement: "%" };
     const added = [
@@ -324,7 +326,8 @@ try {
     }
   });
   await check("the room's EC shot sizing says it is on, and turns off after a review", async () => {
-    // Off, ramp and maintenance shots go in as set: GR1's probes read bulk EC and halved them all.
+    // Off, ramp and maintenance shots go in as set: a grow's probes read bulk EC and halved them
+    // all.
     const id = "switch.crop_steering_f1_ec_shot_sizing";
     put(id, "on");
     const before = calls.length;
@@ -388,7 +391,7 @@ try {
         await notice.innerText(),
         /The integration is 1\.9\.1 and the controller app is 1\.9\.0\./,
       );
-      // The app updated first, as on the GT site on 22 Nov 2026: the integration is behind.
+      // The app updated first, as in a grow on 22 Nov 2026: the integration is behind.
       beat.attributes = { ...beat.attributes, controller_version: "1.9.2" };
       await refresh();
       await visible(notice.getByText("Integration out of date (CS-406)", { exact: true }));
@@ -652,7 +655,7 @@ try {
     assert.deepEqual(await reading(2, 2), ["Current", "on"]);
   });
   await check("a room switched to Steering but held says so, in its pill and the rooms column", async () => {
-    // GT4, 2026-10-19: the pill said Steering over a room held for a setup change.
+    // A grow, 2026-10-19: the pill said Steering over a room held for a setup change.
     const beat = "sensor.crop_steering_ai_heartbeat";
     const before = states[beat].attributes;
     put(beat, "online", {
@@ -719,7 +722,7 @@ try {
     assert.equal(await page.locator("button.room-card, button.room-chip").count(), 0);
   });
   await check(
-    "named F2 stays distinct from default and unsupported tools cannot misroute",
+    "a named room stays distinct from default and unsupported tools cannot misroute",
     async () => {
       noEntities = false;
       const prefix = "f2_",
@@ -728,7 +731,7 @@ try {
         prefix,
         slug: "f2",
         num_zones: 1,
-        friendly_name: "Named F2 engine config",
+        friendly_name: "Named room engine config",
         enable_flag: flag,
       });
       put(flag, "on");
@@ -744,7 +747,7 @@ try {
         unit_of_measurement: "%",
       });
       await page.goto(`${base}/dashboard.html?room=room:f2_#/strategy`, { waitUntil: "networkidle" });
-      assert.equal(await currentRoom(), "Named F2");
+      assert.equal(await currentRoom(), "Named room");
       await visible(
         page.locator('input[id="setting-number.crop_steering_f2_zone_1_p2_vwc_threshold"]'),
       );

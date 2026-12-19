@@ -308,7 +308,7 @@ export function EcStackingControl({ controller }: { controller: Controller }) {
 
 /** Room-level EC shot sizing On/Off. On, the controller sizes ramp and maintenance shots by
  * root-zone EC against the phase's EC target, though a ramp relearning its peak goes in as set. Off,
- * they go in as set. Owner, 2 Nov 2026: GR1's probes
+ * they go in as set. Owner, 2 Nov 2026: a grow's probes
  * read bulk EC, about 0.6 against a target of 5, and every shot set to 5% went in at 2.5%. Hidden
  * without the switch. */
 export function EcShotSizingControl({ controller }: { controller: Controller }) {

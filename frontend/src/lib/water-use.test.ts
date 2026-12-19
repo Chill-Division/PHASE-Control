@@ -266,7 +266,7 @@ describe("merging the controller sensor with the integration's mirror", () => {
 });
 
 describe("grow start", () => {
-  // The live box, F2 zone 1, 21 August to 25 September 2026: a commissioning run, nine dry
+  // The live box, one grow's zone, 21 August to 25 September 2026: a commissioning run, nine dry
   // grow-days, then the grow from 1 September with one dry day on the 2nd.
   const live = days({
     "2026-08-21": 104.9,

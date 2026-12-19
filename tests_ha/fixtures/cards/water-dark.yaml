@@ -1,6 +1,6 @@
 type: markdown
 content: |-
-  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
   {%- set c = {"P0": "#e0a04a", "P1": "#45c29b", "P2": "#7aa5ec", "P3": "#9b98e3", "critical": "#f28b82", "warning": "#ff9800", "info": "#9aa5b1", "ok": "#81c995"} %}
   ### <font color="#03A9F4"><ha-icon icon="mdi:water"></ha-icon> Today's water</font>
   {%- for r in rooms %}

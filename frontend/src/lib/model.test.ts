@@ -25,7 +25,7 @@ function fixture(): States {
     entity("sensor.crop_steering_vwc_zone_1", "60"),
     entity("sensor.crop_steering_f1_vwc_zone_1", "unavailable"),
     entity("sensor.crop_steering_f1_zone_1_phase", "P1"),
-    entity("sensor.crop_steering_system_zone_1_status", "F1 status"),
+    entity("sensor.crop_steering_system_zone_1_status", "Room B status"),
     entity("number.crop_steering_p1_target_vwc", "65", {
       min: 0,
       max: 100,
@@ -51,12 +51,12 @@ describe("room model", () => {
       friendly_name: "Crop Steering Engine Configuration",
     });
     Object.assign(states["sensor.crop_steering_f1_engine_config"].attributes, {
-      room_name: "  F1  ",
+      room_name: "  Room B  ",
       friendly_name: "Crop Steering Engine Configuration",
     });
     expect(discoverRooms(states)).toEqual([
       { id: "room:", prefix: "", name: "Crop Steering" },
-      { id: "room:f1_", prefix: "f1_", name: "F1" },
+      { id: "room:f1_", prefix: "f1_", name: "Room B" },
     ]);
     states["sensor.crop_steering_f1_engine_config"].attributes.room_name = "Flower One";
     expect(discoverRooms(states).find((room) => room.id === "room:f1_")).toEqual({
@@ -78,7 +78,7 @@ describe("room model", () => {
     },
   );
   it("lists the rooms in the order chosen in Settings, and the others after it as before", () => {
-    // Owner, 2026-10-22: GR1 was set up after GR2, and was listed second with no way to move it.
+    // Owner, 2026-10-22: a room set up after another was listed second with no way to move it.
     const states = fixture();
     const first = states["sensor.crop_steering_engine_config"].attributes,
       second = states["sensor.crop_steering_f1_engine_config"].attributes;
@@ -100,17 +100,19 @@ describe("room model", () => {
     Object.assign(second, { room_position: "1" });
     expect(ids()).toEqual(["room:", "room:f1_"]);
   });
-  it("never replaces missing F1 data with default room data", () => {
+  it("never replaces the f1_ room's missing data with default room data", () => {
     const states = fixture();
     const rooms = discoverRooms(states);
-    const f1 = buildRoom(
+    const legacy = buildRoom(
       states,
       rooms.find((r) => r.prefix === "f1_")!,
     );
-    expect(f1.zones[0].vwc.value).toBeNull();
-    expect(f1.zones[0].target.value).toBe(72);
-    expect(f1.zones[0].status).toBe("F1 status");
-    expect(f1.settings.map((s) => s.entityId)).not.toContain("number.crop_steering_p1_target_vwc");
+    expect(legacy.zones[0].vwc.value).toBeNull();
+    expect(legacy.zones[0].target.value).toBe(72);
+    expect(legacy.zones[0].status).toBe("Room B status");
+    expect(legacy.settings.map((s) => s.entityId)).not.toContain(
+      "number.crop_steering_p1_target_vwc",
+    );
     expect(
       buildRoom(
         states,
@@ -263,7 +265,7 @@ describe("room model", () => {
     });
   });
   it("offers EC shot sizing, which the controller reads, and hides it without the switch", () => {
-    // GR1, 2 Nov 2026: probes reading bulk EC halved every shot; off, they go in as set.
+    // A grow, 2 Nov 2026: probes reading bulk EC halved every shot. Off, they go in as set.
     const states = fixture();
     const room = discoverRooms(states).find((r) => r.prefix === "")!;
     expect(buildRoom(states, room).ecShotSizing).toEqual({ entityId: null, enabled: null });

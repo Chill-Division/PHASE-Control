@@ -7,7 +7,7 @@ import { errorText } from "@/lib/utils";
 import "./room-order.css";
 
 /** Settings › Room order: the order the rooms are listed in, for everyone, one place at a time.
- * Owner, 2026-10-22: GR1 was set up after GR2, and was listed second with no way to move it. */
+ * Owner, 2026-10-22: a room set up after another was listed second with no way to move it. */
 export function RoomOrder({ controller }: { controller: Controller }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

@@ -645,7 +645,7 @@ describe("the last batch, in words", () => {
     expect(lastBatchWords(last([]))).toBe("Nothing dosed");
   });
   it("names an older controller's dosers from the stage's recipe, in its dosing order", () => {
-    // GR2's 4 October batch, recorded by doser number before the controller kept names.
+    // A grow's 4 October batch, recorded by doser number before the controller kept names.
     const old = { ...last(null), dosed: { "2": 121, "3": 253, "5": 721, "6": 1201 } };
     const bloom = {
       id: "bloom",

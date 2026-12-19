@@ -367,8 +367,8 @@ export function removeRecipe(
     prior.recipes.filter((recipe) => recipe.id !== id),
   );
 }
-/** A strategy file's name, from the names of what it holds: "crop-steering-strategy-gr2-chill1.json". Long
- * lists of names are cut short at a word. */
+/** A strategy file's name, from the names of what it holds:
+ * "crop-steering-strategy-room-b-chill1.json". Long lists of names are cut short at a word. */
 export function planFileName(...names: string[]): string {
   const words = [...new Set(names)]
     .map((name) =>

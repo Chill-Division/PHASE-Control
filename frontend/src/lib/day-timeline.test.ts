@@ -834,8 +834,8 @@ describe("the demo's day", () => {
     ]);
     expect(Math.abs(changes[1].time - hold.end)).toBeLessThan(60_000);
     // Flower 1's zone 3, disabled for inspection, is held from then on.
-    const f1 = load("f1_");
-    expect(zoneBlocks(f1.decisions, 3, f1.day.start, now)).toEqual([
+    const flowerOne = load("f1_");
+    expect(zoneBlocks(flowerOne.decisions, 3, flowerOne.day.start, now)).toEqual([
       expect.objectContaining({ kind: "hold", text: "zone disabled", open: true }),
     ]);
   });
@@ -1137,7 +1137,8 @@ describe("how today is tracking", () => {
       start: hour(from),
       end: hour(to),
     });
-    // GR2, 1 Oct 2026, lights 07:00 (START) to 20:00: the band all day, then 80.1 -> 70.1 -> 62.2 at 17:00.
+    // A grow, 1 Oct 2026, lights 07:00 (START) to 20:00: the band all day, then 80.1 -> 70.1 ->
+    // 62.2 at 17:00.
     const steps = [
       level("P2", 1.7, 10, 80.1),
       level("P2", 10, 10 + 1 / 60, 70.1),
@@ -1256,7 +1257,7 @@ describe("how today is tracking", () => {
     expect(morningDryback(points, { start: 0, end: 1 })).toBeNull();
   });
   it("overnight, how far the zone has dried since today's peak, as the P3 target reads", () => {
-    // GR2 on 28 Sep: peaked at 86.5% after the ramp, 60.1% in the night. The line said "P0
+    // A grow on 28 Sep: peaked at 86.5% after the ramp, 60.1% in the night. The line said "P0
     // dryback 1.4% of 30%", this morning's figure from the lights-on reading, beside "P3".
     const points = [
       { time: START - 600_000, value: 90 }, // before lights-on: yesterday's
@@ -1285,13 +1286,13 @@ describe("how today is tracking", () => {
     // The Overview promised "Next shot ≈ 15:40" under a room the controller held for a hardware
     // fault, a setup change, its watering switch, a schedule or a leak, and a zone on manual override.
     const zone = (extra = {}) =>
-      ({ id: 1, name: "GT1", enabled: true, override: false, stale: false, ...extra }) as Zone;
+      ({ id: 1, name: "Bench A", enabled: true, override: false, stale: false, ...extra }) as Zone;
     const room = (extra = {}) =>
       ({
         roomActive: true,
         engine: { enabled: true },
         reservoirHold: null,
-        zones: [zone(), zone({ id: 2, name: "GT2" })],
+        zones: [zone(), zone({ id: 2, name: "Bench B" })],
         ...extra,
       }) as unknown as RoomView;
     const none = {};
@@ -1310,11 +1311,11 @@ describe("how today is tracking", () => {
     expect(laneStop(room(), zone({ override: true }), none, false)).toBe(
       "it is on manual override",
     );
-    const mates = room({ zones: [zone(), zone({ id: 2, name: "GT2", override: true })] });
+    const mates = room({ zones: [zone(), zone({ id: 2, name: "Bench B", override: true })] });
     expect(laneStop(mates, zone(), none, true)).toBe(
-      "GT2 is on manual override, and one valve waters every zone",
+      "Bench B is on manual override, and one valve waters every zone",
     );
-    expect(laneStop(mates, zone(), none, false)).toBeNull(); // on its own valve, GT2's is its own
+    expect(laneStop(mates, zone(), none, false)).toBeNull(); // on its own valve, Bench B's is its own
     expect(
       laneStop(room({ reservoirHold: { why: "low", cannot: "off" } }), zone(), none, false),
     ).toBe("the reservoir is too low");

@@ -1,7 +1,7 @@
 /** How pore EC sizes a zone's routine shots now, as the controller publishes it beside what the zone
  * waits for (sensor.crop_steering_<prefix>zone_N_waiting_for_app, crop_steering_engine.ec_sizing):
  * the reading it sizes by and, for the ramp (P1) and maintenance (P2) shots, their EC target and the
- * factor that gives (ec_adjust). Owner, 2 Nov 2026: GR1's ramp was set to start at 5% and every
+ * factor that gives (ec_adjust). Owner, 2 Nov 2026: a grow's ramp was set to start at 5% and every
  * shot went in at 2.5%, its EC 0.62 against a target of 5, and nothing here said so. */
 export interface EcSizing {
   /** The pore EC the controller sizes by, mS/cm: the settled reading when it has one. */

@@ -356,8 +356,8 @@ describe("inside Home Assistant", () => {
       message.type === "persistent_notification/get"
         ? [
             {
-              notification_id: "f2_cfg_gt4_z1_max_ec",
-              title: "GT4 · GT4 (Z1): setting outside the engine's range (CS-401)",
+              notification_id: "f2_cfg_room_d_z1_max_ec",
+              title: "Room D · Bench 1 (Z1): setting outside the engine's range (CS-401)",
               message: "Detail: max_ec=20 out of [3,15] -> clamped to 15",
               created_at: "2026-12-18T06:35:00.123456+00:00",
             },
@@ -372,8 +372,8 @@ describe("inside Home Assistant", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(await store.getSnapshot().notifications!()).toEqual([
       {
-        id: "f2_cfg_gt4_z1_max_ec",
-        title: "GT4 · GT4 (Z1): setting outside the engine's range (CS-401)",
+        id: "f2_cfg_room_d_z1_max_ec",
+        title: "Room D · Bench 1 (Z1): setting outside the engine's range (CS-401)",
         message: "Detail: max_ec=20 out of [3,15] -> clamped to 15",
         raised: Date.parse("2026-12-18T06:35:00.123Z"),
       },

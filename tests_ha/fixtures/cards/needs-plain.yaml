@@ -1,7 +1,7 @@
 type: markdown
 title: Needs you
 content: |-
-  {%- set rooms = [{"name": "GR1", "px": ""}, {"name": "GR2", "px": "gr2_"}] %}
+  {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
   {%- macro ago(t) -%}
   {%- set m = ((now() - t).total_seconds() / 60) | int -%}
   {{ '<1 min' if m < 1 else m ~ ' min' if m < 120 else (m // 60) ~ ' h' if m < 2880 else (m // 1440) ~ ' d' }}

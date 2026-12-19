@@ -21,9 +21,9 @@ const recipe = (name: string, doses: Record<string, [string, number]>): FeedReci
   ),
   order: [],
 });
-/** A room labelled as the owner's GR2: Grow on doser 1 in Vege (Empty otherwise), Cleanse on 2,
- * Balance on 3, Fade on 4, Core on 5 and Bloom on 6. */
-const gr2 = (): FeedDraft => ({
+/** A room set up as in one of the owner's grows: Grow on doser 1 in Vege (Empty otherwise), Cleanse
+ * on 2, Balance on 3, Fade on 4, Core on 5 and Bloom on 6. */
+const ownersFeed = (): FeedDraft => ({
   ...sampleFeed(),
   recipes: [
     recipe("Bloom", {
@@ -112,7 +112,7 @@ describe("feed recipe templates", () => {
 describe("putting a recipe on the room's dosers", () => {
   it("makes an Athena part 240 mL, whatever the fill", () => {
     for (const batch_l of [145, 150, 300]) {
-      const draft = { ...gr2(), batch_l };
+      const draft = { ...ownersFeed(), batch_l };
       const { recipe } = placeRecipe(
         byName("Athena Grow (Chill Division modified)"),
         draft,
@@ -121,14 +121,14 @@ describe("putting a recipe on the room's dosers", () => {
       expect(partMl(draft, recipe)).toBeCloseTo(240, 9);
     }
     // Front Row's chart is per litre: 1 mL a part per litre, whatever the fill.
-    const { recipe } = placeRecipe(byName("Front Row 3-2-2 High Veg"), gr2(), DOSERS);
+    const { recipe } = placeRecipe(byName("Front Row 3-2-2 High Veg"), ownersFeed(), DOSERS);
     expect(recipe.strength).toBe(1);
   });
 
   it("puts each nutrient on the doser the room's recipes give it, in the template's order", () => {
     const { recipe, placed, unplaced } = placeRecipe(
       byName("Athena Bloom (Chill Division modified)"),
-      gr2(),
+      ownersFeed(),
       DOSERS,
     );
     expect(parts(recipe)).toEqual({
@@ -148,7 +148,7 @@ describe("putting a recipe on the room's dosers", () => {
   });
 
   it("puts a nutrient no recipe names on a free doser, one without a nutrient first", () => {
-    const draft = gr2();
+    const draft = ownersFeed();
     draft.recipes = draft.recipes.map((r) => ({
       ...r,
       doses: { ...r.doses, "4": { label: "", parts: 0 } },
@@ -186,20 +186,20 @@ describe("putting a recipe on the room's dosers", () => {
   });
 
   it("names it apart from a recipe already called that, within 40 characters", () => {
-    const draft = gr2();
+    const draft = ownersFeed();
     const first = placeRecipe(byName("Front Row 3-2-2 High Stretch + Triologic"), draft, DOSERS);
     expect(first.recipe.name).toBe("Front Row 3-2-2 High Stretch + Triologic");
     draft.recipes.push(first.recipe);
     const second = placeRecipe(byName("Front Row 3-2-2 High Stretch + Triologic"), draft, DOSERS);
     expect(second.recipe.name).toBe("Front Row 3-2-2 High Stretch + Triolog 2");
     expect(second.recipe.name.length).toBe(40);
-    expect(uniqueName("bloom", gr2().recipes)).toBe("bloom 2");
+    expect(uniqueName("bloom", ownersFeed().recipes)).toBe("bloom 2");
   });
 });
 
 describe("recipe files", () => {
   it("carry a recipe by nutrient, in its dosing order, to another room's dosers", () => {
-    const vege = gr2().recipes[1];
+    const vege = ownersFeed().recipes[1];
     vege.order = [3, 1, 5, 2];
     const file = exportRecipe(vege);
     expect(JSON.parse(file)).toEqual({
@@ -217,7 +217,7 @@ describe("recipe files", () => {
       },
     });
     // Back into the same room: the same doses on the same dosers, under a name of its own.
-    const { recipe } = placeRecipe(importRecipe(file), gr2(), DOSERS);
+    const { recipe } = placeRecipe(importRecipe(file), ownersFeed(), DOSERS);
     expect(parts(recipe)).toEqual(parts(vege));
     expect(recipe.name).toBe("Vege 2");
     // No feed EC given, none carried: a file from before recipes had one reads the same.
@@ -225,12 +225,14 @@ describe("recipe files", () => {
   });
 
   it("carry the feed EC a recipe mixes to, when it gives one", () => {
-    const vege = { ...gr2().recipes[1], ec: 1.6 };
+    const vege = { ...ownersFeed().recipes[1], ec: 1.6 };
     const file = exportRecipe(vege);
     expect(JSON.parse(file).recipe.ec).toBe(1.6);
-    const { recipe } = placeRecipe(importRecipe(file), gr2(), DOSERS);
+    const { recipe } = placeRecipe(importRecipe(file), ownersFeed(), DOSERS);
     expect(recipe.ec).toBe(1.6);
-    expect(draftErrors({ ...gr2(), recipes: [...gr2().recipes, recipe] })).toEqual([]);
+    expect(draftErrors({ ...ownersFeed(), recipes: [...ownersFeed().recipes, recipe] })).toEqual(
+      [],
+    );
   });
 
   it.each([

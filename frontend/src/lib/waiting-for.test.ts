@@ -78,11 +78,11 @@ describe("saying what a zone waits for", () => {
         value: 69.84,
         now: 70.5,
         zone: 2,
-        zone_name: "GT1-BP",
+        zone_name: "Bench 2",
       },
     );
     expect(waitingText(p0, format)).toBe(
-      "P1 by 08:06, or sooner at GT1-BP's VWC ≤ 69.84% (now 70.5%)",
+      "P1 by 08:06, or sooner at Bench 2's VWC ≤ 69.84% (now 70.5%)",
     );
   });
   it("P1: the next ramp shot and what hands over to P2", () => {
@@ -235,7 +235,8 @@ describe("saying what a zone waits for", () => {
     expect(waitingText(above, format)).toBe("shot when VWC < 70% (now 72%)");
   });
   it("P2 on one valve: the first zone's own dryback line beside the maintenance trigger", () => {
-    // GT1, 9 Dec 2026: GT1-AT dried past its own line in the afternoon, and the night watered it back.
+    // A grow, 9 Dec 2026: one zone dried past its own line in the afternoon, and the night watered
+    // it back.
     const topup = { rule: "p2_topup", shot: true, metric: "vwc", op: "<", value: 55.2, now: 66 };
     const off = { rule: "lights_off", to: "P3", in_min: 300 };
     const line: Partial<WaitingCondition> = {
@@ -248,20 +249,20 @@ describe("saying what a zone waits for", () => {
       dryback: 30,
       peak: 97.1,
       zone: 1,
-      zone_name: "GT1-AT",
+      zone_name: "Bench 1",
     };
     const say = (item: Partial<WaitingCondition>) =>
       waitingText(waiting(topup as Partial<WaitingCondition>, item, off), format);
     expect(say(line)).toBe(
-      "shot when VWC < 55.2% (now 66%) · dryback hold shot when GT1-AT's VWC < 67.97% (now 70.2%), the 30% dryback from its own 97.1% peak · P3 by 12:36",
+      "shot when VWC < 55.2% (now 66%) · dryback hold shot when Bench 1's VWC < 67.97% (now 70.2%), the 30% dryback from its own 97.1% peak · P3 by 12:36",
     );
     expect(say({ ...line, now: 67.5, in_min: 12 })).toBe(
-      "shot when VWC < 55.2% (now 66%) · dryback hold shot at 07:48 (GT1-AT's VWC 67.5% under 67.97%, the 30% dryback from its own 97.1% peak) · P3 by 12:36",
+      "shot when VWC < 55.2% (now 66%) · dryback hold shot at 07:48 (Bench 1's VWC 67.5% under 67.97%, the 30% dryback from its own 97.1% peak) · P3 by 12:36",
     );
     expect(
       say({ ...line, now: 66.1, unshown: true, unshown_at: "2026-09-27T07:00:00+00:00" }),
     ).toBe(
-      "shot when VWC < 55.2% (now 66%) · dryback hold shot once GT1-AT's probe shows the 07:00 one (GT1-AT's VWC 66.1% under 67.97%, the 30% dryback from its own 97.1% peak) · P3 by 12:36",
+      "shot when VWC < 55.2% (now 66%) · dryback hold shot once Bench 1's probe shows the 07:00 one (Bench 1's VWC 66.1% under 67.97%, the 30% dryback from its own 97.1% peak) · P3 by 12:36",
     );
   });
   it("no moisture reading: the next timer shot, in any phase", () => {
@@ -310,9 +311,9 @@ describe("saying what a zone waits for", () => {
       "shot at 07:39 (VWC 60.4% under 60.55%, the 30% dryback from the 86.5% peak) · rescue shot if VWC < 50% · P0 at 17:36",
     );
     // In a room on one valve: the zone furthest into its own dryback, from its own peak.
-    const own = { ...hold, value: 69.58, now: 70.2, peak: 99.4, zone: 1, zone_name: "GT1-AT" };
+    const own = { ...hold, value: 69.58, now: 70.2, peak: 99.4, zone: 1, zone_name: "Bench 1" };
     expect(waitingText(waiting(rescue as Partial<WaitingCondition>, own, on), format)).toBe(
-      "shot when GT1-AT's VWC < 69.58% (now 70.2%), the 30% dryback from its own 99.4% peak · rescue shot if VWC < 50% · P0 at 17:36",
+      "shot when Bench 1's VWC < 69.58% (now 70.2%), the 30% dryback from its own 99.4% peak · rescue shot if VWC < 50% · P0 at 17:36",
     );
     // A rescue level at or over the dryback's end fires first, so it is the only shot to say.
     const high = { ...rescue, value: 40 } as Partial<WaitingCondition>;
@@ -321,7 +322,7 @@ describe("saying what a zone waits for", () => {
     );
   });
   it("P3: a hold shot its probe hasn't shown yet holds the next one back", () => {
-    // GT1, 9 Dec 2026: GT1-AT's probe showed none of the night's hold shots for over 4 hours.
+    // A grow, 9 Dec 2026: one zone's probe showed none of the night's hold shots for over 4 hours.
     const rescue = {
       rule: "p3_emergency",
       shot: true,
@@ -342,7 +343,7 @@ describe("saying what a zone waits for", () => {
       dryback: 30,
       peak: 97.1,
       zone: 1,
-      zone_name: "GT1-AT",
+      zone_name: "Bench 1",
       unshown: true,
       unshown_at: "2026-09-27T05:00:00+00:00",
       unshown_from: 56.7,
@@ -350,15 +351,15 @@ describe("saying what a zone waits for", () => {
     const say = (item: Partial<WaitingCondition>) =>
       waitingText(waiting(rescue as Partial<WaitingCondition>, item, on), format);
     expect(say(hold)).toBe(
-      "shot once GT1-AT's probe shows the 05:00 one (GT1-AT's VWC 52.9% under 67.97%, the 30% dryback from its own 97.1% peak) · rescue shot if VWC < 48% · P0 at 17:36",
+      "shot once Bench 1's probe shows the 05:00 one (Bench 1's VWC 52.9% under 67.97%, the 30% dryback from its own 97.1% peak) · rescue shot if VWC < 48% · P0 at 17:36",
     );
     // Back over its line before it shows: both, in the order the hold needs them.
     expect(say({ ...hold, now: 70.2 })).toBe(
-      "shot when GT1-AT's VWC < 67.97% (now 70.2%), once GT1-AT's probe shows the 05:00 one, the 30% dryback from its own 97.1% peak · rescue shot if VWC < 48% · P0 at 17:36",
+      "shot when Bench 1's VWC < 67.97% (now 70.2%), once Bench 1's probe shows the 05:00 one, the 30% dryback from its own 97.1% peak · rescue shot if VWC < 48% · P0 at 17:36",
     );
     // A controller that ends the wait 2 hours on says when.
     expect(say({ ...hold, unshown_until: "2026-09-27T07:00:00+00:00" })).toBe(
-      "shot once GT1-AT's probe shows the 05:00 one or at 07:00 (GT1-AT's VWC 52.9% under 67.97%, the 30% dryback from its own 97.1% peak) · rescue shot if VWC < 48% · P0 at 17:36",
+      "shot once Bench 1's probe shows the 05:00 one or at 07:00 (Bench 1's VWC 52.9% under 67.97%, the 30% dryback from its own 97.1% peak) · rescue shot if VWC < 48% · P0 at 17:36",
     );
     // On a zone's own valve, its own probe; and without the time, the last one.
     const { zone: _zone, zone_name: _name, unshown_at: _at, ...own } = hold;

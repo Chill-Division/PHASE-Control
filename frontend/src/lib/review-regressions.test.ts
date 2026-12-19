@@ -92,7 +92,8 @@ describe("adapter review regressions", () => {
   });
 
   it("keeps an EC that has held still for hours current, as long as the controller says", () => {
-    // GT3, 20-22 Nov 2026: its THC-S EC held still for up to 3.9 hours, and was dropped at 20 minutes.
+    // A grow, 20-22 Nov 2026: its THC-S EC held still for up to 3.9 hours, and was dropped at 20
+    // minutes.
     const states = createDemo();
     const room = discoverRooms(states)[0];
     const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -117,8 +118,9 @@ describe("adapter review regressions", () => {
   });
 
   it("keeps a still moisture reading current while the controller steers by it, in every room", () => {
-    // GR2, 25 Nov 2026: on its own valve, 69.8% for 36 minutes on a quiet night was taken for a dead
-    // probe. The controller now keeps steering by a still reading for up to two hours in every room.
+    // A grow, 25 Nov 2026: on its own valve, 69.8% for 36 minutes on a quiet night was taken for a
+    // dead probe. The controller now keeps steering by a still reading for up to two hours in every
+    // room.
     const states = createDemo();
     const room = discoverRooms(states)[0];
     const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();

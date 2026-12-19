@@ -294,7 +294,7 @@ describe("user-authored recipe library", () => {
 
 describe("plan file names", () => {
   it("name a file for what it holds: the room and its profiles, or the recipe", () => {
-    expect(planFileName("GR2", "Chill1")).toBe("crop-steering-strategy-gr2-chill1.json");
+    expect(planFileName("Room B", "Chill1")).toBe("crop-steering-strategy-room-b-chill1.json");
     expect(planFileName("Chill1")).toBe("crop-steering-strategy-chill1.json");
     // A profile shared by several zones, or a name of no letters, is named once or not at all.
     expect(planFileName("Flower 2", "Bulk (gen)", "Bulk (gen)", "--")).toBe(

@@ -204,7 +204,7 @@ describe("auto setpoint status", () => {
     expect(managedBy([null, tracking], "number.crop_steering_zone_1_p1_target_vwc")).toBe(true);
   });
   it("names the chart's targets Auto setpoints sets, which stay where it puts them", () => {
-    // GT1, 13 Dec 2026: a maintenance trigger dragged from 56.9% to 79% was back at 56.9% two
+    // A grow, 13 Dec 2026: a maintenance trigger dragged from 56.9% to 79% was back at 56.9% two
     // minutes later, so the chart holds what Auto setpoints sets.
     const managed = [
       "number.crop_steering_zone_1_p1_target_vwc",

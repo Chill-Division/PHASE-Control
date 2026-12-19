@@ -454,10 +454,10 @@ export function NeedsYou({
 
 // ------------------------------------------------------------------ the clock
 /** The lane a one-valve room's day is told by, as its one shot waters every zone: the first zone's,
- * whose pass decides for them all, unless its own probe is out of the room's reading. The room is then
- * watered on the others' readings, so it is the first zone with one. GT1, 17 Dec 2026: GT1-AT's probe
- * stuck at 100% left Coming up with only Lights off and nothing ahead on the clock, while GT1-BP's
- * card drew the afternoon's shots. */
+ * whose pass decides for them all, unless its own probe is out of the room's reading. The room is
+ * then watered on the others' readings, so it is the first zone with one. A grow, 17 Dec 2026: the
+ * first zone's probe stuck at 100% left Coming up with only Lights off and nothing ahead on the
+ * clock, while the other zone's card drew the afternoon's shots. */
 export function roomLane(lanes: Lane[]): Lane {
   return lanes.find((lane) => lane.zone.vwc.value !== null) ?? lanes[0];
 }

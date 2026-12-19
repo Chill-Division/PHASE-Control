@@ -626,13 +626,13 @@ try {
       const name = page.getByRole("textbox", { name: "Zone 1 name", exact: true });
       await visible(name);
       const was = await name.inputValue();
-      await name.fill("Tent 1");
+      await name.fill("Bench A");
       await page.getByRole("button", { name: "Review configuration", exact: true }).click();
       const dialog = page.getByRole("dialog");
       await visible(dialog.getByText("1 change", { exact: true }));
       // What the logbook will record for the save (setup_api.setup_changes), and nothing else.
       assert.deepEqual(await dialog.locator(".setup-review-changes li").allInnerTexts(), [
-        `Zone 1 renamed from “${was}” to “Tent 1”`,
+        `Zone 1 renamed from “${was}” to “Bench A”`,
       ]);
       const plumbing = dialog.getByText(/^Plumbing: /);
       assert.equal(await plumbing.isVisible(), false, "The rest of the room starts folded away");
@@ -640,7 +640,7 @@ try {
       await visible(plumbing);
       await dialog.getByRole("button", { name: "Save configuration", exact: true }).click();
       await dialog.waitFor({ state: "hidden", timeout: 10000 });
-      assert.equal(await name.inputValue(), "Tent 1");
+      assert.equal(await name.inputValue(), "Bench A");
     },
   );
   await check(

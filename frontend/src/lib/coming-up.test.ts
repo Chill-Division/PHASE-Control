@@ -43,22 +43,22 @@ const rows = (lanes: Lane[]) =>
 
 describe("Coming up", () => {
   it("lists the shots the zone's projection expects, as its chart draws them", () => {
-    // GT1, 2026-10-19 17:52: two minutes after a shot its next one could not be timed from the
+    // A grow, 2026-10-19 17:52: two minutes after a shot its next one could not be timed from the
     // readings yet, and the list said only Into P3 and Lights off.
-    expect(rows([lane("GT1")])).toEqual([
-      ["19:36", "GT1", "Maintenance shot (predicted)"],
-      ["21:18", "GT1", "Maintenance shot (predicted)"],
-      ["23:03", "GT1", "Maintenance shot (predicted)"],
-      ["00:48", "GT1", "Maintenance shot (predicted)"],
-      ["01:00", "GT1", "Into P3, the overnight dryback (predicted)"],
+    expect(rows([lane("Bench A")])).toEqual([
+      ["19:36", "Bench A", "Maintenance shot (predicted)"],
+      ["21:18", "Bench A", "Maintenance shot (predicted)"],
+      ["23:03", "Bench A", "Maintenance shot (predicted)"],
+      ["00:48", "Bench A", "Maintenance shot (predicted)"],
+      ["01:00", "Bench A", "Into P3, the overnight dryback (predicted)"],
       ["01:00", "Room", "Lights off"],
     ]);
   });
   it("lists the next runoff shot of a zone past its peak, as the controller says it", () => {
-    const runoff = lane("GT1", {
+    const runoff = lane("Bench A", {
       phase: "P1",
       zone: {
-        name: "GT1",
+        name: "Bench A",
         phase: "P1",
         waiting: {
           at: NOW - 5 * 60_000,
@@ -90,17 +90,17 @@ describe("Coming up", () => {
       projection: { points: [], shots: [] },
     });
     expect(rows([runoff])).toEqual([
-      ["18:02", "GT1", "Runoff shot, 1.5% of 5% through"],
+      ["18:02", "Bench A", "Runoff shot, 1.5% of 5% through"],
       ["01:00", "Room", "Lights off"],
     ]);
   });
   it("names the next P3 shot as the controller fires it, the rescue first", () => {
     // decide() checks the rescue level before the dryback's hold, so under both it is a rescue shot.
     const p3 = (reading: number, hold: number, rescue: number) =>
-      lane("GT1", {
+      lane("Bench A", {
         phase: "P3",
         zone: {
-          name: "GT1",
+          name: "Bench A",
           phase: "P3",
           waiting: {
             at: NOW - 5 * 60_000,
@@ -136,18 +136,18 @@ describe("Coming up", () => {
     const first = (item: Lane) => rows([item])[0];
     expect(first(p3(38, 55, 40))).toEqual([
       "17:57",
-      "GT1",
+      "Bench A",
       "Rescue shot (VWC 38% is under its 40% rescue level)",
     ]);
     expect(first(p3(50, 55, 40))).toEqual([
       "17:57",
-      "GT1",
+      "Bench A",
       "Dryback hold shot (VWC 50% is under the dryback's 55%)",
     ]);
     // A rescue level at or over where the dryback ends comes first every time.
     expect(first(p3(39, 38, 40))).toEqual([
       "17:57",
-      "GT1",
+      "Bench A",
       "Rescue shot (VWC 39% is under its 40% rescue level)",
     ]);
   });
@@ -157,24 +157,24 @@ describe("Coming up", () => {
       { time: at(11.6), phase: "P1", size: 2.5, emergency: false, runoff: true },
       { time: at(11.9), phase: "P1", size: 0.5, emergency: false, runoff: true },
     ];
-    const ramping = lane("GT1", {
+    const ramping = lane("Bench A", {
       phase: "P1",
       p1Shots: 4,
       next: { at: null, basis: "unknown" },
       projection: { points: [{ time: NOW, value: 60, phase: "P1" }], shots },
     });
-    expect(rows([ramping]).filter((row) => row[1] === "GT1")).toEqual([
-      ["18:18", "GT1", "Ramp-up shot 5 (predicted)"],
-      ["18:36", "GT1", "Runoff shot (predicted)"],
-      ["18:54", "GT1", "Runoff shot (predicted)"],
+    expect(rows([ramping]).filter((row) => row[1] === "Bench A")).toEqual([
+      ["18:18", "Bench A", "Ramp-up shot 5 (predicted)"],
+      ["18:36", "Bench A", "Runoff shot (predicted)"],
+      ["18:54", "Bench A", "Runoff shot (predicted)"],
     ]);
   });
   it("lists the next timer shot of a zone without a moisture reading", () => {
-    // GT1, 4 Nov 2026: with no reading the room is watered on a timer, and Coming up said nothing
-    // more was expected before lights-on.
-    const blind = lane("GT1", {
+    // A grow, 4 Nov 2026: with no reading the room is watered on a timer, and Coming up said
+    // nothing more was expected before lights-on.
+    const blind = lane("Bench A", {
       zone: {
-        name: "GT1",
+        name: "Bench A",
         phase: "P2",
         waiting: {
           at: NOW,
@@ -186,16 +186,16 @@ describe("Coming up", () => {
     });
     expect(rows([blind])[0]).toEqual([
       "19:34",
-      "GT1",
+      "Bench A",
       "Timer shot (no moisture reading), then one every 90 minutes",
     ]);
   });
   it("lets a next shot timed from the readings stand for the projection's first", () => {
-    const timed = lane("GT1", { next: { at: at(12.2), basis: "dry-down" } });
+    const timed = lane("Bench A", { next: { at: at(12.2), basis: "dry-down" } });
     expect(rows([timed]).slice(0, 3)).toEqual([
-      ["19:12", "GT1", "A shot once it dries to 78.2% (estimate)"],
-      ["21:18", "GT1", "Maintenance shot (predicted)"],
-      ["23:03", "GT1", "Maintenance shot (predicted)"],
+      ["19:12", "Bench A", "A shot once it dries to 78.2% (estimate)"],
+      ["21:18", "Bench A", "Maintenance shot (predicted)"],
+      ["23:03", "Bench A", "Maintenance shot (predicted)"],
     ]);
   });
   it("says a top-up drawn as shots minutes apart once, and none beside a shot due now", () => {
@@ -209,18 +209,18 @@ describe("Coming up", () => {
         emergency: false,
       })),
     };
-    expect(rows([lane("GT1", { projection })]).slice(0, 2)).toEqual([
-      ["17:52", "GT1", "Maintenance shot (predicted)"],
-      ["19:06", "GT1", "Maintenance shot (predicted)"],
+    expect(rows([lane("Bench A", { projection })]).slice(0, 2)).toEqual([
+      ["17:52", "Bench A", "Maintenance shot (predicted)"],
+      ["19:06", "Bench A", "Maintenance shot (predicted)"],
     ]);
-    const due = lane("GT1", { projection, next: { at: NOW, basis: "due" } });
+    const due = lane("Bench A", { projection, next: { at: NOW, basis: "due" } });
     expect(rows([due]).slice(0, 2)).toEqual([
-      ["17:52", "GT1", "A shot now (at or under its 78.2% trigger)"],
-      ["19:06", "GT1", "Maintenance shot (predicted)"],
+      ["17:52", "Bench A", "A shot now (at or under its 78.2% trigger)"],
+      ["19:06", "Bench A", "Maintenance shot (predicted)"],
     ]);
   });
   it("agrees with the controller: its own trigger, and the wait it has left", () => {
-    // GT4, 2026-10-19 17:55: Coming up said "A shot now: at or under its 70% trigger" (the
+    // A grow, 2026-10-19 17:55: Coming up said "A shot now: at or under its 70% trigger" (the
     // setting) while the zone's card said "Next: shot at 17:56 (VWC 68.1% under 69%)": the
     // controller had moved the trigger for EC and was waiting out the time between shots.
     const waiting = (now: number, inMin = 0) => ({
@@ -229,33 +229,33 @@ describe("Coming up", () => {
         { rule: "p2_topup", shot: true, to: null, op: "<", value: 69, now, in_min: inMin },
       ],
     });
-    const gt4 = (now: number, next: unknown, inMin = 0) =>
-      lane("GT4", {
+    const benchD = (now: number, next: unknown, inMin = 0) =>
+      lane("Bench D", {
         target: 70,
-        zone: { name: "GT4", phase: "P2", waiting: waiting(now, inMin) },
+        zone: { name: "Bench D", phase: "P2", waiting: waiting(now, inMin) },
         next,
         projection: { points: [], shots: [] },
       });
-    expect(rows([gt4(68.1, { at: NOW, basis: "due" }, 1)])[0]).toEqual([
+    expect(rows([benchD(68.1, { at: NOW, basis: "due" }, 1)])[0]).toEqual([
       "17:53",
-      "GT4",
+      "Bench D",
       "A shot (VWC 68.1% is under its 69% trigger)",
     ]);
     // Above the controller's trigger, the dashboard's estimate is timed to it, not the setting.
     const fit = { rate: 2, from: { time: NOW, value: 72 }, at: NOW };
-    expect(rows([gt4(72, { at: at(11.5), basis: "dry-down", fit })])[0]).toEqual([
+    expect(rows([benchD(72, { at: at(11.5), basis: "dry-down", fit })])[0]).toEqual([
       "19:22",
-      "GT4",
+      "Bench D",
       "A shot once it dries to 69% (estimate)",
     ]);
     // Under the setting but not under the controller's trigger: no shot now.
-    expect(rows([gt4(69.5, { at: NOW, basis: "due" })]).map((row) => row[2])).toEqual([
+    expect(rows([benchD(69.5, { at: NOW, basis: "due" })]).map((row) => row[2])).toEqual([
       "Lights off",
     ]);
   });
   it("says a one-valve room's shots once, for all its zones", () => {
     // Owner, 2026-10-22: one valve waters every zone at once, so the first zone's lane is the room's.
-    const other = lane("GT2", {
+    const other = lane("Bench B", {
       projection: {
         points: [],
         shots: [13.1, 15.2].map((hour) => ({
@@ -267,27 +267,28 @@ describe("Coming up", () => {
       },
     });
     const zones = (shared: boolean) =>
-      comingUp([lane("GT1"), other], DAY, NOW, shared).filter((item) => item.who !== "Room");
-    expect(zones(false).some((item) => item.who === "GT2")).toBe(true); // each zone its own
+      comingUp([lane("Bench A"), other], DAY, NOW, shared).filter((item) => item.who !== "Room");
+    expect(zones(false).some((item) => item.who === "Bench B")).toBe(true); // each zone its own
     expect(zones(true).map((item) => [item.time, item.who, item.text])).toEqual(
-      comingUp([lane("GT1")], DAY, NOW)
+      comingUp([lane("Bench A")], DAY, NOW)
         .filter((item) => item.who !== "Room")
         .map((item) => [item.time, "All zones", item.text]),
     );
   });
   it("takes a one-valve room's shots from a zone whose probe is in its reading", () => {
-    // GT1, 17 Dec 2026: GT1-AT's probe stuck at 100% left the room watered on GT1-BP's reading, and
-    // Coming up, which took GT1-AT's lane for the room's, said only Lights off.
+    // A grow, 17 Dec 2026: its first zone's probe stuck at 100% left the room watered on the other
+    // zone's reading, and Coming up, which took the first zone's lane for the room's, said only
+    // Lights off.
     const day = { bands: [], shots: [], blocks: [] };
-    const out = lane("GT1-AT", {
+    const out = lane("Bench 1", {
       ...day,
-      zone: { name: "GT1-AT", vwc: { value: null } },
+      zone: { name: "Bench 1", vwc: { value: null } },
       next: { at: null, basis: "no-reading" },
       projection: null,
     });
-    const lanes = [out, lane("GT1-BP", day)];
+    const lanes = [out, lane("Bench 2", day)];
     expect(comingUp(lanes, DAY, NOW, true).map((item) => [item.time, item.who, item.text])).toEqual(
-      comingUp([lane("GT1-BP")], DAY, NOW).map((item) => [
+      comingUp([lane("Bench 2")], DAY, NOW).map((item) => [
         item.time,
         item.who === "Room" ? "Room" : "All zones",
         item.text,
@@ -296,9 +297,9 @@ describe("Coming up", () => {
     // The clock draws the shots ahead on every zone's ring, as one shot waters them all.
     expect(dialZones(lanes, DAY, NOW, true).map((ring) => ring.planned?.length)).toEqual([4, 4]);
     // With its probe in the room's reading, the first zone's lane is still the room's.
-    const first = lane("GT1-AT", { ...day, projection: { points: [], shots: [] } });
+    const first = lane("Bench 1", { ...day, projection: { points: [], shots: [] } });
     expect(
-      dialZones([first, lane("GT1-BP", day)], DAY, NOW, true).map((ring) => ring.planned?.length),
+      dialZones([first, lane("Bench 2", day)], DAY, NOW, true).map((ring) => ring.planned?.length),
     ).toEqual([0, 0]);
   });
   it("expects no shot from a zone that is stopped or held", () => {
@@ -308,10 +309,10 @@ describe("Coming up", () => {
       conditions: [{ rule: "p2_topup", shot: true, to: null, op: "<", value: 69, now: 68 }],
     };
     for (const quiet of [
-      lane("GT1", { stopped: "the room is Watching only" }),
-      lane("GT1", { next: { at: null, basis: "held" } }),
-      lane("GT4", {
-        zone: { name: "GT4", phase: "P2", waiting },
+      lane("Bench A", { stopped: "the room is Watching only" }),
+      lane("Bench A", { next: { at: null, basis: "held" } }),
+      lane("Bench D", {
+        zone: { name: "Bench D", phase: "P2", waiting },
         next: { at: null, basis: "held" },
       }),
     ])
@@ -344,19 +345,19 @@ describe("Coming up", () => {
   });
   it("promises P0's first ramp-up shot only for a zone under its peak", () => {
     // decide() fires no ramp shot in a P1 that starts at its peak (P0 timed out on a wet zone).
-    const p0 = lane("GT1", {
+    const p0 = lane("Bench A", {
       phase: "P0",
       next: { at: at(11.5), basis: "p0-wait" },
       projection: { points: [], shots: [] },
     });
     expect(rows([p0])[0]).toEqual([
       "18:30",
-      "GT1",
+      "Bench A",
       "First ramp-up shot, at the latest, unless moisture is still at the peak target",
     ]);
   });
   it("names an overnight shot as the hold or a rescue", () => {
-    const night = lane("GT1", {
+    const night = lane("Bench A", {
       phase: "P3",
       next: { at: null, basis: "night" },
       projection: {
@@ -391,15 +392,15 @@ describe("Coming up", () => {
       ...extra,
     });
     const day = (topupNow: number, extra: Record<string, unknown> = {}) =>
-      lane("GT1", {
+      lane("Bench A", {
         zone: {
-          name: "GT1",
+          name: "Bench A",
           phase: "P2",
           waiting: {
             at: NOW,
             conditions: [
               vwc("p2_topup", 55.2, topupNow),
-              vwc("p2_hold", 68, 67.5, { zone: 1, zone_name: "GT1-AT", ...extra }),
+              vwc("p2_hold", 68, 67.5, { zone: 1, zone_name: "Bench 1", ...extra }),
             ],
             ecSizing: null,
             peak: null,
@@ -408,7 +409,7 @@ describe("Coming up", () => {
       });
     expect(rows([day(66)])[0]).toEqual([
       "17:57",
-      "GT1",
+      "Bench A",
       "Dryback hold shot (VWC 67.5% is under the dryback's 68%)",
     ]);
     // Under the trigger, the maintenance shot comes first, as decide() takes it.
@@ -417,8 +418,9 @@ describe("Coming up", () => {
     expect(rows([day(66, { unshown: true })])[0][2]).not.toContain("Dryback hold shot (VWC");
   });
   it("promises no hold shot while the controller says the last one hasn't shown", () => {
-    // GT1, 9 Dec 2026: the next hold shot waits for GT1-AT's probe to show the last, however long that
-    // takes, so neither the controller's hold nor the projection's can be given a time. A rescue can.
+    // A grow, 9 Dec 2026: the next hold shot waits for one zone's probe to show the last, however
+    // long that takes, so neither the controller's hold nor the projection's can be given a time.
+    // A rescue can.
     const vwc = (rule: string, value: number, extra: Record<string, unknown> = {}) => ({
       rule,
       shot: true,
@@ -431,10 +433,10 @@ describe("Coming up", () => {
       ...extra,
     });
     const night = (rescue: number) =>
-      lane("GT1", {
+      lane("Bench A", {
         phase: "P3",
         zone: {
-          name: "GT1",
+          name: "Bench A",
           phase: "P3",
           waiting: {
             at: NOW,
@@ -462,16 +464,16 @@ describe("Coming up", () => {
     // Under the rescue level, the rescue never waits for it.
     expect(rows([night(52)])[0]).toEqual([
       "17:52",
-      "GT1",
+      "Bench A",
       "Rescue shot (VWC 50% is under its 52% rescue level)",
     ]);
   });
   it("gives a hold shot waiting for its probe the time its wait ends, from a controller that ends it", () => {
     // Since 1.12.1 the wait lasts 2 hours at most, and the controller says when it ends.
-    const night = lane("GT1", {
+    const night = lane("Bench A", {
       phase: "P3",
       zone: {
-        name: "GT1",
+        name: "Bench A",
         phase: "P3",
         waiting: {
           at: NOW,
@@ -517,8 +519,8 @@ describe("Coming up", () => {
     // The controller's hold at 18:30, when the wait ends. The projection's 18:12 is before it and goes,
     // its 19:00 is the one the controller's stands for, and its 20:00 stays.
     expect(rows([night]).slice(0, 2)).toEqual([
-      ["18:30", "GT1", "Dryback hold shot (VWC 50% is under the dryback's 55%)"],
-      ["20:00", "GT1", "Dryback hold shot (predicted)"],
+      ["18:30", "Bench A", "Dryback hold shot (VWC 50% is under the dryback's 55%)"],
+      ["20:00", "Bench A", "Dryback hold shot (predicted)"],
     ]);
   });
 });
