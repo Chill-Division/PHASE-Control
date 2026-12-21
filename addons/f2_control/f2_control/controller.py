@@ -412,6 +412,12 @@ URGENT_CODES = frozenset({
 # push with that tag replaces the earlier one. An urgent problem comes again this often while its cause
 # lasts (_phone_cause). A routine one never does.
 PHONE_REMIND_MIN = 60
+# The leak check's warnings, each about one shot, come again only when another shot is judged the same,
+# at most every PHONE_REMIND_MIN, never on the clock. Nothing changes until the next shot, and through a
+# dryback that can be hours away. A grow, 21 Dec 2026: one shot's CS-708 came again every hour, at 15:40
+# and still at 18:40, while the substrate dried back with no shot due. Each push of one has a button that
+# clears it (_phone_press), under an integration whose pushes can carry one.
+PHONE_SHOT_CODES = frozenset({"CS-708", "CS-710"})
 # These reach a phone only once their cause has lasted this long, though their notification is raised at
 # once. A restart can raise one for a moment, as a setup is taken on again.
 PHONE_WAIT_CODES = frozenset({"CS-201", "CS-202", "CS-203", "CS-204", "CS-704"})
@@ -854,6 +860,8 @@ def fresh_batch():
         # learned before dry shots taught nothing has had its one check (_draw_plausible).
         "draw_relearned": None,
         "draw_checked": False,
+        # The room's Clear Leak Warning press last dealt with (_draw_clear).
+        "draw_cleared": None,
     }
 
 
@@ -873,7 +881,7 @@ def restore_batch(saved):
             type(value) in (int, float) and math.isfinite(value) and (value > 0 or key == "start_pct")
         ):
             continue
-        if key in ("fill_end", "reminded_at", "away", "app_stopped", "draw_relearned") and value is not None and not isinstance(
+        if key in ("fill_end", "reminded_at", "away", "app_stopped", "draw_relearned", "draw_cleared") and value is not None and not isinstance(
             value, str
         ):
             continue
@@ -3265,7 +3273,8 @@ class Controller:
             f"{self._leak_words(what, start=True)}. Water may be escaping, from a burst line, a loose fitting "
             "or a lateral off its clip. Check the lines and fittings. "
             + ("If the next shot does the same, watering in this room is held." if plan["leak_hold"]
-               else "Watering carries on, because this room's leak check is set not to hold it."),
+               else "Watering carries on, because this room's leak check is set not to hold it.")
+            + " If nothing is leaking, Clear warning under Feed → Reservoir → Leak check ends this warning.",
             room=room,
         )
 
@@ -3322,6 +3331,43 @@ class Controller:
                       "they give.")
         self._draw_forget(room, f"{who or 'Someone'} asked the leak check to learn again. {forgot}")
 
+    def _draw_clear(self, room, now):
+        """A new press of the room's Clear Leak Warning button, from the dashboard's Clear warning or the
+        button on the warning's phone notification. The leak check's warning about one shot ends (CS-708
+        or CS-710), and its notification and phone copy go. The check keeps what it has learned, and
+        judges the next shot by it as it would have. A leak hold (CS-709) doesn't end with it. Switching
+        the room's watering off and on does that, or Learn again. The press is kept with the room's batch
+        record, as Relearn Leak Check's is, so a restart never takes an old one for new, and one older
+        than RELEARN_REQUEST_S when first seen is noted, not acted on. It waters nothing."""
+        entity = f"button.crop_steering_{room.prefix}clear_leak_warning"
+        pressed = ha_get(entity)[0]
+        batch = room.batch
+        if pressed in (None, "", "unknown", "unavailable") or pressed == batch.get("draw_cleared"):
+            return
+        batch["draw_cleared"] = pressed
+        at = _local(pressed)
+        if at is None or abs((now - at).total_seconds()) > RELEARN_REQUEST_S:
+            self._say(room, None, f"Clear Leak Warning pressed at {pressed[:16]} was not acted on: too long ago")
+            self._save_state()
+            return
+        who = self._who_changed(entity, pressed, at - timedelta(minutes=1)) or "Someone"
+        if batch.get("leak_hold"):
+            self._save_state()
+            self._say(room, None, f"{who} pressed Clear Leak Warning, but watering is held for a leak, which it "
+                      "doesn't end. Switching the room's watering off and back on ends the hold, and so does "
+                      "Learn again.")
+            return
+        if not (batch.get("leaky") or batch.get("dry")):
+            self._save_state()
+            self._say(room, None, f"{who} pressed Clear Leak Warning, but the leak check had no warning up")
+            return
+        what = "leak warning (CS-708)" if batch.get("leaky") else "dry-shot warning (CS-710)"
+        batch["leaky"] = batch["dry"] = 0
+        self._save_state()
+        self._leak_alerts_down(room, (f"leak_{room.slug}", f"dry_{room.slug}"))
+        self._say(room, None, f"{who} cleared the leak check's {what}. It judges the next shot by what it has "
+                  "learned, as before.")
+
     def _draw_plausible(self, room):
         """Once for each room's batch record: a usual under DRAW_PLAUSIBLE_L litres from the reservoir for
         each litre of shots is forgotten (_draw_forget). Dry shots most likely taught it, before they
@@ -3352,6 +3398,15 @@ class Controller:
         self._leak_alerts_down(room, (f"leak_hold_{room.slug}", f"leak_{room.slug}", f"dry_{room.slug}"))
         self._say(room, None, f"{said} The next {DRAW_LEARN_SHOTS} shots teach it again, and none is judged "
                   "until then." + (" Watering is no longer held." if held else ""))
+
+    @staticmethod
+    def _leak_warning(batch):
+        """The leak check's warning about one shot while it stands and holds nothing, as the dashboard
+        knows it, "leaky" (CS-708) or "dry" (CS-710), else None. A leaky shot that held watering is the
+        hold's (CS-709)."""
+        if batch.get("leaky") and not batch.get("leak_hold"):
+            return "leaky"
+        return "dry" if batch.get("dry") else None
 
     def _leak_alerts_down(self, room, keys):
         """Take the leak check's notifications `keys` down, and their copies on the phones, also those up
@@ -3546,6 +3601,7 @@ class Controller:
         try:  # the leak check must never stop a refill's next step
             self._draw_plausible(room)
             self._draw_relearn(room, now)
+            self._draw_clear(room, now)
             self._draw_judge(room, now)
             self._leak_hold_cleared(room)
         except Exception as e:
@@ -4328,6 +4384,9 @@ class Controller:
                 # until learned), and the leak hold (CS-709), while watering waits on it
                 "usual_draw": self._usual_draw(batch),
                 "leak_hold": batch.get("leak_hold"),
+                # the leak check's warning about one shot while it stands and holds nothing, "leaky"
+                # (CS-708) or "dry" (CS-710), which Clear warning ends (_draw_clear), else None
+                "leak_warning": self._leak_warning(batch),
                 # will the room's next round of shots take it under its minimum (None: can't tell)
                 "due": self._refill_due(room) if not running else None,
                 "next_round_l": round(getattr(room, "_next_round_l", 0.0) or 0.0, 2),
@@ -4957,15 +5016,17 @@ class Controller:
                 return known[room.prefix]
         return None
 
-    def _phone_push(self, tag, title, message, urgent=False, kind="alert", clear=False):
+    def _phone_push(self, tag, title, message, urgent=False, kind="alert", clear=False, press=None):
         """One call to the integration's crop_steering.phone_push. It sends the push to the phones chosen
         in PHASE Control, or to this app's notify_service option (`fallback`) until any are, as the level
         chosen there allows. `clear` takes the copy tagged `tag` off them instead. The option goes with
         every call, empty when it is, because the integration keeps the last one it was given for its own
-        pushes (CS-601, CS-602). True once Home Assistant took the call, whether or not the level let
-        anything go."""
+        pushes (CS-601, CS-602). `press` gives the push a button that presses that one (_phone_press).
+        True once Home Assistant took the call, whether or not the level let anything go."""
+        extra = {"press": press} if press else {}
         return ha_call("crop_steering", "phone_push", title=title, message=message, tag=tag, urgent=urgent,
-                       kind=kind, clear=clear, fallback=(getattr(self, "notify_service", "") or "").strip())
+                       kind=kind, clear=clear, fallback=(getattr(self, "notify_service", "") or "").strip(),
+                       **extra)
 
     def _phone_send(self, tag, title, message, urgent=False, kind="alert"):
         """A push that is not one of _alert's (the vitals, a grow day's rescue shots), through the
@@ -5003,27 +5064,41 @@ class Controller:
         except Exception as e:  # a phone must never stop an alert, or the shot that raised it
             log("phone notification error", key, e)
 
-    def _phone_due(self, key, rec, now):
+    def _phone_due(self, key, rec, now, timed=False):
         """Push the problem `rec` now if it is due. That is its first push, once a code that waits
         (PHONE_WAIT_CODES) has waited PHONE_WAIT_MIN, or an urgent one's reminder PHONE_REMIND_MIN after
-        the last. Callers send it only while its cause lasts. Only a push Home Assistant took counts as
-        sent, so a failed one goes again at the next chance."""
+        the last. `timed` says the clock asks (_phone_tick), not a raise, and a leak check warning
+        (PHONE_SHOT_CODES) gets no reminder from it. Callers send it only while its cause lasts. Only a
+        push Home Assistant took counts as sent, so a failed one goes again at the next chance."""
         urgent = rec["code"] in URGENT_CODES
         if rec["sent"] is None:
             if rec["code"] in PHONE_WAIT_CODES and (now - rec["since"]).total_seconds() < PHONE_WAIT_MIN * 60:
                 return
-        elif not urgent or (now - rec["sent"]).total_seconds() < PHONE_REMIND_MIN * 60:
+        elif (not urgent or (timed and rec["code"] in PHONE_SHOT_CODES)
+              or (now - rec["sent"]).total_seconds() < PHONE_REMIND_MIN * 60):
             return
-        if self._phone_push(f"phase-{key}", rec["title"], rec["message"], urgent=urgent):
+        if self._phone_push(f"phase-{key}", rec["title"], rec["message"], urgent=urgent,
+                            press=self._phone_press(rec)):
             rec["sent"] = now
             self.__dict__.setdefault("_phone_clears", {}).pop(key, None)  # this push replaced that copy
+
+    def _phone_press(self, rec):
+        """The button a problem's push carries, as the entity its tap presses, or None. A leak check
+        warning (PHONE_SHOT_CODES) gets its room's Clear Leak Warning (_draw_clear), when the
+        integration's published settings say a push can carry one (`press`)."""
+        room = rec.get("room")
+        if rec["code"] not in PHONE_SHOT_CODES or room is None or not (self._phone_settings() or {}).get("press"):
+            return None
+        return f"button.crop_steering_{room.prefix}clear_leak_warning"
 
     def _phone_cause(self, rec):
         """Whether an urgent problem's cause still holds, for its hourly reminder, as True or False. None
         for CS-207, which is raised every pass while it lasts, so its reminder comes as it is raised.
         A hold is checked by whether it is still in place. CS-301 is raised once a fault, CS-708 and
         CS-710 once a shot and CS-709 as the hold starts or holds a shot, and CS-202, CS-203, CS-204 and
-        CS-704 only as a shot comes due, so their callers can be quiet for hours while the cause lasts."""
+        CS-704 only as a shot comes due, so their callers can be quiet for hours while the cause lasts.
+        CS-708 and CS-710 come again only with another shot (PHONE_SHOT_CODES). Their cause keeps the
+        problem open, so its phone copy goes once a shot takes what is usual or Clear warning ends it."""
         room, zone, code = rec.get("room"), rec.get("zone"), rec["code"]
         if room is None:
             return None
@@ -5078,8 +5153,9 @@ class Controller:
 
     def _phone_tick(self):
         """Each pass, what reaches a phone without being raised in it. Under an integration with phone
-        settings, an urgent problem's reminder while its cause holds (_phone_cause), a push whose wait
-        is over, and a push or a clearing that failed. A problem whose cause has ended, or that hasn't
+        settings, an urgent problem's reminder while its cause holds (_phone_cause), but never a leak
+        check warning's (PHONE_SHOT_CODES), a push whose wait is over, and a push or a clearing that
+        failed. A problem whose cause has ended, or that hasn't
         been raised for PHONE_QUIET_MIN, is over, and its notification and phone copy stay up, as Home
         Assistant's does. Then, with or without them, a grow day's further rescue or safety shots
         (_safety_tick)."""
@@ -5097,7 +5173,7 @@ class Controller:
                         del phone[key]
                         continue
                     if cause or rec["sent"] is None:
-                        self._phone_due(key, rec, now)
+                        self._phone_due(key, rec, now, timed=True)
                 except Exception as e:
                     log("phone notification error", key, e)
         self._safety_tick(now)

@@ -21,7 +21,9 @@ reported.
 Notifications also go to the phones chosen in the PHASE Control sidebar under **Settings →
 General → Phone notifications**. Each problem reaches a phone once, not every 30 minutes, and leaves it
 when the controller withdraws its notification. On **Urgent only**, just the codes marked
-*Urgent* below reach a phone. An urgent one comes again every hour while its cause lasts.
+*Urgent* below reach a phone. An urgent one comes again every hour while its cause lasts,
+except the leak check's warnings about one shot (CS-708, CS-710). Those come again only when
+another shot does the same, and their notification on the phone has a **Clear warning** button.
 CS-201 to CS-204 and CS-704 wait 15 minutes first, so a restart can't set one off. CS-601 and
 CS-602 come from the integration 15 minutes after their cause starts, or 30 minutes after the
 app was stopped for an update or a restart, and never in the first 15 minutes after Home
@@ -1050,7 +1052,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **What it means.** Once the reservoir's level had settled after a shot, the shot had taken it down far further than this room's shots usually do for their litres. By default that is 3 times as far (Leak factor), at least 10 L further (Leak litres) and 2% of the reservoir. What is usual is learned from the room's own shots, so drippers that give more than they are set to are no leak. Until three shots have taught it, nothing is judged. A level that reads leaky is read again a minute later first, so one bad reading is no leak. Shots in a row, such as each zone's in a room with a valve for each, are judged together. The notification gives what the shot took, in litres once a refill has shown what 1% of the reservoir holds.
 
-**Watering meanwhile.** Carries on. If the next shot does the same, watering in the room is held (CS-709), unless its leak check is set only to warn. A shot that takes what is usual takes this down.
+**Watering meanwhile.** Carries on. If the next shot does the same, watering in the room is held (CS-709), unless its leak check is set only to warn. A shot that takes what is usual takes this down, and so does Clear warning.
 
 **Likely causes**
 
@@ -1062,8 +1064,9 @@ Assistant starts. **Off** sends nothing to a phone.
 **Suggested fixes**
 
 - Check the room's lines, fittings and laterals while a shot runs.
-- If nothing leaks and the shots take what they always have, press Learn again on the Feed → Reservoir page (Leak check). The check forgets what it learned for the room and learns it again from the next three shots.
-- If nothing leaks and it keeps saying so, raise the Leak factor or Leak litres there, or set the factor to 0 to switch the check off.
+- If nothing leaks, press Clear warning on the Feed → Reservoir page (Leak check), or the Clear warning button on the phone's notification. The warning ends, and the check keeps what it has learned for the room.
+- If it keeps saying so while nothing leaks and the shots take what they always have, press Learn again there. The check forgets what it learned for the room and learns it again from the next three shots.
+- If it still keeps saying so, raise the Leak factor or Leak litres there, or set the factor to 0 to switch the check off.
 
 <a id="cs-709"></a>
 
@@ -1097,7 +1100,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **What it means.** Once the reservoir's level had settled after a shot, the shot had taken it down a third as far as this room's shots usually do for their litres, or less. It was also at least the Leak litres (10 L by default) and 2% of the reservoir short of that. Its water most likely didn't reach the plants. A level that reads that way is read again a minute later first, so a level sensor slow to show the drop is no dry shot. A shot like that teaches the leak check nothing, so what it learned for the room stays as it was.
 
-**Watering meanwhile.** Carries on. A shot that takes what is usual takes this down.
+**Watering meanwhile.** Carries on. A shot that takes what is usual takes this down, and so does Clear warning.
 
 **Likely causes**
 
@@ -1111,7 +1114,8 @@ Assistant starts. **Off** sends nothing to a phone.
 
 - Check that water comes out of the drippers while a shot runs, and prime the pump if it has lost its prime.
 - Check the valves, taps and filters on the line.
-- If the plants are getting their water, press Learn again on the Feed → Reservoir page (Leak check), so the check learns what the room's shots take now.
+- If the plants are getting their water and the room's drippers or plants have changed, its shots now take less from the reservoir. Press Learn again on the Feed → Reservoir page (Leak check), so the check learns what they take now.
+- If the plants are getting their water and nothing has changed, press Clear warning there, or the Clear warning button on the phone's notification. The warning ends, and the check keeps what it has learned for the room.
 
 ## Safety shots (CS-8xx)
 

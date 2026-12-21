@@ -453,6 +453,17 @@ def test_the_status_sensor_says_the_usual_draw_and_the_hold():
 
 
 # ---------------------------------------------------------------- old installs
+def test_the_status_sensor_says_which_warning_stands_while_it_holds_nothing():
+    c, fake, room = _flower_room(pct=60.0)
+    for change, warning in (({"leaky": 1}, "leaky"), ({"leaky": 0, "dry": 1}, "dry"), ({"dry": 0}, None)):
+        room.batch.update(change)
+        _tick(c, room)
+        assert fake.sets["sensor.crop_steering_batch_status"][1]["leak_warning"] == warning
+    c, fake, room = _held(pct=60.0)
+    _tick(c, room)
+    assert fake.sets["sensor.crop_steering_batch_status"][1]["leak_warning"] is None  # the hold's, CS-709
+
+
 def test_a_feed_plan_from_an_integration_before_the_leak_check_runs_it_on_its_defaults():
     plan = controller.feed_plan(dict(FLOWER))
     assert (plan["leak_factor"], plan["leak_min_l"], plan["leak_hold"]) == (3.0, 10.0, True)
@@ -515,7 +526,7 @@ def test_a_shot_that_took_almost_nothing_says_so_teaches_nothing_and_holds_nothi
     assert (room.batch["draw_pct_per_l"], room.batch["draw_n"]) == (USUAL, 10)  # taught nothing
     topup = controller.Reason("P2", "p2_topup")
     assert c._leak_block(room, 1, {1: S(vwc=50)}, {1: P()}, topup) is None  # and holds nothing
-    assert c._phone_cause({"room": room, "zone": None, "code": "CS-710"}) is True  # reminds while it lasts
+    assert c._phone_cause({"room": room, "zone": None, "code": "CS-710"}) is True  # its phone copy stays
 
 
 def test_17_dec_thirteen_dry_ramp_shots_leave_the_usual_and_the_next_normal_shot_is_no_leak():
@@ -677,3 +688,84 @@ def test_a_saved_batch_from_before_1_13_1_loads_unchecked_with_no_dry_shot_or_pr
     kept = controller.restore_batch({**saved, "dry": 2, "draw_relearned": "2026-12-18T05:00:00+00:00",
                                      "draw_checked": True})
     assert (kept["dry"], kept["draw_relearned"], kept["draw_checked"]) == (2, "2026-12-18T05:00:00+00:00", True)
+
+
+# ---------------------------------------------------------------- Clear warning
+# A grow, 21 Dec 2026: one 3.8 L shot took 41% of the reservoir (about 67 L), and nothing was leaking. Its
+# CS-708 stood all through the dryback after it, with no shot due to take it down, and only Learn again,
+# which forgets what the check learned, could end it sooner.
+CLEAR = "button.crop_steering_clear_leak_warning"
+
+
+def _clear(fake, ago=0):
+    """Press the room's Clear Leak Warning `ago` seconds before the clock's now, as the dashboard's Clear
+    warning does through feed_clear_warning, and the button on the warning's phone notification."""
+    at = (_Clock.current - timedelta(seconds=ago)).astimezone(timezone.utc).isoformat()
+    fake.set_state(CLEAR, at)
+    return at
+
+
+def test_clear_warning_ends_a_leak_warning_and_the_check_keeps_what_it_learned(monkeypatch, capsys):
+    c, fake, room = _flower_room(pct=76.0)
+    monkeypatch.setattr(c, "_who_changed", lambda entity, value, since: "Sam")
+    _shot(c, fake, room, 7.2, 57.0)
+    _settle(c, room, passes=2)
+    (warning,) = _alerts(fake, "CS-708")
+    assert ("If the next shot does the same, watering in this room is held. If nothing is leaking, Clear "
+            "warning under Feed → Reservoir → Leak check ends this warning.") in warning["message"]
+    pressed = _clear(fake, ago=20)
+    _tick(c, room)
+    batch = room.batch
+    assert (batch["leaky"], batch["dry"], batch["draw_cleared"]) == (0, 0, pressed)
+    assert (batch["draw_pct_per_l"], batch["draw_n"]) == (USUAL, 10)  # what it learned stays
+    assert _dismissed(fake, f"leak_{room.slug}")
+    assert ("Sam cleared the leak check's leak warning (CS-708). It judges the next shot by what it has "
+            "learned, as before.") in capsys.readouterr().out
+    _shot(c, fake, room, 7.2, 37.0)  # a leak after all: the next big drop warns again, and holds nothing
+    _settle(c, room, passes=2)
+    assert batch["leaky"] == 1 and batch["leak_hold"] is None
+    _tick(c, room)
+    assert batch["leaky"] == 1  # the same press, read again, is no new one
+
+
+def test_clear_warning_ends_a_dry_shot_warning_too(capsys):
+    c, fake, room = _flower_room(pct=82.0)
+    _shot(c, fake, room, 20.0, 81.8)
+    _settle(c, room, passes=2)
+    assert room.batch["dry"] == 1
+    _clear(fake)
+    _tick(c, room)
+    assert room.batch["dry"] == 0 and _dismissed(fake, f"dry_{room.slug}")
+    assert (room.batch["draw_pct_per_l"], room.batch["draw_n"]) == (USUAL, 10)
+    assert "Someone cleared the leak check's dry-shot warning (CS-710)." in capsys.readouterr().out
+
+
+def test_clear_warning_never_ends_a_leak_hold(capsys):
+    c, fake, room = _held(pct=60.0)
+    _clear(fake)
+    _tick(c, room)
+    assert room.batch["leak_hold"] and room.batch["leaky"] == 2
+    assert not _dismissed(fake, f"leak_hold_{room.slug}")
+    assert ("Someone pressed Clear Leak Warning, but watering is held for a leak, which it doesn't end. "
+            "Switching the room's watering off and back on ends the hold, and so does Learn again."
+            ) in capsys.readouterr().out
+
+
+def test_clear_warning_with_none_up_says_so_and_an_old_press_is_noted_not_acted_on(capsys):
+    c, fake, room = _flower_room(pct=60.0)
+    _clear(fake)
+    _tick(c, room)
+    assert "Someone pressed Clear Leak Warning, but the leak check had no warning up" in capsys.readouterr().out
+    room.batch["leaky"] = 1
+    pressed = _clear(fake, ago=controller.RELEARN_REQUEST_S + 60)
+    _tick(c, room)
+    assert room.batch["leaky"] == 1 and room.batch["draw_cleared"] == pressed
+    assert f"Clear Leak Warning pressed at {pressed[:16]} was not acted on: too long ago" in capsys.readouterr().out
+
+
+def test_a_saved_batch_from_before_clear_warning_loads_with_no_press_and_keeps_one_after():
+    saved = {key: value for key, value in controller.fresh_batch().items() if key != "draw_cleared"}
+    assert controller.restore_batch(saved)["draw_cleared"] is None
+    assert controller.restore_batch({**saved, "draw_cleared": 5})["draw_cleared"] is None
+    stamp = "2026-12-21T02:40:00+00:00"
+    assert controller.restore_batch({**saved, "draw_cleared": stamp})["draw_cleared"] == stamp
