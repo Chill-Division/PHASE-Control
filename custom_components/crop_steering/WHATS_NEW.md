@@ -21,6 +21,11 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- A leak warning no longer comes to your phone every hour. It comes again only if another shot does the same.
+- Clear warning, on the phone's notification and on Feed → Reservoir, ends a leak warning when nothing is wrong.
+
 ## 1.13.3 - 2026-12-19
 
 - Auto setpoints now spots maintenance shots running straight through a full zone, and lowers the trigger so they stop.
