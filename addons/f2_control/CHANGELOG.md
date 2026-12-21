@@ -1,4 +1,6 @@
-# Unreleased
+# 1.13.4
+
+Pair with integration 1.13.4.
 
 - The leak check's warnings about one shot (CS-708, CS-710) come to the phones again only when another shot does the same, at most hourly, not every hour while they stand. On 21 Dec a grow's CS-708 came again every hour through a dryback with no shot due, and nothing was leaking. The hold (CS-709) still comes every hour while it holds.
 - Clear warning, on the warning's notification on the phone and under Feed → Reservoir → Leak check, ends the warning and keeps what the check has learned, so the next shot is judged as before. A leak hold doesn't end with it. The button on the phone needs the integration from this release.
