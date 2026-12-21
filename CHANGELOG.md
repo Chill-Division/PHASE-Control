@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.13.5] - 2026-12-21
+
+Integration and controller **1.13.5**.
 
 - **The notices after Clear warning, Learn again and Relearn peak say what was asked for.** Once
   Clear warning was pressed its box went, and the notice left in its place began "Asked for at
