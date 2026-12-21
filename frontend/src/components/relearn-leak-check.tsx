@@ -66,7 +66,7 @@ export function RelearnLeakCheck({
     try {
       const result = await controller.operator<{ requested?: string | null }>("feed_relearn");
       setNotice(
-        `Asked for${clock(result.requested)}. The controller app forgets it at its next pass, within a minute. If it can’t act on it within 30 minutes, the press is ignored.`,
+        `Asked${clock(result.requested)} to learn again what this room’s shots take. The controller app forgets it at its next pass, within a minute. If it can’t act on it within 30 minutes, the press is ignored.`,
       );
       setAsk(false);
     } catch (err) {

@@ -833,7 +833,7 @@ try {
     );
     await dialog.getByRole("button", { name: "Learn again", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
-    await expectVisible(card.getByText(/^Asked for at .*within a minute/));
+    await expectVisible(card.getByText(/^Asked at .* to learn again what this room’s shots take\. .*within a minute/));
     assert.match(await card.locator("[data-usual-draw]").innerText(), /^Learning\./);
     await axe("reservoir leak check after Learn again");
   });
