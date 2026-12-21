@@ -259,6 +259,22 @@ export class FeedDemo {
       this.updateStates(states);
       return { ...clone(doc), requested: now };
     }
+    if (action === "feed_clear_warning") {
+      // As the controller does at its next pass (_draw_clear): the warning about one shot ends, and
+      // what the check learned stays.
+      const states = { ...this.getStates() };
+      const now = new Date().toISOString();
+      const button = `button.crop_steering_${prefix}clear_leak_warning`;
+      states[button] = { ...states[button], entity_id: button, state: now };
+      const status = states[batchStatusId(prefix)];
+      if (status && !status.attributes.leak_hold)
+        states[status.entity_id] = {
+          ...status,
+          attributes: { ...status.attributes, leak_warning: null },
+        };
+      this.updateStates(states);
+      return { ...clone(doc), requested: now };
+    }
     throw new Error("Unsupported demo action.");
   }
 }

@@ -546,6 +546,21 @@ def test_learning_the_leak_check_again_presses_the_rooms_button_whatever_the_pla
     assert "requested" in response and response["plan"]["problem"]
 
 
+def test_clearing_the_leak_checks_warning_presses_the_rooms_button_whatever_the_plan():
+    """The dashboard's Clear warning: the controller's leak check ends its warning about one shot and
+    keeps what it learned, whether or not a batch could run."""
+    store = rig()
+    button = "button.crop_steering_clear_leak_warning"
+    with pytest.raises(
+        ValueError, match="Clear Leak Warning button .* is not available"
+    ):
+        asyncio.run(store.clear_warning())
+    store.hass.states.set(button, "unknown")
+    response = asyncio.run(store.clear_warning())  # no feed stage chosen: no matter
+    assert store.hass.services.calls == [("button", "press", {"entity_id": button})]
+    assert "requested" in response and response["plan"]["problem"]
+
+
 def test_a_test_refill_run_anyway_says_so_on_the_plan_before_its_press(dispatcher):
     """feed_mix with force: for the next FORCE_S the plan sensor carries mix_force_until (the entity
     rewritten through the dispatcher), then the button is pressed. Without force, nothing changes.

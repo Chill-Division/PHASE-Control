@@ -187,8 +187,9 @@ export function PhoneNotifications({ controller }: { controller: Controller }) {
           {refused("level")}
           <p className="small muted mt-3">
             Each problem reaches a phone once, and an urgent one again every hour while it lasts.
-            The phone&rsquo;s copy goes when the problem does. Help → Error codes marks the urgent
-            ones.
+            A leak check warning comes again only if another shot does the same, and has a Clear
+            warning button. The phone&rsquo;s copy goes when the problem does. Help → Error codes
+            marks the urgent ones.
           </p>
         </div>
         <div className="phone-switches">

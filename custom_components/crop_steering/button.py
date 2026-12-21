@@ -1,5 +1,5 @@
-"""Buttons for PHASE Control: "Mix a Batch Now" and "Relearn Leak Check" for the room's reservoir, and
-a "Test Shot" and a "Relearn Peak" for each zone.
+"""Buttons for PHASE Control: "Mix a Batch Now", "Relearn Leak Check" and "Clear Leak Warning" for the
+room's reservoir, and a "Test Shot" and a "Relearn Peak" for each zone.
 
 Pressing one does nothing here. Home Assistant records when it was pressed as the button's state, and
 the controller app, which reads that, acts the next time it looks: Mix a Batch Now refills, mixes and
@@ -9,7 +9,8 @@ switch is on and nothing else is in the way, and says so if it cannot. A zone's 
 controller's Auto setpoints forget the peak it learned for the zone, which waters nothing. The room's
 Relearn Leak Check has the controller's leak check forget how far the room's shots usually take the
 reservoir down, and learn it again from the next three shots. That ends a leak hold too, and waters
-nothing.
+nothing. The room's Clear Leak Warning has the leak check end its warning about one shot, and keep what
+it has learned. A notification of that warning on a phone has a button that presses it.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ async def async_setup_entry(
         [
             CropSteeringMixBatchButton(entry),
             CropSteeringRelearnLeakButton(entry),
+            CropSteeringClearLeakWarningButton(entry),
             *(CropSteeringTestShotButton(entry, zone) for zone in range(1, zones + 1)),
             *(CropSteeringRelearnButton(entry, zone) for zone in range(1, zones + 1)),
         ]
@@ -100,6 +102,38 @@ class CropSteeringRelearnLeakButton(ButtonEntity):
     async def async_press(self) -> None:
         _LOGGER.info(
             "Relearning the leak check asked for %s",
+            room_prefix(self._entry) or "the room",
+        )
+
+
+class CropSteeringClearLeakWarningButton(ButtonEntity):
+    """The room's Clear Leak Warning: the controller app's leak check ends its warning about a shot that
+    took far more from the reservoir than usual (CS-708) or almost nothing (CS-710), and judges the next
+    shot by what it has learned, which it keeps. For when someone has looked and nothing is wrong. A
+    leak hold (CS-709) doesn't end with it."""
+
+    _attr_icon = "mdi:bell-check-outline"
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._entry = entry
+        self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_clear_leak_warning"
+        self._attr_name = "Clear Leak Warning"
+        self._attr_object_id = f"{DOMAIN}_{room_prefix(entry)}clear_leak_warning"
+        self.entity_id = f"button.{self._attr_object_id}"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._entry.entry_id)},
+            name=PRODUCT_NAME,
+            manufacturer="Home Assistant Community",
+            model="Professional Irrigation Controller",
+            sw_version=SOFTWARE_VERSION,
+        )
+
+    async def async_press(self) -> None:
+        _LOGGER.info(
+            "Clearing the leak check's warning asked for %s",
             room_prefix(self._entry) or "the room",
         )
 

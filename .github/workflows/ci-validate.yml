@@ -156,6 +156,8 @@ jobs:
     # back to an older plugin whenever the runner's Python was too old for the newest one, and this
     # job tested 2026.2.3 while production ran 2026.9. The production leg keeps the exact check name
     # that branch protection may require on `main`: leave its suffix empty.
+    #
+    # Every leg also holds habluetooth at 9.0.0, for the reason requirements-test-ha.txt gives.
     name: Real Home Assistant (setup wizard and entity ids)${{ matrix.suffix }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -175,7 +177,7 @@ jobs:
           # frontend.async_panel_exists, which Home Assistant added in 2026.5.0.
           - python: '3.14'
             homeassistant: '2026.5.0'
-            install: 'pytest-homeassistant-custom-component==0.13.329'
+            install: 'pytest-homeassistant-custom-component==0.13.329 habluetooth==9.0.0'
             suffix: ' - oldest supported Home Assistant'
           # The newest Home Assistant: everyone who installs from the Marketplace, which came with
           # 2026.11, runs at least that. From 2026.11 Home Assistant publishes its own plugin,
@@ -183,7 +185,7 @@ jobs:
           # install stopped at 2026.10 (tests_ha/ha_testing.py).
           - python: '3.14'
             homeassistant: '2026.11.0'
-            install: 'pytest-homeassistant==2026.11.0'
+            install: 'pytest-homeassistant==2026.11.0 habluetooth==9.0.0'
             suffix: ' - newest Home Assistant'
     steps:
       - uses: actions/checkout@v4

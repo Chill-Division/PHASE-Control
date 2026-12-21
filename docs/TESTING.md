@@ -61,7 +61,7 @@ pip install -r requirements-test-ha.txt
 python -m pytest tests_ha -q          # NOT with PYTEST_DISABLE_PLUGIN_AUTOLOAD
 
 # The newest Home Assistant, in a virtualenv of its own:
-pip install pytest-homeassistant==2026.11.0
+pip install pytest-homeassistant==2026.11.0 habluetooth==9.0.0
 python -m pytest tests_ha -q
 ```
 
@@ -118,6 +118,12 @@ The Python requirement follows Home Assistant: 2026.9 needs Python 3.14.2 or new
 release for 2026.3 or later installs on an older Python, so every leg runs 3.14. Before the matrix the
 job ran Python 3.13 with the plugin unpinned, so pip settled, without a word, on the newest release
 that still installed there, and CI tested Home Assistant 2026.2.3 while production ran 2026.9.
+
+Every leg also installs habluetooth 9.0.0. Both plugins patch `habluetooth.util.recover_adapter`
+before every test, and habluetooth 10.0.0 (December 2026) no longer has it there, so with it every
+test fails at setup. Nothing caps habluetooth (home-assistant-bluetooth asks for 4.0 or newer), so
+from 21 December 2026 pip took 10 on all three legs. Take the pin out once no leg's plugin patches
+it.
 
 Moving a leg:
 

@@ -258,22 +258,74 @@ def test_a_hardware_hold_said_once_comes_again_every_hour_while_the_hold_is_in_p
     assert not cleared(fake)  # its notification stays up in Home Assistant, and so does the phone's copy
 
 
-def test_a_leak_warning_comes_again_every_hour_until_the_hold_takes_over_and_that_until_it_is_cleared(monkeypatch):
+LEAKY = {"litres": 7.2, "shots": 1, "took": 19.0, "usual": 5.0, "per_pct": 145 / 70}
+DRY = {"litres": 20.0, "shots": 1, "took": 0.2, "usual": 14.0, "per_pct": 145 / 70}
+
+
+def test_a_leak_warning_reaches_the_phone_once_and_the_hold_after_it_every_hour_until_it_is_cleared(monkeypatch):
+    # A grow, 21 Dec 2026: one shot's CS-708 came again every hour through a dryback with no shot due.
     c, fake, room = _rig(monkeypatch)
-    what = {"litres": 7.2, "shots": 1, "took": 19.0, "usual": 5.0, "per_pct": 145 / 70}
     plan = controller._leak_settings({})
-    c._leaky_shot(room, Clock.now(), what, plan)  # CS-708
-    every_minute(c, 61)
-    assert [p["tag"] for p in pushes(fake)] == ["phase-leak_default"] * 2
-    c._leaky_shot(room, Clock.now(), what, plan)  # the second in a row holds watering (CS-709)
+    c._leaky_shot(room, Clock.now(), LEAKY, plan)  # CS-708
+    every_minute(c, 3 * 60)  # the dryback: no shot to judge, so nothing new to say
+    assert [p["tag"] for p in pushes(fake)] == ["phase-leak_default"]
+    assert c._phone["leak_default"]["sent"]  # still open, so its copy can go when it ends
+    c._leaky_shot(room, Clock.now(), LEAKY, plan)  # the second in a row holds watering (CS-709)
     assert cleared(fake) == ["phase-leak_default"]
     every_minute(c, 61)
-    assert [p["tag"] for p in pushes(fake)][2:] == ["phase-leak_hold_default"] * 2
+    assert [p["tag"] for p in pushes(fake)][1:] == ["phase-leak_hold_default"] * 2
     fake.set_state(KILL, "off")  # the room's watering switched off ends the hold
     c._leak_hold_cleared(room)
     assert cleared(fake) == ["phase-leak_default", "phase-leak_hold_default"]
     every_minute(c, 2 * 60)
-    assert len(pushes(fake)) == 4
+    assert len(pushes(fake)) == 3
+
+
+def test_a_leak_check_warning_comes_again_only_with_another_shot_like_it_at_most_hourly(monkeypatch):
+    c, fake, room = _rig(monkeypatch)
+    warn_only = controller._leak_settings({"leak_hold": False})
+    c._leaky_shot(room, Clock.now(), LEAKY, warn_only)
+    every_minute(c, 40)
+    c._leaky_shot(room, Clock.now(), LEAKY, warn_only)  # inside the hour: the bell hears it, not the phone
+    every_minute(c, 25)
+    c._leaky_shot(room, Clock.now(), LEAKY, warn_only)
+    every_minute(c, 3 * 60)
+    assert [p["tag"] for p in pushes(fake)] == ["phase-leak_default"] * 2
+    c._dry_shot(room, DRY)  # a dry shot ends the leak warning, and says itself once
+    every_minute(c, 3 * 60)
+    assert cleared(fake) == ["phase-leak_default"]
+    assert [p["tag"] for p in pushes(fake)][2:] == ["phase-dry_default"]
+
+
+def test_a_leak_check_warnings_push_has_a_clear_warning_button_under_an_integration_that_takes_one(monkeypatch):
+    c, fake, room = _rig(monkeypatch)
+    plan = controller._leak_settings({})
+    c._leaky_shot(room, Clock.now(), LEAKY, plan)
+    assert "press" not in pushes(fake)[0]  # an integration without the button
+    c, fake, room = _rig(monkeypatch)
+    settings = fake.states[DESCRIPTOR][1]["phone_notifications"]
+    settings["press"] = True
+    c._leaky_shot(room, Clock.now(), LEAKY, plan)
+    c._dry_shot(room, DRY)
+    c._leaky_shot(room, Clock.now(), LEAKY, plan)
+    c._leaky_shot(room, Clock.now(), LEAKY, plan)  # held: CS-709 has no button
+    assert [(p["tag"], p.get("press")) for p in pushes(fake)] == [
+        ("phase-leak_default", "button.crop_steering_clear_leak_warning"),
+        ("phase-dry_default", "button.crop_steering_clear_leak_warning"),
+        ("phase-leak_default", "button.crop_steering_clear_leak_warning"),
+        ("phase-leak_hold_default", None),
+    ]
+
+
+def test_clear_warning_takes_the_warning_off_the_phone(monkeypatch):
+    c, fake, room = _rig(monkeypatch)
+    c._leaky_shot(room, Clock.now(), LEAKY, controller._leak_settings({}))
+    fake.set_state("button.crop_steering_clear_leak_warning", Clock.instant.astimezone(timezone.utc).isoformat())
+    c._draw_clear(room, Clock.now())
+    assert room.batch["leaky"] == 0
+    assert cleared(fake) == ["phase-leak_default"] and "f2_leak_default" in dismissed(fake)
+    every_minute(c, 2 * 60)
+    assert len(pushes(fake)) == 1
 
 
 @pytest.mark.parametrize("code, holds, ends", [

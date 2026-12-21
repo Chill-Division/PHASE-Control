@@ -113,6 +113,7 @@ async def test_every_rooms_descriptor_publishes_the_phone_notifications(hass, ha
             **DEFAULTS,
             "app_phone": None,
             "choices": [],
+            "press": True,
         }
 
     # A phone signs in to the Home Assistant app. Its registration comes, then its notify service.
@@ -140,6 +141,7 @@ async def test_every_rooms_descriptor_publishes_the_phone_notifications(hass, ha
         "phones": [PHONE],
         "app_phone": None,
         "choices": [choice],
+        "press": True,
     }
     for descriptor in (DESCRIPTOR, SECOND):
         assert _published(hass, descriptor) == saved
@@ -467,3 +469,60 @@ async def test_an_alert_from_the_real_controller_reaches_the_phone_and_leaves_it
     assert push["clear"] is True
     assert response == {"sent": [PHONE], "skipped": None}
     assert {"message": "clear_notification", "data": {"tag": tag}} in received
+
+
+async def test_a_leak_warning_from_the_real_controller_has_a_button_that_clears_it_from_the_phone(
+    hass, controller_for
+):
+    """A grow, 21 Dec 2026: one 3.8 L shot took 41% of the reservoir and nothing was leaking. Its CS-708
+    reaches the phone with a Clear warning button. The tap comes back from the Home Assistant app as
+    an event, presses the room's Clear Leak Warning, and the controller ends the warning."""
+    import controller
+
+    await _install(hass)
+    received = _stand_in(hass, PHONE)
+    staff = await _staff(hass)
+    c, fake, _clock = controller_for(
+        {"enable_flag": KILL, "notify_service": "notify/mobile_app_pixel_8"}
+    )
+    room = c.rooms[0]
+    what = {"litres": 3.8, "shots": 1, "took": 41.0, "usual": 4.2, "per_pct": 1.63}
+    c._leaky_shot(room, NOW, what, controller._leak_settings({}))
+
+    answered = await _forward(hass, fake)
+    ((push, response),) = [(p, r) for p, r in answered if p["tag"] == "phase-leak_default"]
+    assert push["press"] == "button.crop_steering_clear_leak_warning"
+    assert response == {"sent": [PHONE], "skipped": None}
+    (sent,) = [m for m in received if m["data"]["tag"] == "phase-leak_default"]
+    action = "phase_press:button.crop_steering_clear_leak_warning"
+    assert sent["data"]["actions"] == [{"action": action, "title": "Clear warning"}]
+
+    # Tapped on the phone. The Home Assistant app sends the action back, as the phone's user.
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": action, "tag": "phase-leak_default"},
+        context=Context(user_id=staff.id),
+    )
+    await hass.async_block_till_done()
+    pressed = hass.states.get("button.crop_steering_clear_leak_warning")
+    assert pressed.state not in ("unknown", "unavailable")
+    assert pressed.context.user_id == staff.id  # so the controller can say who cleared it
+
+    # At its next pass the controller ends the warning, and its copy leaves the phone.
+    _see(hass, fake)
+    c._who_changed = lambda entity, value, since: None  # the logbook is test_relearn_peak's
+    received.clear()
+    c._draw_clear(room, datetime.now())
+    assert room.batch["leaky"] == 0
+    answered = await _forward(hass, fake)
+    ((push, response),) = [(p, r) for p, r in answered if p["tag"] == "phase-leak_default"]
+    assert push["clear"] is True
+    assert {"message": "clear_notification", "data": {"tag": "phase-leak_default"}} in received
+
+
+async def test_a_tap_naming_any_other_button_presses_nothing(hass):
+    await _install(hass)
+    test_shot = "button.crop_steering_zone_1_test_shot"
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"phase_press:{test_shot}"})
+    await hass.async_block_till_done()
+    assert hass.states.get(test_shot).state == "unknown"

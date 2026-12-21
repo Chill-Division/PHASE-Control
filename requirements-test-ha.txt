@@ -3,3 +3,8 @@
 # job in .github/workflows/ci-validate.yml installs this file and checks that version; move them
 # together (docs/TESTING.md).
 pytest-homeassistant-custom-component==0.13.366
+# The plugin's bluetooth fixture patches habluetooth.util.recover_adapter before every test.
+# habluetooth 10.0.0 (December 2026) no longer has it there, so every test failed at setup. Nothing
+# caps habluetooth (home-assistant-bluetooth asks for 4.0 or newer), so it is held at the last
+# release before that, here and on the other two legs (docs/TESTING.md).
+habluetooth==9.0.0

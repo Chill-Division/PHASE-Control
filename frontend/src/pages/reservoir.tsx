@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Empty, Heading, number, ReviewDialog, type Page } from "@/components/dashboard";
 import { Pill } from "@/components/mini-visuals";
+import { ClearLeakWarning } from "@/components/clear-leak-warning";
 import { RelearnLeakCheck } from "@/components/relearn-leak-check";
 import {
   MAX_DOSE_S,
@@ -1436,6 +1437,11 @@ export function Reservoir({
                       too.
                     </p>
                   )}
+                  <ClearLeakWarning
+                    controller={controller}
+                    warning={status?.leakWarning ?? null}
+                    holds={draft.leak_hold}
+                  />
                   <div className="res-setting-grid">{LEAK_SETTINGS.map(setting)}</div>
                   <label className="res-check">
                     <input

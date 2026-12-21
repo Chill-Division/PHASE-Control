@@ -10,6 +10,48 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **A leak check warning no longer comes to the phone every hour, and it can be cleared.** A shot
+  that took far more from the reservoir than usual (CS-708), or almost nothing (CS-710), stands
+  until the next shot is judged. Both are urgent, so each came again every hour, and through a
+  dryback with no shot due nothing could change in that time. On 21 Dec a grow's CS-708 came again
+  every hour, at 15:40 and still at 18:40, and nothing was leaking. Now each comes again only when
+  another shot does the same, at most hourly. The hold after a second leaky shot (CS-709) still
+  comes every hour while it holds.
+- **Clear warning** ends the warning when nothing is wrong. It is on the warning's notification on
+  the phone and under Feed → Reservoir → Leak check, and each room's Clear Leak Warning button in
+  Home Assistant does the same. The check keeps what it has learned, so the next shot is judged as
+  before. Until now only Learn again ended a warning early, and that forgets what the check learned.
+  A leak hold doesn't end with it.
+
+### 🔧 Technical notes
+
+- Integration: `button.crop_steering_<prefix>clear_leak_warning` ("Clear Leak Warning", on the
+  room's device), and `feed_clear_warning`, which presses it for the dashboard, for administrators
+  only as `feed_relearn` is. `phone_push` takes `press`, a room's Clear Leak Warning, and gives the
+  push a Clear warning button (`actions`, with the action `phase_press:<entity id>`). The
+  integration listens for the Home Assistant app's `mobile_app_notification_action` and presses
+  that button with the tap's context, so the controller can name who cleared the warning. Nothing
+  but a room's Clear Leak Warning can be pressed this way. The published phone settings carry
+  `press: true`.
+- Controller: `PHONE_SHOT_CODES` (CS-708, CS-710) get no reminder from `_phone_tick`
+  (`_phone_due(..., timed=True)`). One comes again only when it is raised again, at most every
+  `PHONE_REMIND_MIN`. Its problem stays open while `_phone_cause` holds, so the phone's copy still
+  goes when the warning ends. `_draw_clear` acts on a new press of Clear Leak Warning. `leaky` and
+  `dry` go to 0, `leak_<slug>` and `dry_<slug>` come down with their phone copies, and the usual
+  stays. A leak hold stays too. The press is kept as `draw_cleared` in the batch record, and one
+  first seen more than `RELEARN_REQUEST_S` late is noted, not acted on. A state file from before it
+  loads with none. `_phone_press` gives the pushes of CS-708 and CS-710 the room's button when the
+  published settings say `press`, and CS-708's message says where Clear warning is.
+  `batch_status` gains `leak_warning` (`leaky`, `dry` or null).
+- Dashboard: `ClearLeakWarning` on the Reservoir page's Leak check, shown while `leak_warning` is
+  set. The catalogue's CS-708 and CS-710 give Clear warning, and its intro says the two come again
+  only with another shot.
+- Tests: every leg of the Real Home Assistant job, and `requirements-test-ha.txt`, hold habluetooth
+  at 9.0.0. Both plugins patch `habluetooth.util.recover_adapter` before every test, and
+  habluetooth 10.0.0 no longer has it there, so from 21 Dec every test failed at setup.
+
 ## [1.13.3] - 2026-12-19
 
 Integration and controller **1.13.3**.
