@@ -349,8 +349,15 @@ describe("batch status", () => {
       null,
       null,
     ]);
-    // Nor of the leak check, whose learned draw and hold come with it.
-    expect([old.usualDraw, old.leakHold]).toEqual([null, null]);
+    // Nor of the leak check, whose learned draw, hold and warning come with it.
+    expect([old.usualDraw, old.leakHold, old.leakWarning]).toEqual([null, null, null]);
+    for (const [said, read] of [
+      ["leaky", "leaky"],
+      ["dry", "dry"],
+      [null, null],
+      ["held", null],
+    ])
+      expect(readBatchStatus(states("idle", { leak_warning: said }), "")!.leakWarning).toBe(read);
     const held = readBatchStatus(
       states("idle", {
         usual_draw: 0.7,
@@ -555,6 +562,18 @@ describe("demo feed services", () => {
     expect(after?.leakHold).toBeNull();
   });
 
+  it("clears the leak check's warning as the controller would, keeping what it learned", () => {
+    const { demo, states } = rig();
+    const status = states()["sensor.crop_steering_batch_status"];
+    status.attributes = { ...status.attributes, usual_draw: 0.7, leak_warning: "leaky" };
+    expect(readBatchStatus(states(), "")?.leakWarning).toBe("leaky");
+    const doc = demo.call("feed_clear_warning", { room_id: room });
+    expect(states()["button.crop_steering_clear_leak_warning"].state).toBe(doc.requested);
+    const after = readBatchStatus(states(), "");
+    expect(after?.leakWarning).toBeNull();
+    expect(after?.usualDraw).toBe(0.7);
+  });
+
   it("starts a batch asked for as the controller would, filling first", () => {
     const { demo, states } = rig();
     const doc = demo.call("feed_mix", { room_id: room });
@@ -591,14 +610,16 @@ describe("feed actions in the dashboard", () => {
     expect(refresh).not.toHaveBeenCalled();
     await store.operator("feed_mix", { room_id: "room:" });
     await store.operator("feed_relearn", { room_id: "room:" });
+    await store.operator("feed_clear_warning", { room_id: "room:" });
     await store.operator("test_shot", { room_id: "room:", zone: 2 });
     expect(operator.mock.calls).toEqual([
       ["feed_get", { room_id: "room:f1_" }],
       ["feed_mix", { room_id: "room:f1_" }],
       ["feed_relearn", { room_id: "room:f1_" }],
+      ["feed_clear_warning", { room_id: "room:f1_" }],
       ["test_shot", { room_id: "room:f1_", zone: 2 }],
     ]);
-    expect(refresh).toHaveBeenCalledTimes(3); // each asked for: the new button state
+    expect(refresh).toHaveBeenCalledTimes(4); // each asked for: the new button state
     store.disconnect();
   });
 });

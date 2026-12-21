@@ -84,11 +84,17 @@ describe("workspace response transport", () => {
       .fn()
       .mockResolvedValue({ changed_states: [], service_response: { revision: 1 } });
     const client = new HaClient("http://ha.test", "", { callApi, callService: vi.fn() } as never);
-    for (const action of ["feed_get", "feed_save", "feed_mix", "feed_relearn"] as OperatorAction[])
+    for (const action of [
+      "feed_get",
+      "feed_save",
+      "feed_mix",
+      "feed_relearn",
+      "feed_clear_warning",
+    ] as OperatorAction[])
       expect(await client.operator(action, { room_id: "room:f1_" })).toEqual({ revision: 1 });
     expect(callApi).toHaveBeenLastCalledWith(
       "POST",
-      "services/crop_steering/feed_relearn?return_response",
+      "services/crop_steering/feed_clear_warning?return_response",
       { room_id: "room:f1_" },
     );
     // A zone's test shot, from Settings → Rooms & hardware → Tests.

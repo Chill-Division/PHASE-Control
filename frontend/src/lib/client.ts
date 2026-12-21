@@ -201,6 +201,7 @@ export class HaClient {
       "feed_save",
       "feed_mix",
       "feed_relearn",
+      "feed_clear_warning",
       "test_shot",
       "relearn_peak",
       "whats_new_get",

@@ -228,6 +228,26 @@
 .workspace-message.res-leak-held {
   border-color: var(--attention);
 }
+.res-leak-clear {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 12px;
+  max-width: 76ch;
+}
+.res-leak-clear .workspace-message {
+  margin: 0;
+}
+.workspace-message.res-leak-warning {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  border-color: var(--warning);
+}
+.res-leak-warning p {
+  margin: 0;
+  line-height: 1.5;
+}
 .res-leak-relearn {
   display: flex;
   flex-wrap: wrap;

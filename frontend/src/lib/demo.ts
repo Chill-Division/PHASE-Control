@@ -154,6 +154,7 @@ export function createDemo(now = Date.now()): States {
     put(`switch.crop_steering_${prefix}notify_predictions`, "on");
     put(`button.crop_steering_${prefix}mix_batch`, new Date(now - 20 * 3600_000).toISOString());
     put(`button.crop_steering_${prefix}relearn_leak_check`, "unknown");
+    put(`button.crop_steering_${prefix}clear_leak_warning`, "unknown");
     if (!index) {
       put(DEMO_RESERVOIR.reservoir_distance_sensor, 640, { unit_of_measurement: "mm" });
       for (const entity of [
@@ -177,6 +178,7 @@ export function createDemo(now = Date.now()): States {
         litres_per_pct: 2.07,
         usual_draw: 0.7,
         leak_hold: null,
+        leak_warning: null,
         due: false,
         next_round_l: 7.7,
         auto: true,

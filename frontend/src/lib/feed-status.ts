@@ -76,8 +76,15 @@ export interface BatchStatus {
   /** Watering held for a leak (CS-709): two shots in a row took far more from the reservoir than
    * usual. Null while it isn't, and from an older controller. */
   leakHold: LeakHold | null;
+  /** The leak check's warning about one shot, while it stands and holds nothing: a shot that took far
+   * more from the reservoir than usual (CS-708), or almost nothing (CS-710). Clear warning ends it.
+   * Null while none stands, and from an older controller. */
+  leakWarning: LeakWarning | null;
   updated: number | null;
 }
+
+/** The leak check's warning about one shot (controller.py _leak_warning). */
+export type LeakWarning = "leaky" | "dry";
 
 /** What the last of the two leaky shots took (controller.py _leaky_shot): its litres, how far it took
  * the level down and how far this room's shots that size usually do (points), and what 1% holds
@@ -205,6 +212,7 @@ export function readBatchStatus(states: States, prefix: string): BatchStatus | n
     wateringHeld: held(a.watering_held),
     usualDraw: finite(a.usual_draw),
     leakHold: leak(a.leak_hold),
+    leakWarning: a.leak_warning === "leaky" || a.leak_warning === "dry" ? a.leak_warning : null,
     updated: time(a.updated),
   };
 }
