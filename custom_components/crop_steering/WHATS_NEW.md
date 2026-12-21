@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- Bug fixes and improvements.
+
 ## 1.13.4 - 2026-12-21
 
 - A leak warning no longer comes to your phone every hour. It comes again only if another shot does the same.

@@ -10,6 +10,19 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **The notices after Clear warning, Learn again and Relearn peak say what was asked for.** Once
+  Clear warning was pressed its box went, and the notice left in its place began "Asked for at
+  21:07" without saying what was asked for. Each now starts with it, as in "Asked at 21:07 to clear
+  the leak warning (CS-708)".
+
+### 🔧 Technical notes
+
+- Dashboard: the answers of `ClearLeakWarning`, `RelearnLeakCheck` and `RelearnPeak` start with
+  what was asked for. Clear warning's names the warning that stood when it was pressed, CS-708 or
+  CS-710, and Relearn peak's names the zone. `verify-dashboard.mjs` reads Learn again's.
+
 ## [1.13.4] - 2026-12-21
 
 Integration and controller **1.13.4**.

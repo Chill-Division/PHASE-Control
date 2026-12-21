@@ -33,7 +33,8 @@ function words(warning: LeakWarning, holds: boolean): string {
 
 /** The leak check's Clear warning: asks the controller app (the feed_clear_warning service, which
  * presses the room's Clear Leak Warning button) to end its warning about one shot, keeping what it has
- * learned. Shown while a warning stands and holds nothing, then with the answer. */
+ * learned. Shown while a warning stands and holds nothing, then with the answer, which names the
+ * warning, as the box with its words is gone by then. */
 export function ClearLeakWarning({
   controller,
   warning,
@@ -56,7 +57,9 @@ export function ClearLeakWarning({
         "feed_clear_warning",
       );
       setNotice(
-        `Asked for${clock(result.requested)}. The controller app clears it at its next pass, within a minute. If it can’t act on it within 30 minutes, the press is ignored.`,
+        `Asked${clock(result.requested)} to clear the ${
+          warning === "dry" ? "dry-shot warning (CS-710)" : "leak warning (CS-708)"
+        }. The controller app clears it at its next pass, within a minute. If it can’t act on it within 30 minutes, the press is ignored.`,
       );
     } catch (err) {
       setError(errorText(err));

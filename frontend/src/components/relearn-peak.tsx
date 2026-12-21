@@ -74,7 +74,7 @@ export function RelearnPeak({
         zone: zoneId,
       });
       setNotice(
-        `Asked for${clock(result.requested)}. The controller app forgets the peak at its next pass, within a minute, while the room is on and the zone’s probe reads. If it can’t act on it within 30 minutes, the press is ignored.`,
+        `Asked${clock(result.requested)} to relearn ${zoneName}’s peak. The controller app forgets it at its next pass, within a minute, while the room is on and the zone’s probe reads. If it can’t act on it within 30 minutes, the press is ignored.`,
       );
       setAsk(false);
     } catch (err) {
