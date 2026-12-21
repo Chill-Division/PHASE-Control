@@ -113,6 +113,7 @@ async def test_every_rooms_descriptor_publishes_the_phone_notifications(hass, ha
             **DEFAULTS,
             "app_phone": None,
             "choices": [],
+            "press": True,
         }
 
     # A phone signs in to the Home Assistant app. Its registration comes, then its notify service.
@@ -140,6 +141,7 @@ async def test_every_rooms_descriptor_publishes_the_phone_notifications(hass, ha
         "phones": [PHONE],
         "app_phone": None,
         "choices": [choice],
+        "press": True,
     }
     for descriptor in (DESCRIPTOR, SECOND):
         assert _published(hass, descriptor) == saved

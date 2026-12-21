@@ -20,6 +20,12 @@ sends its alerts and vitals through it, and the integration its CS-601 and CS-60
 as `phone_notifications`, with the phones Home Assistant knows (`choices`). That attribute is how
 the app and the dashboard know this integration has them. An app paired with an integration
 without it sends its notifications as it always did.
+
+A push can carry a button of its own (`press`), which a phone signed in to the Home Assistant app
+shows under it. The app gives its leak check's warnings (CS-708, CS-710) the room's Clear Leak Warning
+(button.py). Tapping it on the phone presses that button, which the app reads, so the warning can be
+cleared where it is read. A push can only press a room's Clear Leak Warning, and the published
+settings say so (`press`), so the app never offers a button to an integration without them.
 """
 
 from __future__ import annotations
@@ -30,6 +36,7 @@ import re
 from datetime import datetime, timezone
 
 from .const import DOMAIN
+from .room import room_prefix
 from .setup_panel import PANEL
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,6 +74,13 @@ MOBILE = "mobile_app_"
 GROUP = "phase-control"
 OPEN = f"/{PANEL}"
 CLEAR = "clear_notification"
+# A push's own button (`press`), which says PRESS_TITLE on the phone. When it is tapped, the Home
+# Assistant app sends NOTIFICATION_ACTION with the action the push gave it, which is PRESS followed by
+# the button to press. Only a room's Clear Leak Warning may be pressed this way (pressable).
+NOTIFICATION_ACTION = "mobile_app_notification_action"
+PRESS = "phase_press:"
+PRESS_TITLE = "Clear warning"
+PRESSABLE = "clear_leak_warning"
 # The controller app's tag for its vitals summary, one notification that each summary updates.
 VITALS_TAG = "phase-vitals"
 TEST_TAG = "phase-test"
@@ -153,6 +167,15 @@ def _when(value) -> datetime | None:
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
+def pressable(hass) -> set[str]:
+    """The buttons a push's own button may press: each room's Clear Leak Warning, by the entity id the
+    controller app reads it by."""
+    return {
+        f"button.{DOMAIN}_{room_prefix(entry)}{PRESSABLE}"
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    }
+
+
 def _message(title: str, message: str, data: dict | None) -> dict:
     """What a notify service is called with. `data` goes to phones only. Any other notify service
     gets the title and the message, and nothing it may not read."""
@@ -190,12 +213,14 @@ class PhoneNotifications:
         }
 
     def published(self) -> dict:
-        """The settings as each room's descriptor publishes them, and as a save returns them."""
+        """The settings as each room's descriptor publishes them, and as a save returns them. `press`
+        tells the controller app that a push may carry a button of its own."""
         return {
             **self.settings,
             "phones": list(self.settings["phones"]),
             "app_phone": self.app_phone,
             "choices": choices(self.hass),
+            "press": True,
         }
 
     def phones(self) -> list[str]:
@@ -311,11 +336,21 @@ class PhoneNotifications:
                 )
             )
 
-    def _data(self, tag: str, *, urgent: bool = False, vitals: bool = False) -> dict:
+    def _data(
+        self,
+        tag: str,
+        *,
+        urgent: bool = False,
+        vitals: bool = False,
+        press: str | None = None,
+    ) -> dict:
         """What a phone is sent with the message: the tag a later push replaces it by, the group,
         and where a tap goes. An urgent alert arrives at once, and rings through silent mode when
-        `critical` is on. The vitals summary alerts only when it first arrives."""
+        `critical` is on. The vitals summary alerts only when it first arrives. With `press`, the
+        alert has a button that presses that one."""
         data = {"tag": tag, "group": GROUP, "url": OPEN, "clickAction": OPEN}
+        if press:
+            data["actions"] = [{"action": f"{PRESS}{press}", "title": PRESS_TITLE}]
         if urgent:
             data.update({"ttl": 0, "priority": "high"})
             if self.settings["critical"]:
@@ -379,11 +414,14 @@ class PhoneNotifications:
         urgent: bool = False,
         kind: str = "alert",
         clear: bool = False,
+        press: str | None = None,
     ) -> dict:
         """Send one notification to the phones, as the settings allow, or take the one with `tag`
         off them (`clear`, at any level). Returns {"sent": [...], "skipped": why or None}.
 
         `kind` decides what is sent. An alert is urgent or not, and the vitals summary never is.
+        `press` gives an alert a button that presses that one, a room's Clear Leak Warning. Any other
+        is left off, and the alert still goes.
         """
         if kind not in KINDS:
             raise ValueError(f"The kind is alert or vitals, not {kind!r}")
@@ -399,8 +437,18 @@ class PhoneNotifications:
         skipped = self._skipped(phones, urgent=urgent, kind=kind)
         if skipped:
             return {"sent": [], "skipped": skipped}
+        if press is not None and (kind != "alert" or press not in pressable(self.hass)):
+            _LOGGER.warning(
+                "A phone notification's button can only press a room's Clear Leak Warning, "
+                "not %s. It went without one",
+                press,
+            )
+            press = None
         data = self._data(
-            tag, urgent=urgent and kind == "alert", vitals=kind == "vitals"
+            tag,
+            urgent=urgent and kind == "alert",
+            vitals=kind == "vitals",
+            press=press,
         )
         sent, _failed = await self._send(
             phones,
@@ -445,7 +493,8 @@ class PhoneNotifications:
 async def async_setup_phone_notifications(hass, entry) -> None:
     """Once per start, with the first room that sets up and before its entities, whose descriptor
     publishes the settings. Loads them, registers the services, and listens for phones signing in
-    to the Home Assistant app or out of it."""
+    to the Home Assistant app or out of it, and for a push's own button tapped on one.
+    """
     import voluptuous as vol
     from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
     from homeassistant.core import SupportsResponse, callback
@@ -485,6 +534,7 @@ async def async_setup_phone_notifications(hass, entry) -> None:
             raise HomeAssistantError(f"The kind is alert or vitals, not {kind!r}")
         if "fallback" in call.data:
             await manager.remember_app_phone(call.data["fallback"])
+        press = call.data.get("press")
         return await manager.push(
             str(call.data.get("title") or ""),
             message,
@@ -492,6 +542,7 @@ async def async_setup_phone_notifications(hass, entry) -> None:
             urgent=bool(call.data.get("urgent", False)),
             kind=kind,
             clear=clear,
+            press=str(press) if press else None,
         )
 
     async def test(call):
@@ -524,6 +575,7 @@ async def async_setup_phone_notifications(hass, entry) -> None:
                 vol.Optional("urgent", default=False): cv.boolean,
                 vol.Optional("kind", default="alert"): vol.In(KINDS),
                 vol.Optional("clear", default=False): cv.boolean,
+                vol.Optional("press"): cv.string,
                 vol.Optional("fallback"): cv.string,
             }
         ),
@@ -548,9 +600,36 @@ async def async_setup_phone_notifications(hass, entry) -> None:
 
             async_dispatcher_send(hass, SIGNAL)
 
+    @callback
+    def button_tapped(event) -> None:
+        # A push's own button was tapped on a phone. It presses the button it was given, while that
+        # is still a room's Clear Leak Warning. The press carries the phone's user, so the
+        # controller app can say who cleared the warning.
+        action = event.data.get("action")
+        if not isinstance(action, str) or not action.startswith(PRESS):
+            return
+        button = action[len(PRESS) :]
+        if button not in pressable(hass):
+            _LOGGER.warning(
+                "A phone notification's button asked to press %s, which is not a room's "
+                "Clear Leak Warning. Nothing was pressed",
+                button,
+            )
+            return
+        hass.async_create_task(
+            hass.services.async_call(
+                "button",
+                "press",
+                {"entity_id": button},
+                blocking=True,
+                context=getattr(event, "context", None),
+            )
+        )
+
     data["_phone_notifications_unsubs"] = [
         hass.bus.async_listen(EVENT_SERVICE_REGISTERED, phones_changed),
         hass.bus.async_listen(EVENT_SERVICE_REMOVED, phones_changed),
+        hass.bus.async_listen(NOTIFICATION_ACTION, button_tapped),
     ]
 
 

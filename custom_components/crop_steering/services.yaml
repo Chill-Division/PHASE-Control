@@ -352,6 +352,14 @@ feed_relearn:
       required: true
       selector:
         text:
+feed_clear_warning:
+  name: Clear the leak check's warning
+  description: Ask the controller app's leak check to end its warning about a shot that took far more from the reservoir than usual (CS-708) or almost nothing (CS-710), as the room's Clear Leak Warning button does. It keeps what it has learned, and judges the next shot by it. A leak hold doesn't end with it. Nothing is watered. Needs a Home Assistant administrator when a signed-in user calls it, directly or through a script they start. Automations are unaffected.
+  fields:
+    room_id:
+      required: true
+      selector:
+        text:
 test_shot:
   name: Test a zone's watering
   description: Ask the controller app for a 10-second test shot in one zone, as the zone's Test Shot button does, to check that watering works. It passes every check a shot passes except a held irrigation strategy's, and its water counts toward the day's. Needs a Home Assistant administrator when a signed-in user calls it, directly or through a script they start; automations are unaffected.
@@ -488,6 +496,13 @@ phone_push:
       default: false
       selector:
         boolean:
+    press:
+      name: Button
+      description: A room's Clear Leak Warning button. The notification then has a Clear warning button of its own, and tapping it on a phone presses this one. Only phones signed in to the Home Assistant app show it.
+      example: button.crop_steering_clear_leak_warning
+      selector:
+        entity:
+          domain: button
     fallback:
       name: The controller app's phone
       description: The Notification service in the controller app's options, as notify/x or notify.x. Used while no phone is chosen, and kept for the notifications the integration sends itself.

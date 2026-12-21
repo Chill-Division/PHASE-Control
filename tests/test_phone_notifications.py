@@ -299,7 +299,7 @@ def test_any_of_the_settings_is_saved_and_every_room_publishes_it(ha, user):
     setup(hass)
     saved = call(hass, "phone_notifications_save", {"level": "urgent"}, user)
     assert {key: saved[key] for key in DEFAULTS} == {**DEFAULTS, "level": "urgent"}
-    assert set(saved) == {*DEFAULTS, "app_phone", "choices"}
+    assert set(saved) == {*DEFAULTS, "app_phone", "choices", "press"}
     assert ha.sent == [pn.SIGNAL]
     # Only what is given changes. A phone is kept once, as notify.x.
     saved = call(
@@ -477,6 +477,83 @@ def test_any_other_notify_service_gets_the_title_and_message_only(ha):
         },
     )
     assert sent(hass)[1][1]["data"]["tag"] == "phase-leak_rooma"
+
+
+# ----------------------------------------------------------------------- a push's own button
+ROOMS = (
+    ha_stubs.FakeEntry(data={"room_slug": "default"}, entry_id="rooma"),
+    ha_stubs.FakeEntry(
+        data={"room_slug": "gr2", "room_prefix": "gr2_"}, entry_id="roomb"
+    ),
+)
+CLEAR_A = "button.crop_steering_clear_leak_warning"
+CLEAR_B = "button.crop_steering_gr2_clear_leak_warning"
+TAPPED = "mobile_app_notification_action"
+
+
+def test_a_leak_warning_can_carry_a_button_that_clears_it_from_the_phone(ha):
+    hass = make_hass(rooms=ROOMS)
+    manager = setup(hass)
+    assert manager.published()["press"] is True  # so the app knows it may give one
+    call(hass, "phone_notifications_save", {"phones": [PIXEL, TELEGRAM]}, ADMIN)
+    push(hass, urgent=True, tag="phase-leak_gr2", press=CLEAR_B)
+    assert sent(hass)[0][1]["data"] == {
+        "tag": "phase-leak_gr2",
+        **BASE,
+        **URGENT,
+        "actions": [{"action": f"phase_press:{CLEAR_B}", "title": "Clear warning"}],
+    }
+    assert "data" not in sent(hass)[1][1]  # a chat shows no button
+
+
+@pytest.mark.parametrize(
+    "press",
+    [
+        "button.crop_steering_zone_1_test_shot",  # one of PHASE Control's, but it waters
+        "button.crop_steering_gr3_clear_leak_warning",  # no such room
+        "switch.crop_steering_engine_enabled",
+    ],
+)
+def test_a_push_can_only_carry_a_rooms_clear_leak_warning(ha, caplog, press):
+    hass = make_hass(rooms=ROOMS)
+    setup(hass)
+    call(hass, "phone_notifications_save", {"phones": [PIXEL]}, ADMIN)
+    assert push(hass, urgent=True, press=press) == {"sent": [PIXEL], "skipped": None}
+    assert sent(hass)[0][1]["data"] == {"tag": "phase-leak_rooma", **BASE, **URGENT}
+    assert "It went without one" in caplog.text
+
+
+def test_the_vitals_summary_never_carries_a_button(ha):
+    hass = make_hass(rooms=ROOMS)
+    setup(hass)
+    call(hass, "phone_notifications_save", {"phones": [PIXEL]}, ADMIN)
+    push(hass, kind="vitals", tag="phase-vitals", press=CLEAR_A)
+    assert "actions" not in sent(hass)[0][1]["data"]
+
+
+def test_tapping_the_button_on_a_phone_presses_the_rooms_clear_leak_warning(ha):
+    hass = make_hass(rooms=ROOMS)
+    setup(hass)
+    hass.bus.fire(TAPPED, action=f"phase_press:{CLEAR_B}")
+    drain(hass)
+    assert hass.services.calls == [("button.press", {"entity_id": CLEAR_B})]
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        "phase_press:button.crop_steering_zone_1_test_shot",
+        "phase_press:button.crop_steering_gr3_clear_leak_warning",
+        "ALARM",  # another notification's button
+        None,
+    ],
+)
+def test_a_tap_presses_nothing_but_a_rooms_clear_leak_warning(ha, action):
+    hass = make_hass(rooms=ROOMS)
+    setup(hass)
+    hass.bus.fire(TAPPED, action=action)
+    drain(hass)
+    assert hass.services.calls == []
 
 
 # ------------------------------------------------------------------------------- the levels
@@ -797,7 +874,7 @@ def test_the_services_and_listeners_go_with_the_last_room(ha):
     names = {name for _domain, name in hass.services.registered}
     assert names == set(pn.SERVICES)
     asyncio.run(pn.async_unload_phone_notifications(hass, rooma))
-    assert len(hass.services.registered) == 3 and len(hass.bus.listeners) == 2
+    assert len(hass.services.registered) == 3 and len(hass.bus.listeners) == 3
     asyncio.run(pn.async_unload_phone_notifications(hass, roomb))
     assert hass.services.registered == {} and hass.bus.listeners == []
     assert "_phone_notifications" not in hass.data[DOMAIN]
@@ -1182,6 +1259,7 @@ def test_each_service_is_described_where_home_assistant_reads_it():
         "urgent",
         "kind",
         "clear",
+        "press",
         "fallback",
     }
     assert set(described["phone_notifications_save"]["fields"]) == set(DEFAULTS)
