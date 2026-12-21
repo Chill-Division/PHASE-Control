@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: `ClearLeakWarning` on the Reservoir page's Leak check, shown while `leak_warning` is
   set. The catalogue's CS-708 and CS-710 give Clear warning, and its intro says the two come again
   only with another shot.
+- Tests: every leg of the Real Home Assistant job, and `requirements-test-ha.txt`, hold habluetooth
+  at 9.0.0. Both plugins patch `habluetooth.util.recover_adapter` before every test, and
+  habluetooth 10.0.0 no longer has it there, so from 21 Dec every test failed at setup.
 
 ## [1.13.3] - 2026-12-19
 
