@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Clock, Pause, Play, TriangleAlert } from "lucide-react";
+import { Clock, Pause, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -300,7 +300,7 @@ function useRunning(controller: Controller, lanes: Lane[] | null, now: number) {
 }
 
 /** The one dark band on the Overview: what the room is doing, what comes next, and in small print how
- * it runs. In trouble it has the way out. */
+ * it runs. In trouble it has the way out. `slim`: one line, with the zones right under it. */
 export function RoomBand({
   controller,
   status,
@@ -308,6 +308,7 @@ export function RoomBand({
   lanes,
   now,
   items,
+  slim = false,
   code,
   navigate,
 }: {
@@ -318,6 +319,7 @@ export function RoomBand({
   now: number;
   /** Coming up. */
   items: Upcoming[];
+  slim?: boolean;
   /** The error code of what holds the room, if it has one. */
   code: string | null;
   navigate: (page: Page) => void;
@@ -412,6 +414,41 @@ export function RoomBand({
     "data-tone": status.tone,
     "data-status": status.text,
   };
+  if (slim)
+    return (
+      <section className="band band-slim" {...said}>
+        <div className="band-line">
+          <h1>{title}</h1>
+          <p>
+            {running
+              ? `${running.left !== null ? `${duration(running.left * 1000)} to go. ` : ""}${then}`
+              : quiet
+                ? then || detail
+                : detail}
+          </p>
+        </div>
+        {actions || (
+          <>
+            {runs}
+            <ModeControl
+              controller={controller}
+              trigger={(open, disabled) => (
+                <Button
+                  variant="on-band"
+                  size="icon"
+                  className="band-tune"
+                  aria-label={`Change how ${room.name} runs`}
+                  disabled={disabled}
+                  onClick={open}
+                >
+                  <SlidersHorizontal aria-hidden="true" />
+                </Button>
+              )}
+            />
+          </>
+        )}
+      </section>
+    );
   return (
     <section className="band" {...said}>
       <span className="eyebrow">

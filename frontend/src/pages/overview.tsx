@@ -10,6 +10,7 @@ import { ZoneRows, type ZoneRowData } from "@/components/zone-rows";
 import type { Controller, Notice } from "@/lib/types";
 import { comingUp } from "@/lib/coming-up";
 import { leadingNotices, oneValveRoom, roomStatus, roomStopped } from "@/lib/model";
+import { openToZones } from "@/lib/open-to-zones";
 import { zonesHeading } from "@/lib/overview-words";
 import { roomMode } from "@/lib/room-mode";
 import { useDrybackTrends } from "@/lib/use-recent-moisture";
@@ -22,7 +23,8 @@ const RANK = { critical: 0, warning: 1, info: 2 } as const;
 const ROWS = 4;
 
 /** The room now: what it is doing, what needs a person, four numbers, every zone's day, then what
- * comes and what has happened. */
+ * comes and what has happened. Opened to the zones (Settings → General, on this device), the band is
+ * one line and the zones come right under it, unless something needs a person: that comes first. */
 export function Overview({
   controller,
   navigate,
@@ -44,6 +46,7 @@ export function Overview({
   const shared = oneValveRoom(states, room.room);
   const steering = !roomStopped(status);
   const needed = room.alerts.some((notice) => notice.severity !== "info");
+  const zonesFirst = openToZones() && !needed;
   // Each zone's most urgent notice, for its row.
   const noticeOf = (id: number): Notice | undefined =>
     room.alerts
@@ -80,6 +83,7 @@ export function Overview({
       <RoomBand
         {...{ controller, status, day, now, items, code, navigate }}
         lanes={lanes?.lanes ?? null}
+        slim={zonesFirst}
       />
     );
     const stats = (
@@ -156,7 +160,26 @@ export function Overview({
         />
       </div>
     );
-    return (
+    return zonesFirst ? (
+      <>
+        {band}
+        {zones}
+        <section className="sec" aria-labelledby="so-far-title">
+          <div className="sec-head">
+            <h2 id="so-far-title">The room so far today</h2>
+          </div>
+          {stats}
+        </section>
+        {/* Nothing here needs anyone, or it would have come first. */}
+        <NeedsYou
+          alerts={room.alerts}
+          shown={notices}
+          more={() => setAllNotices(true)}
+          openZone={openZone}
+        />
+        {lists}
+      </>
+    ) : (
       <>
         <div className="overview-top">
           {band}
@@ -175,7 +198,7 @@ export function Overview({
     );
   };
   return (
-    <div className="overview page" data-overview>
+    <div className="overview page" data-overview data-zones-first={zonesFirst || undefined}>
       <WithLanes controller={controller} data={data}>
         {page}
       </WithLanes>

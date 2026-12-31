@@ -3,6 +3,13 @@
   display: grid;
   gap: 16px;
 }
+/* Opened to the zones: they come right under the band. */
+.overview[data-zones-first] {
+  gap: 40px;
+}
+.overview[data-zones-first] > .band + .sec {
+  margin-top: -12px;
+}
 @media (max-width: 767px) {
   .overview-top {
     gap: 12px;

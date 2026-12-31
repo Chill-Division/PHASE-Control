@@ -921,6 +921,47 @@ try {
     await expectVisible(band.getByText(/^Steering on/));
     assert.equal(await start.count(), 0);
   });
+  await check("overview: Open to zones puts them first, on this device", async () => {
+    await go("settings");
+    const choice = page.getByRole("switch", { name: "Open to zones", exact: true });
+    assert.equal(await choice.getAttribute("aria-checked"), "false");
+    await choice.click();
+    await hash("overview");
+    const tops = () =>
+      page.evaluate(() =>
+        ["[data-room-status]", "[data-zones]", "[data-room-stats]"].map(
+          (part) => document.querySelector(part).getBoundingClientRect().top,
+        ),
+      );
+    const slim = page.locator(".band-slim");
+    await expectVisible(slim);
+    let [band, zones, stats] = await tops();
+    assert.ok(band < zones && zones < stats, `${band}, ${zones}, ${stats}`);
+    assert.ok((await slim.boundingBox()).height < 90, "one line");
+    // The way to change how the room runs is still on it.
+    await runRoom("Watching only");
+    // What needs someone still comes first: the band is itself again, over it.
+    await expectVisible(
+      page.getByRole("heading", { name: "Flower 2 isn’t being watered", level: 1 }),
+    );
+    await inBothThemes("open to zones", async () => {
+      await drawn();
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow();
+    [band, zones, stats] = await tops();
+    assert.ok(band < zones && zones < stats, `on a phone: ${band}, ${zones}, ${stats}`);
+    // The first of them is on the screen without scrolling, the demo's banner (which a real room
+    // doesn't have) left out.
+    const banner = (await page.locator(".demo-banner").boundingBox()).height;
+    assert.ok(zones - banner < 480, `the zones start at ${zones}px on a phone`);
+    // Off again, it opens as it always has.
+    await hash("settings");
+    await choice.click();
+    await hash("overview");
+    await page.locator("[data-zones]").waitFor();
+    assert.equal(await slim.count(), 0);
+  });
   await check("overview: today's events say who changed a setting, and what it was", async () => {
     // The demo day at 4 PM: Auto setpoints moved zone 1's peak target, and the demo's grower raised
     // zone 2's maximum EC, which ended its high-EC hold.
