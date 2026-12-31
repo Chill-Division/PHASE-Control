@@ -18,6 +18,7 @@ import {
   unseen,
   type WhatsNewSelection,
 } from "@/lib/whats-new";
+import { typeset } from "@/lib/utils";
 import "./whats-new.css";
 
 const day = (date: string) =>
@@ -42,9 +43,7 @@ export function WhatsNewDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="whats-new" data-whats-new>
         <DialogHeader>
-          <DialogTitle>
-            <Sparkles size={18} aria-hidden="true" /> What’s new in PHASE Control
-          </DialogTitle>
+          <DialogTitle>What’s new in PHASE Control</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {/* Focusable, so a keyboard can scroll it where it does not fit. */}
@@ -52,12 +51,12 @@ export function WhatsNewDialog({
           {selection.releases.map((release) => (
             <section key={release.version} aria-labelledby={`whats-new-${release.version}`}>
               <h3 id={`whats-new-${release.version}`}>
-                Version {release.version}
+                <span className="badge">{release.version}</span>
                 <span>{day(release.date)}</span>
               </h3>
               <ul>
                 {release.items.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item}>{typeset(item)}</li>
                 ))}
               </ul>
             </section>
@@ -72,15 +71,16 @@ export function WhatsNewDialog({
             </p>
           )}
         </div>
-        <div className="whats-new-actions">
+        <div className="dialog-footer whats-new-actions">
           {newest && (
             <a
-              className="whats-new-notes"
+              className="btn"
+              data-variant="link"
               href={releaseUrl(newest.version)}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Full release notes <ArrowUpRight size={15} aria-hidden="true" />
+              Full release notes <ArrowUpRight aria-hidden="true" />
             </a>
           )}
           <Button onClick={onClose}>Got it</Button>
@@ -152,7 +152,7 @@ export function WhatsNewButton({ controller }: { controller: Controller }) {
   return (
     <div className="whats-new-button">
       <Button variant="outline" disabled={!connected(controller)} onClick={() => void open()}>
-        <Sparkles size={16} aria-hidden="true" /> What’s new
+        <Sparkles aria-hidden="true" /> What’s new
       </Button>
       {error && (
         <p className="small muted" role="status">

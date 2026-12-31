@@ -1,0 +1,68 @@
+/* What comes next, and what has happened: when, whose, what, and how much. */
+.day-list > li {
+  grid-template-columns: 92px 68px minmax(0, 1fr) auto;
+}
+.day-list:not([data-place]):not(.coming-up .day-list) > li {
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+}
+.day-list-when {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.day-list-when small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 450;
+}
+.day-list-who {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.day-list p {
+  min-width: 0;
+  line-height: 1.45;
+}
+.day-list p small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.day-list-end {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.day-list-note {
+  padding: 18px 24px;
+  color: var(--muted-foreground);
+}
+.day-list-note + .day-list {
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 767px) {
+  .day-list > li,
+  .day-list:not([data-place]):not(.coming-up .day-list) > li {
+    grid-template-columns: 84px minmax(0, 1fr);
+    align-items: start;
+    gap: 2px 12px;
+  }
+  .day-list-when {
+    grid-row: 1 / span 3;
+  }
+  .day-list-who,
+  .day-list p,
+  .day-list-end {
+    grid-column: 2;
+  }
+  .day-list-end:empty {
+    display: none;
+  }
+  .day-list-note {
+    padding: 16px;
+  }
+}

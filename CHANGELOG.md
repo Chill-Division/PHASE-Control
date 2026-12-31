@@ -12,14 +12,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **The dashboard is set in Inter**, the font Chill Division's other apps use, whichever font the
-  Home Assistant theme names. A room's name with macrons is set in it too.
+- PHASE Control has a refined look across both light/dark modes, dropping the Dial for a traditional
+  chart. The Overview now quickly summarises what your room is currently doing.
+- Each zone has a page of its own, with a chart each for its moisture, its EC and its shots,
+  improving readability.
+- Save is in the same place on every page, at the bottom of the screen.
+- Stock tanks have moved to Feed → Reservoir, and the feed schedule to Feed → Recipes.
 
 ### 🔧 Technical notes
 
-- Dashboard: `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and
-  extended Latin files are in the bundle, which grows by about 120 KB, and its licence with them.
-  `--ha-native-font` is gone, and Home Assistant's own fonts are no longer copied into the page.
+- Dashboard: the look is the Chill Division brand guide's, so it is the same on every box. Its
+  colours, type sizes, corners and spacing are variables on `:root` in `styles.css`, with shared
+  classes for the parts pages are made of (`page`, `sec`, `card`, `stats`, `rows`, `callout`, `pill`,
+  `segmented`, `data-table`, `dialog-footer` and others).
+  `workspace.css` and each page's own overrides are gone. The charts are drawn here now, so `recharts`
+  is out of the bundle, which is 1,400 KiB, from 1,857.
+- `lib/ha-theme.ts` reads two of Home Assistant's variables, `--primary-background-color` (light or
+  dark) and `--primary-color` (the accent), and works out the accent's shades for small text and the
+  band so they read at 4.5 to 1 or better. Its card, text, border, input, sidebar and shadow colours
+  are no longer copied in.
+- The Overview is a band that says what the room is doing, what needs someone, four numbers and a row
+  a zone. Steering, Watching only and Room off are behind **Change** on the band.
+- The menu runs across the top on a tablet and a computer, with the rooms as chips under it. **☰** at
+  the start of the top bar opens Home Assistant's own menu on any screen, and a button at its end
+  switches between light and dark. A phone keeps its five tabs.
+- The Schedule is a grid to type over, a bar a week or a day for each zone.
+- Rooms & hardware has a list to work down before a room waters. The test shot and the test refill,
+  which were at the foot of the page, are steps in it. Its ticks are kept on that device.
+- A band at the foot of the window (`DraftBand`) holds Discard and then Save wherever something isn't
+  saved, and arming a schedule. Dialogs have Cancel and then the main button.
+- Cards in PHASE Control's look have the new colours. One already on a dashboard keeps the look it was
+  copied with until it is copied again from Settings → Cards.
+- New parts: `RoomBand` and `RoomStats`, `ZoneRows`, `ZoneCharts`, `DayLists`, `DraftBand`, `GrowGrid`,
+  `ScheduleWeek`, `EndpointEditor`, `NextBatch`, `LevelChart`, `StockTanks`, `FeedRecipe`,
+  `FeedSchedule`, `FeedSetup`, `MappingPicker`, `SettingRow`, `SetupGroup`, `HelpTip` and `PageHead`.
+  Gone: `DayDial`, `TankStatus`, `TankLevelChart`, `PlanCellContext`, the zone sheet and the Stock
+  tanks page. `ReviewDialog` still lists every write before it is made and reads each one back.
+- Page addresses are as they were. `#/stock` opens Reservoir, and a zone's page is `#/zone`.
+- The controller's notifications, the Repairs cards and the error codes name each page by where it is
+  now (**Strategy → Today**, **Feed → Reservoir**, **Settings → Rooms & hardware**).
+- No entity, service, stored setting or watering rule changes, so the integration and the controller
+  update in place as before.
+- The demo's readings, phases, counters and shots follow the clock and agree with one another, and a
+  room switched off or refilling ends its running shot.
+- The browser checks find things by what a person sees, share `scripts/shell.mjs`, and start each
+  check from a fresh demo. `verify-dashboard.mjs` runs at 12:30 of the demo's day unless `AT` says
+  another hour, and `ONLY` runs some of its checks. `scripts/screenshots.mjs` takes the pictures the
+  README and the docs show, which the checks used to.
+- The dashboard is set in Inter, whichever font the Home Assistant theme names.
+  `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and extended Latin
+  files are in the bundle, which grows by about 120 KB, and its licence with them. `--ha-native-font`
+  is gone, and Home Assistant's own fonts are no longer copied into the page.
 
 ## [1.13.5] - 2026-12-21
 

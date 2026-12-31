@@ -64,10 +64,6 @@ export function scheduleMeaning(status: ScheduleStatus, at?: string | null): str
   }
 }
 
-/** Today's description while no schedule is armed or running. */
-export const TODAY_IDLE =
-  "The targets the room runs on, and their daily curve. A schedule takes over only from the first lights-on after it’s armed.";
-
 /** What an armed, running or held schedule means for Today's targets, or null when there is none. */
 export function todayMeaning(status: ScheduleStatus): string | null {
   switch (status) {
@@ -89,22 +85,22 @@ export const HOW_IT_WORKS: { status: ScheduleStatus[]; title: string; text: stri
   {
     status: ["draft", "manual"],
     title: "Not armed",
-    text: "The room runs on Today’s targets. Saving the schedule changes nothing.",
+    text: "The room runs on Today’s targets. Saving here changes nothing.",
   },
   {
     status: ["armed"],
     title: "Armed",
-    text: `It takes over at the next lights-on, ${TAKES_OVER_ONCE}. Until then Today’s targets run.`,
+    text: "It takes over at the next lights-on, once every zone has a current reading.",
   },
   {
     status: ["active", "error"],
     title: "Running",
-    text: "From each lights-on, its targets for the day replace the same ones on Today. Today’s targets are read-only.",
+    text: "From each lights-on, its targets for the day replace Today’s.",
   },
   {
     status: ["disarming"],
     title: "Disarming",
-    text: "From the next lights-on the room runs on Today’s targets again, unchanged.",
+    text: "Today’s targets run again from the next lights-on, unchanged.",
   },
 ];
 

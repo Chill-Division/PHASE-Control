@@ -702,6 +702,21 @@ export function dayDryback(
   return peak > 0 ? { dryback: ((peak - vwc) / peak) * 100, peak } : null;
 }
 
+/** How close to a day's highest reading its first top counts as the peak, points of VWC. */
+const SAME_TOP = 0.5;
+/** When a day peaked: the first top within half a point of its highest reading. A maintenance shot
+ * later on can come back to the same height, or a hair over it, and that isn't the peak coming
+ * later. */
+export function dayTop<T extends { value: number }>(points: readonly T[]): T | null {
+  const high = Math.max(...points.map((point) => point.value));
+  let top: T | null = null;
+  for (const point of points) {
+    if (top && point.value < top.value - SAME_TOP) break;
+    if (point.value >= high - SAME_TOP && (!top || point.value > top.value)) top = point;
+  }
+  return top;
+}
+
 const quantile = (sorted: readonly number[], q: number) => {
   const at = (sorted.length - 1) * q,
     below = Math.floor(at);

@@ -120,10 +120,9 @@ export function setHoldWords(hold: string): string | null {
   if (recircHeld(hold)) return RECIRC_WORDS;
   return null;
 }
-/** Whether a hold is one Needs you warns about, a hold someone set or a fault, which the Overview's
- * clock draws in red: not Watching only, a saved setup change on its way to the controller, or a
- * hold that ends by itself (a refill, the settings loading, an automatic refill about to start).
- * Owner, 2026-11-18: a held shot should stand out on the clock, in red. */
+/** Whether a hold is one Needs you warns about, a hold someone set or a fault, which marks the zone's
+ * day in red: not Watching only, a saved setup change on its way to the controller, or a
+ * hold that ends by itself (a refill, the settings loading, an automatic refill about to start). */
 export function holdNeedsSomeone(hold: string): boolean {
   const words = holdWords(hold);
   return !(

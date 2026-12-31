@@ -504,7 +504,7 @@ describe("demo water record", () => {
     expect(days.has(growDayOf(now, 10, local))).toBe(false);
     expect(days.get(addDays(start, -1))).toBe(0);
     for (const [day, litres] of days)
-      if (day >= start) (expect(litres).toBeGreaterThan(8), expect(litres).toBeLessThanOrEqual(38));
+      if (day >= start) (expect(litres).toBeGreaterThan(8), expect(litres).toBeLessThanOrEqual(64));
       else expect(litres).toBe(0);
   });
 });

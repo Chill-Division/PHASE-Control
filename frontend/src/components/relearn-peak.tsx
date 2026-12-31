@@ -138,9 +138,9 @@ export function RelearnPeak({
               {status.p1Outcome === "suspect" && " Its pause on automatic targets ends with it."}
             </p>
             {error && (
-              <p className="workspace-message error" role="alert">
-                {error}
-              </p>
+              <div className="callout" data-tone="critical" role="alert">
+                <p>{error}</p>
+              </div>
             )}
             <DialogFooter>
               <Button variant="ghost" disabled={busy} onClick={close}>

@@ -1,14 +1,14 @@
 # Home Assistant sidebar
 
-When opened inside a compatible Home Assistant shell, PHASE Control temporarily collapses the HA sidebar. On a tablet or a computer, use **Home Assistant** at the bottom of PHASE Control's menu on the left to open the HA menu over the workspace. On a phone, use the **☰** button at the top left of every page, where Home Assistant keeps its own.
+When opened inside a compatible Home Assistant shell, PHASE Control temporarily collapses the HA sidebar. The **☰** button at the start of its top bar, on a phone, a tablet or a computer, opens the HA menu over the workspace, where Home Assistant keeps its own.
 
 Leaving PHASE Control restores the prior kiosk state. This does not change Home Assistant's saved sidebar preference. Standalone tabs and unsupported or cross-origin embeddings retain their normal navigation.
 
 ## Verified native panel behavior
 
-Opening the native panel hides the Home Assistant sidebar, and the **Home Assistant** button brings it back. This was checked on a real installation; companion apps and third-party kiosk extensions may behave differently.
+Opening the native panel hides the Home Assistant sidebar, and the **☰** button brings it back. This was checked on a real installation. Companion apps and third-party kiosk extensions may behave differently.
 
-PHASE Control's menu (Overview, Strategy, Insights, Feed, Settings and Help down the left, or Overview, Strategy, Insights, Feed and More along the bottom of a phone, with tabs across the top where an entry holds more than one page) moves around the workspace; its **Home Assistant** entry opens Home Assistant's own menu. Each page has its own address, so a bookmark opens it; an address the dashboard does not know opens **Overview**.
+PHASE Control's sections (Overview, Strategy, Insights, Feed, Settings and Help across the top, or Overview, Strategy, Insights, Feed and More along the bottom of a phone, with the pages of a section beside its heading) move around the workspace, and its **☰** opens Home Assistant's own menu. Each page has its own address, so a bookmark opens it. An address the dashboard does not know opens **Overview**.
 
 ## Implementation references
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ageText, ageTone } from "@/lib/controller-health";
-import { ModeButton } from "@/components/overview-parts";
+import { ModeButton } from "@/components/room-band";
 import { roomStatus } from "@/lib/model";
 import type { Controller } from "@/lib/types";
+import { typeset } from "@/lib/utils";
 import "./status-line.css";
 
 /** Every room, on every page: watering, holding and why, or not watering and what to do, with
@@ -37,16 +38,13 @@ export function StatusLines({
         const age = status.reportedAt === null ? null : now - status.reportedAt;
         return (
           <p key={room.id} className="status-line" data-tone={status.tone} data-room={room.id}>
-            <strong className="status-line-room">
-              <span className="status-line-dot" aria-hidden="true" />
-              {room.name}
-            </strong>
+            <strong className="status-line-room">{room.name}</strong>
             <span className="status-line-text">
               <b data-age={status.tone === "stale" ? ageTone(age) : undefined}>{status.text}</b>
               {/* A watering or holding line's detail is the controller's own fragment. The rest
                   are sentences. */}
-              {status.tone === "watering" || status.tone === "holding" ? " · " : ". "}
-              {status.detail}
+              {status.tone === "watering" || status.tone === "holding" ? ", " : ". "}
+              {typeset(status.detail)}
               {status.action && (
                 <>
                   {" "}

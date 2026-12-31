@@ -558,7 +558,8 @@ describe("who changed a setting", () => {
     );
   });
   it("names who made the demo day's changes", () => {
-    const now = at("16:00:00"),
+    // Six hours after Flower 2's demo lights-on, in whatever time zone the test runs.
+    const now = new Date(2026, 8, 23, 16, 0).getTime(),
       states = createDemo(now);
     const day = growDay(10, 22, now)!;
     const ids = [
@@ -809,8 +810,11 @@ describe("the demo's day", () => {
       const phases = phaseBands(rows[zone.phase], day.start, now).map((band) => band.phase);
       expect(phases).toEqual(["P3", "P0", "P1", "P2"]);
       const shots = valveShots(rows[zone.valve!], decisions, zone.id, day.start, now);
-      // The controller named every shot it fired: six ramp shots, then top-ups.
-      expect(shots.every((shot) => shot.phase !== null)).toBe(true);
+      // The controller names each shot once it has finished: six ramp shots, then top-ups. A valve
+      // that is on now is part-way through the next one.
+      const underWay = states[zone.valve!].state === "on";
+      expect(shots.at(-1)!.phase === null).toBe(underWay);
+      expect(shots.slice(0, underWay ? -1 : undefined).every((shot) => shot.phase)).toBe(true);
       expect(shots.filter((shot) => shot.phase === "P1")).toHaveLength(6);
       expect(shots.some((shot) => shot.phase === "P2")).toBe(true);
       // The probe's history ends at its live reading.
@@ -829,8 +833,8 @@ describe("the demo's day", () => {
       now,
     );
     expect(changes.map(({ entityId, from, to }) => [entityId, from, to])).toEqual([
-      ["number.crop_steering_zone_1_p1_target_vwc", 66, 64],
-      ["number.crop_steering_zone_2_maximum_ec", 8.5, 9],
+      ["number.crop_steering_zone_1_p1_target_vwc", 60, 58],
+      ["number.crop_steering_zone_2_maximum_ec", 3.3, 9],
     ]);
     expect(Math.abs(changes[1].time - hold.end)).toBeLessThan(60_000);
     // Flower 1's zone 3, disabled for inspection, is held from then on.

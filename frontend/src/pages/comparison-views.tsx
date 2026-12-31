@@ -1,8 +1,19 @@
-import type { ComparisonTarget } from "@/lib/comparison-target";
+import { useMemo, type ReactNode } from "react";
 import { Empty } from "@/components/dashboard";
-import { Meter } from "@/components/mini-visuals";
-import type { HistoryPoint, HistoryWindow, RunRecord, RunZone } from "@/lib/comparison-types";
+import { ChartBox, frameOf, TipRow } from "@/components/chart-box";
+import { px, niceTicks } from "@/lib/chart";
 import { addDays, ageAt, dateInZone, daysBetween, mergeDaily } from "@/lib/comparison";
+import type { ComparisonTarget } from "@/lib/comparison-target";
+import type {
+  DailyReading,
+  HistoryPoint,
+  HistoryWindow,
+  RunRecord,
+  RunZone,
+} from "@/lib/comparison-types";
+import { dayTicks, runTitle } from "@/lib/comparison-words";
+import { longDate } from "@/lib/dates";
+
 export type Loaded = {
   current: HistoryWindow;
   previous: HistoryWindow | null;
@@ -16,279 +27,371 @@ export type Loaded = {
   timeZone: string;
   warning: string | null;
 };
+type MetricName = "vwc" | "ec";
+interface AgePoint {
+  age: number;
+  value: number | null;
+}
 export const format = (value: number | null | undefined) =>
-  value === null || value === undefined ? "-" : value.toFixed(1);
-export function ComparisonChart({
+  value === null || value === undefined ? "-" : String(Number(value.toFixed(1)));
+const UNIT = { vwc: "%", ec: " mS/cm" } as const;
+const reading = (value: number, metric: MetricName) =>
+  `${metric === "vwc" ? format(value) : String(Number(value.toFixed(2)))}${UNIT[metric]}`;
+
+/** The nearest reading to an age, within an hour of it: past a gap there is nothing to say. */
+function nearest(points: readonly AgePoint[], age: number, within = 1 / 24): number | null {
+  let best: AgePoint | null = null;
+  for (const point of points)
+    if (
+      point.value !== null &&
+      Math.abs(point.age - age) <= within &&
+      (!best || Math.abs(point.age - age) < Math.abs(best.age - age))
+    )
+      best = point;
+  return best?.value ?? null;
+}
+
+/** One measure of both runs, on the days of the grow: this run in ink, the previous one grey, and the
+ * targets it is held against in the plan's colour. */
+function RunChart({
+  metric,
+  current,
+  previous,
+  target,
+  floor,
+  flat,
+  first,
+  last,
+  title,
+}: {
+  metric: MetricName;
+  current: AgePoint[];
+  previous: AgePoint[] | null;
+  target: AgePoint[];
+  floor: AgePoint[];
+  /** One level right across, for the phase the zone is in now. */
+  flat: number | null;
+  first: number;
+  last: number;
+  title: string;
+}) {
+  const values = [...current, ...(previous ?? []), ...target, ...floor]
+    .filter((point) => point.age >= first && point.age <= last)
+    .flatMap((point) => point.value ?? [])
+    .concat(flat ?? []);
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  const pad = Math.max(metric === "vwc" ? 2 : 0.2, (high - low) * 0.12);
+  const range: [number, number] = [Math.max(0, low - pad), high + pad];
+  const height = metric === "vwc" ? 300 : 210;
+  return (
+    <ChartBox
+      height={height}
+      label={`${title}. ${metric === "vwc" ? "Moisture" : "EC"} by day of the grow, from day ${Math.floor(first) + 1} to day ${Math.floor(last) + 1}.`}
+      frame={(w, h) => frameOf(w, h, { start: first, end: last }, range, { top: 12 })}
+      tip={(age) => {
+        const now = nearest(current, age),
+          then = previous ? nearest(previous, age) : null,
+          aim = flat ?? nearest(target, age);
+        return (
+          <>
+            <b>Day {Math.floor(age) + 1}</b>
+            {now !== null && (
+              <TipRow line="actual" value={reading(now, metric)}>
+                this run
+              </TipRow>
+            )}
+            {then !== null && (
+              <TipRow line="context" value={reading(then, metric)}>
+                previous run
+              </TipRow>
+            )}
+            {aim !== null && (
+              <TipRow line="plan" value={reading(aim, metric)}>
+                target
+              </TipRow>
+            )}
+            {now === null && then === null && <p>No reading here</p>}
+          </>
+        );
+      }}
+    >
+      {(frame) => {
+        const { x, y, left, right, w, base, top } = frame;
+        const path = (points: readonly AgePoint[]) => {
+          let open = false;
+          return points
+            .map((point) => {
+              if (point.value === null || point.age < first || point.age > last) {
+                open = false;
+                return "";
+              }
+              const command = open ? "L" : "M";
+              open = true;
+              return `${command}${px(x(point.age))} ${px(y(point.value))}`;
+            })
+            .join("");
+        };
+        // A reading with a gap on both sides has no line to belong to: a dot.
+        const lone = (points: readonly AgePoint[]) =>
+          points
+            .filter(
+              (point, index) =>
+                point.value !== null &&
+                point.age >= first &&
+                point.age <= last &&
+                (points[index - 1]?.value ?? null) === null &&
+                (points[index + 1]?.value ?? null) === null,
+            )
+            .slice(0, 1600);
+        const ticks = dayTicks(first, last, w - left - right);
+        return (
+          <>
+            {niceTicks(range[0], range[1], metric === "vwc" ? 5 : 4).map((value) => (
+              <g key={value}>
+                <path d={`M${left} ${px(y(value))}H${w - right}`} className="grid" />
+                <text x={left - 9} y={px(y(value) + 4.3)} textAnchor="end">
+                  {format(value)}
+                  {metric === "vwc" ? "%" : ""}
+                </text>
+              </g>
+            ))}
+            {ticks.map((age) => (
+              <g key={age}>
+                <path d={`M${px(x(age))} ${top}V${base}`} className="grid" />
+                <text x={px(x(age))} y={base + 21} textAnchor="middle">
+                  Day {age + 1}
+                </text>
+              </g>
+            ))}
+            {!ticks.length && (
+              <text x={left} y={base + 21}>
+                Day {Math.floor(first) + 1}
+              </text>
+            )}
+            {previous && (
+              <path
+                data-comparison-series={`previous-${metric}`}
+                d={path(previous)}
+                className="line-context"
+              />
+            )}
+            {previous &&
+              lone(previous).map((point) => (
+                <circle
+                  key={`then-${point.age}`}
+                  cx={px(x(point.age))}
+                  cy={px(y(point.value!))}
+                  r={2.2}
+                  className="run-dot"
+                  data-previous
+                />
+              ))}
+            {floor.length > 0 && (
+              <path data-comparison-series="target-floor" d={path(floor)} className="level-line" />
+            )}
+            {flat !== null ? (
+              <path
+                data-comparison-series={`target-${metric}`}
+                d={`M${left} ${px(y(flat))}H${w - right}`}
+                className="line-plan"
+              />
+            ) : (
+              target.length > 0 && (
+                <path
+                  data-comparison-series={`target-${metric}`}
+                  d={path(target)}
+                  className="line-plan"
+                />
+              )
+            )}
+            <path
+              data-comparison-series={`current-${metric}`}
+              d={path(current)}
+              className="line-actual"
+            />
+            {lone(current).map((point) => (
+              <circle
+                key={`now-${point.age}`}
+                cx={px(x(point.age))}
+                cy={px(y(point.value!))}
+                r={2.4}
+                className="run-dot"
+              />
+            ))}
+          </>
+        );
+      }}
+    </ChartBox>
+  );
+}
+
+/** Both runs' moisture, then their EC on its own scale, by the day of each run's own grow. */
+export function RunCharts({
   loaded,
   targets,
-  label,
   dailyTarget,
+  side,
+  children,
 }: {
   loaded: Loaded;
+  /** The phase in force now, as one level each; null where the targets are drawn by the day. */
   targets: { vwc: number | null; ec: number | null };
-  label: string;
   dailyTarget?: ComparisonTarget;
+  /** Which targets are drawn: the choice of them. */
+  side: ReactNode;
+  children: ReactNode;
 }) {
   const runStart = loaded.currentRun?.start_date || dateInZone(loaded.start, loaded.timeZone);
   const first = ageAt(loaded.start, runStart, loaded.timeZone),
     last = ageAt(loaded.end, runStart, loaded.timeZone);
-  const lines: {
-    name: string;
-    metric: "vwc" | "ec";
-    color: string;
-    previous: boolean;
-    points: HistoryPoint[];
-    start: string;
-    zone: string;
-  }[] = [];
-  for (const metric of ["vwc", "ec"] as const) {
-    const id = loaded.zone[`${metric}_sensor`];
-    lines.push({
-      name: `Current ${metric.toUpperCase()}`,
-      metric,
-      color: metric === "vwc" ? "#03a9f4" : "#e86aa5",
-      previous: false,
-      points: loaded.current.series.find((s) => s.entityId === id)?.points || [],
-      start: runStart,
-      zone: loaded.timeZone,
-    });
-    if (loaded.previous && loaded.previousRun && loaded.previousZone)
-      lines.push({
-        name: `Previous ${metric.toUpperCase()}`,
-        metric,
-        color: metric === "vwc" ? "#007b83" : "#b87012",
-        previous: true,
-        points:
-          loaded.previous.series.find(
-            (s) => s.entityId === loaded.previousZone![`${metric}_sensor`],
-          )?.points || [],
-        start: loaded.previousRun.start_date,
-        zone: loaded.previousRun.time_zone,
-      });
-  }
-  const extrema = (metric: "vwc" | "ec") =>
-    lines
-      .filter((l) => l.metric === metric)
-      .flatMap((l) => l.points.flatMap((p) => (p.value === null ? [] : [p.value])))
-      .concat(targets[metric] === null ? [] : [targets[metric]!])
-      .concat((dailyTarget?.[metric] || []).flatMap((p) => (p.value === null ? [] : [p.value])));
-  const vValues = extrema("vwc"),
-    eValues = extrema("ec");
-  const vMin = Math.min(0, ...vValues),
-    vMax = Math.max(100, ...vValues),
-    eMin = Math.min(0, ...eValues),
-    eMax = Math.max(6, ...eValues);
-  const x = (age: number) => 58 + ((age - first) / (last - first)) * 780;
-  const y = (value: number, metric: "vwc" | "ec") =>
-    260 -
-    ((value - (metric === "vwc" ? vMin : eMin)) /
-      ((metric === "vwc" ? vMax : eMax) - (metric === "vwc" ? vMin : eMin))) *
-      220;
-  const path = (line: (typeof lines)[number]) => {
-    let open = false;
-    return line.points
-      .map((point) => {
-        if (point.value === null) {
-          open = false;
-          return "";
-        }
-        const age = ageAt(point.time, line.start, line.zone);
-        if (age < first || age > last) {
-          open = false;
-          return "";
-        }
-        const command = open ? "L" : "M";
-        open = true;
-        return `${command}${x(age).toFixed(2)},${y(point.value, line.metric).toFixed(2)}`;
-      })
-      .join(" ");
-  };
-  const targetPath = (points: NonNullable<typeof dailyTarget>["vwc"], metric: "vwc" | "ec") => {
-    let open = false;
-    return points
-      .map((point) => {
-        if (
-          point.value === null ||
-          !Number.isFinite(point.value) ||
-          point.age < first ||
-          point.age > last
-        ) {
-          open = false;
-          return "";
-        }
-        const command = open ? "L" : "M";
-        open = true;
-        return `${command}${x(point.age).toFixed(2)},${y(point.value, metric).toFixed(2)}`;
-      })
-      .join(" ");
-  };
-  const sparse = (line: (typeof lines)[number]) =>
-    line.points
-      .filter(
-        (point, index) =>
-          point.value !== null &&
-          (index === 0 || line.points[index - 1].value === null) &&
-          (index === line.points.length - 1 || line.points[index + 1].value === null),
-      )
-      .slice(0, 1600);
-  const hasPoints = lines.some((line) => line.points.some((p) => p.value !== null));
-  return (
-    <section className="panel comparison-chart">
-      <div className="panel-heading">
-        <div>
-          <h2>Recorded moisture & EC</h2>
-          <p>
-            Both runs are lined up by calendar day from their start dates, midnight to midnight,
-            not lights-on to lights-on. Each day is spread by its real length, so a daylight saving
-            day lines up too.
-          </p>
-        </div>
-      </div>
-      {!hasPoints && (
-        <p className="comparison-notice">
-          No retained measured readings in this range. Any dotted curve below is only the selected
-          planning reference.
-        </p>
-      )}
-      {!hasPoints && !dailyTarget?.vwc.length && !dailyTarget?.ec.length ? (
+  const series = useMemo(() => {
+    const aged = (points: HistoryPoint[], start: string, zone: string) =>
+      points.map((point) => ({ age: ageAt(point.time, start, zone), value: point.value }));
+    const read = (metric: MetricName) => {
+      const current =
+        loaded.current.series.find((item) => item.entityId === loaded.zone[`${metric}_sensor`])
+          ?.points ?? [];
+      const previous =
+        loaded.previous && loaded.previousRun && loaded.previousZone
+          ? (loaded.previous.series.find(
+              (item) => item.entityId === loaded.previousZone![`${metric}_sensor`],
+            )?.points ?? [])
+          : null;
+      return {
+        title: runTitle(metric, current, previous),
+        current: aged(current, runStart, loaded.timeZone),
+        previous:
+          previous && aged(previous, loaded.previousRun!.start_date, loaded.previousRun!.time_zone),
+      };
+    };
+    return { vwc: read("vwc"), ec: read("ec") };
+  }, [loaded, runStart]);
+  const read = (metric: MetricName) =>
+    [...series[metric].current, ...(series[metric].previous ?? [])].some(
+      (point) => point.value !== null,
+    );
+  const aims = !!dailyTarget?.vwc.length || !!dailyTarget?.ec.length || targets.vwc !== null;
+  if (!read("vwc") && !read("ec") && !aims)
+    return (
+      <section className="card">
         <Empty
-          title="No retained history in this range"
-          detail="No curve has been invented. Check Recorder retention, sensor inclusion and the selected dates."
+          title="Nothing recorded in this range"
+          detail="Home Assistant holds no readings for these days. Check how long it keeps history, and the dates chosen."
         />
-      ) : (
-        <svg
-          viewBox="0 0 900 310"
-          role="img"
-          aria-label="Recorded VWC and EC compared by grow age, with separate reference target lines"
-        >
-          <text x="58" y="18">
-            VWC (%) · left
-          </text>
-          <text x="838" y="18" textAnchor="end">
-            EC (mS/cm) · right
-          </text>
-          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-            <g key={f}>
-              <line
-                x1="58"
-                x2="838"
-                y1={260 - f * 220}
-                y2={260 - f * 220}
-                className="comparison-grid"
-              />
-              <text x="50" y={264 - f * 220} textAnchor="end">
-                {(vMin + f * (vMax - vMin)).toFixed(0)}
-              </text>
-              <text x="847" y={264 - f * 220}>
-                {(eMin + f * (eMax - eMin)).toFixed(1)}
-              </text>
-            </g>
-          ))}
-          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-            <text key={f} x={58 + f * 780} y="284" textAnchor="middle">
-              Day {(1 + first + f * (last - first)).toFixed(last - first > 10 ? 0 : 1)}
-            </text>
-          ))}
-          {lines.map((line) => (
-            <path
-              data-comparison-series={`${line.previous ? "previous" : "current"}-${line.metric}`}
-              key={line.name}
-              d={path(line)}
-              fill="none"
-              stroke={line.color}
-              strokeWidth={line.previous ? 1.6 : 2.2}
-              strokeDasharray={line.previous ? "6 3" : undefined}
-            >
-              <title>
-                {`${line.name}, retained sensor readings. Gaps over 30 minutes stay disconnected.`}
-              </title>
-            </path>
-          ))}
-          {lines.flatMap((line) =>
-            sparse(line).map((point) => {
-              const age = ageAt(point.time, line.start, line.zone);
-              return age >= first && age <= last ? (
-                <circle
-                  key={`${line.name}-${point.time}`}
-                  cx={x(age)}
-                  cy={y(point.value!, line.metric)}
-                  r={2.2}
-                  fill={line.color}
-                >
-                  <title>
-                    {line.name}: isolated retained reading {point.value}
-                  </title>
-                </circle>
-              ) : null;
-            }),
+      </section>
+    );
+  return (
+    <section className="card run-charts" aria-label="Both runs, day by day">
+      {(["vwc", "ec"] as const).map((metric) => (
+        <div className="chart-block" key={metric}>
+          <div className="chart-head">
+            <div>
+              <h2>{series[metric].title}</h2>
+              <p>
+                {metric === "vwc"
+                  ? "Moisture, %, by the day of each run’s own grow."
+                  : "Substrate EC, mS/cm, on its own scale."}
+              </p>
+            </div>
+            {metric === "vwc" && side}
+          </div>
+          {metric === "vwc" && (
+            <ul className="legend" aria-label="Key">
+              <li>
+                <i aria-hidden="true" /> This run
+              </li>
+              {loaded.previous && (
+                <li>
+                  <i data-key="context" aria-hidden="true" /> Previous run
+                </li>
+              )}
+              {aims && (
+                <li>
+                  <i data-key="plan" aria-hidden="true" /> Targets
+                </li>
+              )}
+              {!!dailyTarget?.floor.length && (
+                <li>
+                  <i data-key="level" aria-hidden="true" /> Rescue level
+                </li>
+              )}
+            </ul>
           )}
-          {dailyTarget &&
-            (["vwc", "ec", "floor"] as const).map((metric) => (
-              <path
-                key={metric}
-                data-comparison-series={`target-${metric}`}
-                d={targetPath(dailyTarget[metric], metric === "ec" ? "ec" : "vwc")}
-                fill="none"
-                stroke={metric === "ec" ? "#ba4783" : metric === "floor" ? "#b87012" : "#007b83"}
-                strokeDasharray={metric === "floor" ? "2 6" : "3 5"}
-                strokeWidth="1.8"
-              >
-                <title>
-                  {label}: {metric.toUpperCase()} schematic, not measured or as-operated targets
-                </title>
-              </path>
-            ))}
-          {(["vwc", "ec"] as const).map(
-            (metric) =>
-              targets[metric] !== null && (
-                <line
-                  data-comparison-series={`target-${metric}`}
-                  key={metric}
-                  x1="58"
-                  x2="838"
-                  y1={y(targets[metric]!, metric)}
-                  y2={y(targets[metric]!, metric)}
-                  stroke={metric === "vwc" ? "#03a9f4" : "#e86aa5"}
-                  strokeDasharray="2 6"
-                  strokeWidth="1.5"
-                >
-                  <title>
-                    {label}: {metric.toUpperCase()} reference {targets[metric]}
-                  </title>
-                </line>
-              ),
-          )}
-        </svg>
-      )}
-      <div className="comparison-legend">
-        {lines.map((line) => (
-          <span key={line.name}>
-            <i style={{ background: line.color }} />
-            {line.name}
-            {line.previous ? " · dashed" : " · solid"}
-          </span>
-        ))}
-        <span>Fine dotted lines are reference targets, amber dotted the rescue level</span>
-      </div>
-      <p className="small">
-        Target lines are a selected reference, not a record of targets used during either run.
-        Unavailable readings and gaps over 30 minutes break the lines. Long continuous spans retain
-        extrema. Buckets containing gaps can omit readings to avoid false connections. The table
-        retains raw numeric extrema. Isolated readings appear as dots.
-      </p>
+          <RunChart
+            metric={metric}
+            title={series[metric].title}
+            current={series[metric].current}
+            previous={series[metric].previous}
+            target={dailyTarget?.[metric] ?? []}
+            floor={metric === "vwc" ? (dailyTarget?.floor ?? []) : []}
+            flat={targets[metric]}
+            first={first}
+            last={last}
+          />
+        </div>
+      ))}
+      {children}
     </section>
   );
 }
-export function ComparisonSummary({ loaded, monthly }: { loaded: Loaded; monthly: boolean }) {
+
+/** A day's range as a bar on the scale its column shares. */
+function Range({
+  row,
+  metric,
+  low,
+  high,
+  previous = false,
+}: {
+  row: DailyReading | undefined;
+  metric: MetricName;
+  low: number;
+  high: number;
+  previous?: boolean;
+}) {
+  if (!row) return <span className="muted">Not recorded</span>;
+  const share = (value: number) => ((value - low) / (high - low || 1)) * 100;
+  const text = `${format(row.min)}-${format(row.max)}${UNIT[metric]}`;
+  return (
+    <span className="run-range" title={`${row.records} readings`}>
+      <span>{text}</span>
+      <span
+        className="range-bar"
+        role="img"
+        aria-label={`${previous ? "Previous run " : ""}${metric === "vwc" ? "moisture" : "EC"} from ${format(row.min)} to ${format(row.max)}`}
+      >
+        <i
+          data-previous={previous || undefined}
+          style={{
+            left: `${share(row.min)}%`,
+            width: `max(4px, ${share(row.max) - share(row.min)}%)`,
+          }}
+        />
+      </span>
+    </span>
+  );
+}
+
+/** Each day's lowest and highest readings, or each month's, for both runs. */
+export function RunTable({
+  loaded,
+  monthly,
+  onMonthly,
+}: {
+  loaded: Loaded;
+  monthly: boolean;
+  onMonthly: (monthly: boolean) => void;
+}) {
   const dates = new Set<string>();
   const values = (
     history: HistoryWindow | null,
     zone: RunZone | null,
-    metric: "vwc" | "ec",
+    metric: MetricName,
     previous = false,
   ) => {
     const rows =
-      history?.series.find((s) => s.entityId === zone?.[`${metric}_sensor`])?.daily || [];
+      history?.series.find((item) => item.entityId === zone?.[`${metric}_sensor`])?.daily || [];
     const aligned =
       previous && loaded.currentRun && loaded.previousRun
         ? rows.map((row) => ({
@@ -303,74 +406,96 @@ export function ComparisonSummary({ loaded, monthly }: { loaded: Loaded; monthly
     merged.forEach((row) => dates.add(row.date));
     return new Map(merged.map((row) => [row.date, row]));
   };
-  const currentV = values(loaded.current, loaded.zone, "vwc"),
-    currentE = values(loaded.current, loaded.zone, "ec"),
-    previousV = values(loaded.previous, loaded.previousZone, "vwc", true),
-    previousE = values(loaded.previous, loaded.previousZone, "ec", true);
-  // Every range on one scale per measurement, as the chart's axes: VWC to 100 %, EC to 6 or more.
-  const ecMax = Math.max(6, ...[...currentE.values(), ...previousE.values()].map((row) => row.max));
-  const cell = (row: ReturnType<typeof currentV.get>, metric: "vwc" | "ec", previous = false) =>
-    row ? (
-      <>
-        {`${format(row.min)} to ${format(row.max)} (${row.records})`}
-        <Meter
-          from={row.min}
-          value={row.max}
-          max={metric === "vwc" ? 100 : ecMax}
-          tone={previous ? "muted" : "normal"}
-          label={`${previous ? "Previous run " : ""}${metric === "vwc" ? "VWC" : "EC"} from ${format(row.min)} to ${format(row.max)}`}
-        />
-      </>
-    ) : (
-      "-"
-    );
+  const now = {
+      vwc: values(loaded.current, loaded.zone, "vwc"),
+      ec: values(loaded.current, loaded.zone, "ec"),
+    },
+    then = {
+      vwc: values(loaded.previous, loaded.previousZone, "vwc", true),
+      ec: values(loaded.previous, loaded.previousZone, "ec", true),
+    };
+  // Every range of a measure on one scale, so a bar means the same in both runs' columns.
+  const scale = (metric: MetricName) => {
+    const rows = [...now[metric].values(), ...then[metric].values()];
+    const low = Math.min(...rows.map((row) => row.min)),
+      high = Math.max(...rows.map((row) => row.max));
+    const pad = (high - low) * 0.08;
+    return { low: low - pad, high: high + pad };
+  };
+  const vwc = scale("vwc"),
+    ec = scale("ec");
+  const start = loaded.currentRun?.start_date;
+  const name = (date: string) =>
+    monthly
+      ? new Date(`${date}-15T12:00:00`).toLocaleDateString([], { month: "long", year: "numeric" })
+      : longDate(date);
   return (
-    <section className="panel">
-      <h2>{monthly ? "Monthly" : "Daily"} recorded ranges</h2>
-      <p className="small">
-        Lowest to highest, with the retained state-change count in brackets. These are not
-        time-weighted averages or water totals. Previous rows line up with the current run's dates
-        by calendar day from each run's start date. Missing rows do not prove continuous coverage.
-      </p>
-      <div
-        className="comparison-table"
-        tabIndex={0}
-        aria-label="Recorded range summary, scroll for more dates"
-      >
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>
-                {monthly ? "Month" : "Date"} · {loaded.timeZone}
-              </th>
-              <th>VWC %</th>
-              <th>EC mS/cm</th>
-              {loaded.previous && (
-                <>
-                  <th>Previous VWC %</th>
-                  <th>Previous EC mS/cm</th>
-                </>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {[...dates].sort().map((date) => (
-              <tr key={date}>
-                <td>{date}</td>
-                <td>{cell(currentV.get(date), "vwc")}</td>
-                <td>{cell(currentE.get(date), "ec")}</td>
-                {loaded.previous && (
-                  <>
-                    <td>{cell(previousV.get(date), "vwc", true)}</td>
-                    <td>{cell(previousE.get(date), "ec", true)}</td>
-                  </>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <section className="sec" aria-labelledby="run-ranges-title">
+      <div className="sec-head">
+        <h2 id="run-ranges-title">
+          Lowest to highest, {monthly ? "month by month" : "day by day"}
+        </h2>
+        <div className="segmented sm" role="group" aria-label="Group the ranges by">
+          {[false, true].map((months) => (
+            <button
+              key={String(months)}
+              type="button"
+              aria-pressed={monthly === months}
+              onClick={() => onMonthly(months)}
+            >
+              {months ? "Months" : "Days"}
+            </button>
+          ))}
+        </div>
       </div>
-      {!dates.size && <p>No recorded values available to summarize.</p>}
+      {dates.size ? (
+        <div
+          className="card flush table-scroll run-table"
+          tabIndex={0}
+          role="region"
+          aria-label="Recorded ranges"
+        >
+          <table className="data-table stack-table">
+            <thead>
+              <tr>
+                <th scope="col">{monthly ? "Month" : "Day"}</th>
+                <th scope="col">Moisture</th>
+                {loaded.previous && <th scope="col">Previous run</th>}
+                <th scope="col">EC</th>
+                {loaded.previous && <th scope="col">Previous run</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {[...dates].sort().map((date) => (
+                <tr key={date}>
+                  <th scope="row">
+                    {name(date)}
+                    {!monthly && start && <small>Day {daysBetween(start, date) + 1}</small>}
+                  </th>
+                  <td data-label="Moisture">
+                    <Range row={now.vwc.get(date)} metric="vwc" {...vwc} />
+                  </td>
+                  {loaded.previous && (
+                    <td data-label="Previous run">
+                      <Range row={then.vwc.get(date)} metric="vwc" {...vwc} previous />
+                    </td>
+                  )}
+                  <td data-label="EC">
+                    <Range row={now.ec.get(date)} metric="ec" {...ec} />
+                  </td>
+                  {loaded.previous && (
+                    <td data-label="Previous run">
+                      <Range row={then.ec.get(date)} metric="ec" {...ec} previous />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="muted">No readings to sum up in this range.</p>
+      )}
     </section>
   );
 }

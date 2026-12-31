@@ -1,15 +1,23 @@
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { Download, RefreshCw, Plus } from "lucide-react";
+import { Download, LoaderCircle, Plus, RefreshCw, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Heading } from "@/components/dashboard";
-import { Pill } from "@/components/mini-visuals";
+import { Label } from "@/components/ui/label";
 import type { Controller } from "@/lib/types";
 import type { HistoryWindow, RunRecord, RunsDocument, RunZone } from "@/lib/comparison-types";
-import { addDays, boundedRange, comparisonRange, dateInZone } from "@/lib/comparison";
-import { ComparisonChart, ComparisonSummary, format, type Loaded } from "./comparison-views";
+import { addDays, boundedRange, comparisonRange, dateInZone, daysBetween } from "@/lib/comparison";
+import { RunCharts, RunTable, format, type Loaded } from "./comparison-views";
 import { buildSetpointPreview } from "@/lib/setpoint-preview";
 import { buildComparisonTarget } from "@/lib/comparison-target";
+import { fullDate } from "@/lib/dates";
 import "./comparison.css";
 type Form = { id?: string; name: string; start_date: string; end_date: string };
 const errorText = (error: unknown) =>
@@ -131,8 +139,7 @@ export function Comparison({
     setHistoryError(null);
     setLoading(true);
     async function load() {
-      if (!controller.roomId || !effectiveZone)
-        throw new Error("Select an available room and zone.");
+      if (!controller.roomId || !effectiveZone) throw new Error("Choose a room and a zone first.");
       const now = Date.now(),
         today = dateInZone(now, timeZone);
       let anchor =
@@ -144,7 +151,7 @@ export function Comparison({
             ? anchor.slice(0, 7) + "-01"
             : addDays(anchor, -6);
       if (period === "run") {
-        if (!currentRun) throw new Error("Register and select a run to use run-to-date.");
+        if (!currentRun) throw new Error("Choose a current run to see it from its start.");
         first = currentRun.start_date;
       }
       if (period === "custom") {
@@ -160,7 +167,7 @@ export function Comparison({
         currentRun?.zones.find((z) => z.zone_id === effectiveZone) ||
         liveZone(controller, effectiveZone);
       if (!zone || !sensorIds(zone).length)
-        throw new Error("No VWC/EC sensor IDs were registered for this zone.");
+        throw new Error("This zone has no moisture or EC probe to read.");
       const current = await controller.historyWindow({
         entityIds: sensorIds(zone),
         start: new Date(window.start).toISOString(),
@@ -176,9 +183,8 @@ export function Comparison({
         const range = comparisonRange(currentRun, previousRun, window.start, window.end, now);
         if (!previousZone || !sensorIds(previousZone).length)
           warning =
-            "The previous run has no registered sensors for this zone; its curve is unavailable.";
-        else if (!range)
-          warning = "The previous run has no elapsed data range at the selected grow age.";
+            "The previous run had no probes noted for this zone, so there’s nothing to draw.";
+        else if (!range) warning = "The previous run never reached these days of its grow.";
         else
           previous = await controller.historyWindow({
             entityIds: sensorIds(previousZone),
@@ -290,11 +296,11 @@ export function Comparison({
     setFormError(null);
     setSaving(true);
     try {
-      if (file.size > 2_000_000) throw new Error("Metadata import is limited to 2 MB.");
+      if (file.size > 2_000_000) throw new Error("That file is too large (2 MB at most).");
       const value = JSON.parse(await file.text());
-      if (roomRef.current !== room) throw new Error("Room changed; import cancelled.");
+      if (roomRef.current !== room) throw new Error("You changed rooms, so nothing was imported.");
       if (value.schema_version !== 1 || value.room_id !== room || !Array.isArray(value.runs))
-        throw new Error("Import a version 1 export for this exact room.");
+        throw new Error("That isn’t an export of this room’s runs.");
       const next = await controller.operator<RunsDocument>("runs_import", {
         runs: value.runs,
         expected_revision: doc.revision,
@@ -337,409 +343,427 @@ export function Comparison({
           ec: savedZone?.parameters.ec_target_p2 ?? null,
         }
       : { vwc: currentZone?.target.value ?? null, ec: currentZone?.ecTarget.value ?? null };
-  const targetLabel =
-    reference === "saved"
-      ? "Saved run daily reference"
-      : reference === "phase"
-        ? "Current phase reference"
-        : "Current configured daily targets";
   const warnings = [
     ...(loaded?.current.warnings || []),
     ...(loaded?.previous?.warnings || []),
-    ...(loaded?.warning ? [loaded.warning] : []),
     ...(dailyTarget?.warnings || []),
     ...(reference === "current" ? preview?.issues || [] : []),
   ];
+  const today = dateInZone(Date.now(), timeZone);
+  const edit = (next: Form) => {
+    setFormError(null);
+    setForm(next);
+  };
+  const runOption = (run: RunRecord) => (
+    <option key={run.id} value={run.id}>
+      {run.name}
+      {run.archived ? " (archived)" : ""}
+    </option>
+  );
+  const field = (label: string, control: React.ReactNode, id: string) => (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      {control}
+    </div>
+  );
   return (
-    <div className="comparison-page">
-      <Heading
-        title="Compare runs"
-        action={
-          <Button
-            variant="outline"
-            onClick={() => setRefresh((value) => value + 1)}
-            disabled={loading}
-          >
-            <RefreshCw size={15} /> Refresh history
-          </Button>
-        }
-      />
-      <section className="panel comparison-controls">
-        <label>
-          Current run
-          <select
-            aria-label="Current run"
-            value={currentId}
-            onChange={(event) => {
-              setCurrentId(event.target.value);
-              setPreviousId("");
-              if (!event.target.value) setReference("current");
-            }}
-          >
-            <option value="">Date range · no run selected</option>
-            {runChoices.map((run) => (
-              <option key={run.id} value={run.id}>
-                {run.name}
-                {run.archived ? " · archived" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Previous run
-          <select
-            aria-label="Previous run"
-            value={previousId}
-            disabled={!currentRun}
-            onChange={(event) => setPreviousId(event.target.value)}
-          >
-            <option value="">No comparison run</option>
-            {runChoices
-              .filter((run) => run.id !== currentId)
-              .map((run) => (
-                <option key={run.id} value={run.id}>
-                  {run.name}
-                  {run.archived ? " · archived" : ""}
+    <div className="page compare-page">
+      <div className="compare-top">
+        <section className="card compare-controls" aria-label="What to compare">
+          {field(
+            "Current run",
+            <select
+              id="compare-current"
+              value={currentId}
+              onChange={(event) => {
+                setCurrentId(event.target.value);
+                setPreviousId("");
+                if (!event.target.value) setReference("current");
+              }}
+            >
+              <option value="">No run, just dates</option>
+              {runChoices.map(runOption)}
+            </select>,
+            "compare-current",
+          )}
+          {field(
+            "Previous run",
+            <select
+              id="compare-previous"
+              value={previousId}
+              disabled={!currentRun}
+              onChange={(event) => setPreviousId(event.target.value)}
+            >
+              <option value="">Nothing to compare</option>
+              {runChoices.filter((run) => run.id !== currentId).map(runOption)}
+            </select>,
+            "compare-previous",
+          )}
+          {field(
+            "Zone",
+            <select
+              id="compare-zone"
+              value={effectiveZone}
+              onChange={(event) => setZoneId(Number(event.target.value))}
+            >
+              {zoneChoices.map((zone) => (
+                <option key={zone.zone_id} value={zone.zone_id}>
+                  {zone.name}
+                  {currentRun && !controller.room.zones.some((live) => live.id === zone.zone_id)
+                    ? " (no longer in the room)"
+                    : ""}
                 </option>
               ))}
-          </select>
-        </label>
-        <label>
-          Zone
-          <select
-            aria-label="Comparison zone"
-            value={effectiveZone}
-            onChange={(event) => setZoneId(Number(event.target.value))}
-          >
-            {zoneChoices.map((zone) => (
-              <option key={zone.zone_id} value={zone.zone_id}>
-                {zone.name}
-                {currentRun && !controller.room.zones.some((live) => live.id === zone.zone_id)
-                  ? " · historical zone"
-                  : ""}
+            </select>,
+            "compare-zone",
+          )}
+          {field(
+            "Covering",
+            <select
+              id="compare-period"
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+            >
+              <option value="day">Today</option>
+              <option value="week">The last 7 days</option>
+              <option value="month">This calendar month</option>
+              <option value="run" disabled={!currentRun}>
+                The whole run so far
               </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          History range
-          <select
-            aria-label="Comparison history range"
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-          >
-            <option value="day">Day</option>
-            <option value="week">Week · 7 days</option>
-            <option value="month">Calendar month</option>
-            <option value="run" disabled={!currentRun}>
-              Run to date
-            </option>
-            <option value="custom">Custom dates</option>
-          </select>
-        </label>
-        {period === "custom" && (
-          <>
-            <label>
-              From date
-              <Input
-                aria-label="Comparison from date"
-                type="date"
-                value={customStart}
-                onChange={(event) => setCustomStart(event.target.value)}
-              />
-            </label>
-            <label>
-              Through date
-              <Input
-                aria-label="Comparison through date"
-                type="date"
-                value={customEnd}
-                onChange={(event) => setCustomEnd(event.target.value)}
-              />
-            </label>
-          </>
-        )}
-        <label className="comparison-check">
-          <input
-            type="checkbox"
-            checked={archived}
-            onChange={(event) => {
-              setArchived(event.target.checked);
-              if (!event.target.checked) {
-                if (currentRun?.archived) {
-                  setCurrentId("");
-                  setPreviousId("");
-                }
-                if (previousRun?.archived) setPreviousId("");
-              }
-            }}
-          />{" "}
-          Include archived run records
-        </label>
-        <p className="small comparison-wide">
-          Calendar: {timeZone}
-          {!doc && !currentRun ? " (browser time zone until run metadata loads)" : ""}. Windows end
-          at the request time; the previous run stops at the same grow age. Run records never enable
-          or arm irrigation.
-        </p>
-      </section>
-      {metadataLoading && <p role="status">Loading run records…</p>}
-      {metadataError && (
-        <div className="comparison-notice" role="alert">
-          {metadataError}
-          <Button variant="outline" onClick={() => setMetadataReload((value) => value + 1)}>
-            Reload run records
-          </Button>
-        </div>
-      )}
-      {doc && !doc.runs.length && (
-        <div className="comparison-notice">
-          No runs have been registered for this room. Add a run with its actual start date to
-          compare grow ages. Date-range history works without a run; past Recorder retention cannot
-          be recovered by adding one.
-        </div>
-      )}
-      {loading && <p role="status">Loading selected-zone Recorder history…</p>}
-      {historyError && (
-        <p className="comparison-notice" role="alert">
-          {historyError}
-        </p>
-      )}
-      {loaded && (
-        <>
-          <section className="panel comparison-reference">
-            <label>
-              Target reference
-              <select
-                aria-label="Target reference"
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-              >
-                <option value="current">Current configured daily targets</option>
-                <option value="saved" disabled={!currentRun}>
-                  Saved run daily reference
-                </option>
-                <option value="phase">Current phase reference</option>
-              </select>
-            </label>
-            <div>
-              <h2>{targetLabel}</h2>
-              <p>
-                {reference === "phase"
-                  ? `VWC ${format(targets.vwc)}% · EC ${format(targets.ec)} mS/cm`
-                  : `P0 to P3 VWC / EC illustration · lights ${format(lights.on)} → ${format(lights.off)} h`}
-              </p>
-              <p className="small">
-                {reference === "saved" && currentRun
-                  ? `${savedZone?.reference_source || currentRun.reference_source}. Captured ${new Date(currentRun.captured_at).toLocaleString(undefined, { timeZone: currentRun.time_zone })} (${currentRun.time_zone}). Saved lights on/off: ${format(currentRun.lights.on)} / ${format(currentRun.lights.off)} h.`
-                  : `Current configuration observed ${controller.lastUpdated ? new Date(controller.lastUpdated).toLocaleString() : "at this page snapshot"}; source: ${preview?.source || "selected live zone unavailable"}.`}
-              </p>
-              <p className="small">
-                This is a reference illustration, not the historical targets used during these
-                readings. Registering past dates captures today's reference; editing dates keeps the
-                original capture.
-              </p>
-            </div>
-          </section>
-          <ComparisonChart
-            loaded={loaded}
-            targets={reference === "phase" ? targets : { vwc: null, ec: null }}
-            dailyTarget={dailyTarget}
-            label={targetLabel}
-          />
-          <p className="small">
-            History requested through{" "}
-            {new Date(loaded.end).toLocaleString(undefined, { timeZone: loaded.timeZone })} (
-            {loaded.timeZone}); loaded {new Date(loaded.loadedAt).toLocaleTimeString()}. Use Refresh
-            history to advance this window. Raw retained state changes are summarized before chart
-            downsampling.
-          </p>
-          <label className="comparison-check">
-            <input
-              type="checkbox"
-              checked={monthly}
-              onChange={(event) => setMonthly(event.target.checked)}
-            />{" "}
-            Group recorded ranges by month
-          </label>
-          <ComparisonSummary loaded={loaded} monthly={monthly} />
-        </>
-      )}
-      {!!warnings.length && (
-        <section className="comparison-notice" aria-label="History coverage">
-          <h2>History coverage</h2>
-          {[...new Set(warnings)].map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
-          <p>
-            Available samples do not establish complete coverage. Recorder exclusion, outages and
-            retention limits can leave partial history.
-          </p>
+              <option value="custom">Dates I choose</option>
+            </select>,
+            "compare-period",
+          )}
+          {period === "custom" && (
+            <>
+              {field(
+                "From",
+                <Input
+                  id="compare-from"
+                  type="date"
+                  value={customStart}
+                  onChange={(event) => setCustomStart(event.target.value)}
+                />,
+                "compare-from",
+              )}
+              {field(
+                "To",
+                <Input
+                  id="compare-to"
+                  type="date"
+                  value={customEnd}
+                  onChange={(event) => setCustomEnd(event.target.value)}
+                />,
+                "compare-to",
+              )}
+            </>
+          )}
         </section>
-      )}
-      <section className="panel comparison-records">
-        <div className="comparison-record-heading">
-          <div>
-            <h2>Run records</h2>
-            <p className="small">
-              Store up to 100 runs per room, with 1 to 366 inclusive calendar days per completed run.
-              Metadata export contains no Recorder readings.
-            </p>
+        {metadataError && (
+          <div className="callout compare-callout" data-tone="critical" role="alert">
+            <p>{metadataError}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMetadataReload((value) => value + 1)}
+            >
+              <RefreshCw aria-hidden="true" /> Try again
+            </Button>
           </div>
-          <Button
-            onClick={() => {
-              setForm({ name: "", start_date: dateInZone(Date.now(), timeZone), end_date: "" });
-              setFormError(null);
-            }}
-            disabled={!doc || !!doc.error || saving || !!form}
-          >
-            <Plus size={15} /> Add run
-          </Button>
-        </div>
-        <div className="comparison-actions">
-          <Button variant="outline" onClick={exportRuns} disabled={!doc}>
-            <Download size={15} /> Export metadata
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => fileRef.current?.click()}
-            disabled={!doc || !!doc.error || saving || !!form}
-          >
-            Import metadata
-          </Button>
-          <input
-            ref={fileRef}
-            hidden
-            type="file"
-            accept="application/json,.json"
-            aria-label="Import run metadata"
-            onChange={(event) => void importRuns(event.target.files?.[0])}
-          />
-        </div>
-        {form && (
-          <form
-            className="comparison-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <label>
-              Run name
-              <Input
-                aria-label="Run name"
-                required
-                maxLength={80}
-                value={form.name}
-                onChange={(event) => setForm({ ...form, name: event.target.value })}
-              />
-            </label>
-            <label>
-              Start date
-              <Input
-                aria-label="Run start date"
-                type="date"
-                required
-                value={form.start_date}
-                onChange={(event) => setForm({ ...form, start_date: event.target.value })}
-              />
-            </label>
-            <label>
-              End date · blank while ongoing
-              <Input
-                aria-label="Run end date"
-                type="date"
-                value={form.end_date}
-                onChange={(event) => setForm({ ...form, end_date: event.target.value })}
-              />
-            </label>
-            <p className="small comparison-wide">
-              {form.id
-                ? "Changing the name or dates preserves the original reference, sensors, plants and lights schedule."
-                : "Registration captures this room's configured sensors, plant counts, targets and lights schedule now. Past dates do not imply a historical configuration snapshot."}
-            </p>
-            <div className="comparison-actions comparison-wide">
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save run record"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => setForm(null)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
         )}
-        {formError && (
-          <p role="alert" className="comparison-notice">
+        {historyError && (
+          <p className="callout" data-tone="warning" role="alert">
+            {historyError}
+          </p>
+        )}
+        {loaded?.warning && (
+          <p className="callout" data-tone="warning" role="status">
+            {loaded.warning}
+          </p>
+        )}
+        {loading ? (
+          <section className="card">
+            <p className="chart-placeholder" role="status">
+              <LoaderCircle className="spin" aria-hidden="true" /> Loading recorded history…
+            </p>
+          </section>
+        ) : (
+          loaded && (
+            <RunCharts
+              loaded={loaded}
+              targets={reference === "phase" ? targets : { vwc: null, ec: null }}
+              dailyTarget={dailyTarget}
+              side={
+                <div className="compare-targets">
+                  <Label htmlFor="compare-reference">Targets drawn</Label>
+                  <select
+                    id="compare-reference"
+                    value={reference}
+                    onChange={(event) => setReference(event.target.value)}
+                  >
+                    <option value="current">Today’s targets</option>
+                    <option value="saved" disabled={!currentRun}>
+                      The run’s, as noted when it was added
+                    </option>
+                    <option value="phase">The phase it’s in now</option>
+                  </select>
+                </div>
+              }
+            >
+              <p className="source">
+                Source: Home Assistant’s record of the zone’s probes, to{" "}
+                {new Date(loaded.end).toLocaleString([], {
+                  timeZone: loaded.timeZone,
+                  day: "numeric",
+                  month: "long",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+                .{controller.demo ? " Demo data." : ""}{" "}
+                <button
+                  type="button"
+                  className="source-link"
+                  onClick={() => setRefresh((value) => value + 1)}
+                >
+                  Refresh history
+                </button>
+              </p>
+              <details className="compare-notes">
+                <summary>How to read this</summary>
+                <ul>
+                  <li>
+                    Both runs line up by calendar day from their start dates, midnight to midnight.
+                    The previous one stops at the day this one has reached.
+                  </li>
+                  <li>
+                    {reference === "saved" && currentRun
+                      ? `The targets are ${currentRun.name}’s, noted on ${fullDate(currentRun.captured_at)} with the lights on from ${format(currentRun.lights.on)} to ${format(currentRun.lights.off)} h.`
+                      : reference === "phase"
+                        ? `The targets are what the zone is held to in its phase now, ${format(targets.vwc)}% and ${format(targets.ec)} mS/cm.`
+                        : `The targets are the ones set now, with the lights on from ${format(lights.on)} to ${format(lights.off)} h.`}{" "}
+                    They aren’t a record of what either run was steered by.
+                  </li>
+                  <li>
+                    A line breaks where a probe was unavailable or said nothing for over 30 minutes.
+                    Long spans keep every high and low.
+                  </li>
+                  {[...new Set(warnings)].map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </details>
+            </RunCharts>
+          )
+        )}
+      </div>
+      {loaded && !loading && <RunTable loaded={loaded} monthly={monthly} onMonthly={setMonthly} />}
+      <section className="sec" aria-labelledby="runs-title">
+        <div className="sec-head">
+          <h2 id="runs-title">This room’s runs</h2>
+          <div className="btn-row">
+            <Button variant="outline" size="sm" onClick={exportRuns} disabled={!doc?.runs.length}>
+              <Download aria-hidden="true" /> Export
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fileRef.current?.click()}
+              disabled={!doc || !!doc.error || saving}
+            >
+              <Upload aria-hidden="true" /> Import
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => edit({ name: "", start_date: today, end_date: "" })}
+              disabled={!doc || !!doc.error || saving}
+            >
+              <Plus aria-hidden="true" /> Add a run
+            </Button>
+          </div>
+          <p>Name each grow by its dates and it can be held up against the next one.</p>
+        </div>
+        <input
+          ref={fileRef}
+          hidden
+          type="file"
+          accept="application/json,.json"
+          aria-label="Import runs"
+          onChange={(event) => void importRuns(event.target.files?.[0])}
+        />
+        {formError && !form && (
+          <p role="alert" className="callout" data-tone="critical">
             {formError}
           </p>
         )}
-        <div className="comparison-run-list">
-          {runChoices.map((run) => (
-            <article key={run.id}>
-              <div>
-                <h3>
-                  {run.name}
-                  {run.archived ? (
-                    <Pill tone="neutral">Archived</Pill>
-                  ) : run.end_date ? (
-                    <Pill tone="neutral">Ended</Pill>
-                  ) : (
-                    <Pill dot tone="on">
-                      Ongoing
-                    </Pill>
-                  )}
-                </h3>
-                <p>
-                  {run.start_date} → {run.end_date || "ongoing"} · {run.time_zone}
-                </p>
-                <p className="small">
-                  Reference captured{" "}
-                  {new Date(run.captured_at).toLocaleString(undefined, { timeZone: run.time_zone })}
-                  . {run.reference_source}.
-                </p>
-                <details>
-                  <summary>Registered zones and sensors</summary>
-                  {run.zones.map((zone) => (
-                    <p className="small" key={zone.zone_id}>
-                      {zone.name} · plants at registration: {zone.plant_count ?? "unknown"} · VWC{" "}
-                      {zone.vwc_sensor || "unavailable"} · EC {zone.ec_sensor || "unavailable"}
-                    </p>
-                  ))}
-                </details>
-              </div>
-              <div className="comparison-actions">
-                <Button
-                  variant="outline"
-                  disabled={saving || !!form || !!doc?.error}
-                  onClick={() => {
-                    setForm({
-                      id: run.id,
-                      name: run.name,
-                      start_date: run.start_date,
-                      end_date: run.end_date || "",
-                    });
-                    setFormError(null);
+        <div className="card flush">
+          {metadataLoading && !doc ? (
+            <p className="runs-none" role="status">
+              Loading this room’s runs…
+            </p>
+          ) : !runChoices.length ? (
+            <p className="runs-none">
+              No runs yet. Add one with the day the grow really started. Dates work without a run
+              too.
+            </p>
+          ) : (
+            <ul className="rows run-list">
+              {runChoices.map((run) => {
+                const day = daysBetween(run.start_date, run.end_date ?? today) + 1;
+                return (
+                  <li key={run.id}>
+                    <div>
+                      <h3>
+                        {run.name}{" "}
+                        <span
+                          className={`badge ${run.archived || run.end_date ? "status-neutral" : "status-good"}`}
+                        >
+                          {run.archived ? "Archived" : run.end_date ? "Ended" : "Ongoing"}
+                        </span>
+                      </h3>
+                      <p>
+                        {fullDate(`${run.start_date}T12:00:00`)} to{" "}
+                        {run.end_date
+                          ? `${fullDate(`${run.end_date}T12:00:00`)}, ${day} days`
+                          : day > 0
+                            ? `now, day ${day}`
+                            : "now"}
+                      </p>
+                      <details>
+                        <summary>What was noted when it was added</summary>
+                        <p>
+                          {fullDate(run.captured_at)}. {run.reference_source}.
+                        </p>
+                        {run.zones.map((zone) => (
+                          <p key={zone.zone_id}>
+                            {zone.name}, {zone.plant_count ?? "unknown"} plants. Moisture{" "}
+                            {zone.vwc_sensor || "not mapped"}, EC {zone.ec_sensor || "not mapped"}.
+                          </p>
+                        ))}
+                      </details>
+                    </div>
+                    <div className="btn-row">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={saving || !!doc?.error}
+                        onClick={() =>
+                          edit({
+                            id: run.id,
+                            name: run.name,
+                            start_date: run.start_date,
+                            end_date: run.end_date || "",
+                          })
+                        }
+                      >
+                        Edit<span className="sr-only"> {run.name}</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={saving || !!doc?.error}
+                        onClick={() => void archiveRun(run)}
+                      >
+                        {run.archived ? "Restore" : "Archive"}
+                        <span className="sr-only"> {run.name}</span>
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!!doc?.runs.some((run) => run.archived) && (
+            <div className="card-foot">
+              <label className="show-archived">
+                <input
+                  type="checkbox"
+                  checked={archived}
+                  onChange={(event) => {
+                    setArchived(event.target.checked);
+                    if (!event.target.checked) {
+                      if (currentRun?.archived) {
+                        setCurrentId("");
+                        setPreviousId("");
+                      }
+                      if (previousRun?.archived) setPreviousId("");
+                    }
                   }}
-                >
-                  Edit dates/name
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={saving || !!form || !!doc?.error}
-                  onClick={() => void archiveRun(run)}
-                >
-                  {run.archived ? "Restore" : "Archive"}
-                </Button>
-              </div>
-            </article>
-          ))}
+                />
+                Show archived runs
+              </label>
+            </div>
+          )}
         </div>
       </section>
+      <Dialog open={!!form} onOpenChange={(open) => !open && !saving && setForm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{form?.id ? "Edit this run" : "Add a run"}</DialogTitle>
+            <DialogDescription>
+              {form?.id
+                ? "Its name and dates change. What was noted when it was added stays."
+                : "It notes this room’s probes, plant counts, targets and light hours as they are now. For a grow that’s already over, that’s today’s setup, not what it had then."}
+            </DialogDescription>
+          </DialogHeader>
+          {form && (
+            <form
+              id="run-form"
+              className="run-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              {field(
+                "Name",
+                <Input
+                  id="run-name"
+                  required
+                  autoFocus
+                  maxLength={80}
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                />,
+                "run-name",
+              )}
+              {field(
+                "Started",
+                <Input
+                  id="run-start"
+                  type="date"
+                  required
+                  value={form.start_date}
+                  onChange={(event) => setForm({ ...form, start_date: event.target.value })}
+                />,
+                "run-start",
+              )}
+              {field(
+                "Ended (leave empty while it runs)",
+                <Input
+                  id="run-end"
+                  type="date"
+                  value={form.end_date}
+                  onChange={(event) => setForm({ ...form, end_date: event.target.value })}
+                />,
+                "run-end",
+              )}
+            </form>
+          )}
+          {formError && (
+            <p role="alert" className="field-error">
+              {formError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={() => setForm(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="run-form" disabled={saving}>
+              {saving ? "Saving…" : "Save run"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

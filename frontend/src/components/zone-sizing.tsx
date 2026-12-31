@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HelpTip } from "@/components/help-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -7,16 +8,14 @@ import {
   matchPreset,
   presetLabel,
 } from "@/lib/substrate-presets";
-import {
-  SIZING_BOUNDS,
-  displayNumber,
-  sizingError,
-  sizingLabel,
-  type SizingKey,
-} from "@/lib/units";
+import { SIZING_BOUNDS, displayNumber, sizingError, type SizingKey } from "@/lib/units";
 
-/** A zone's pot volume (L) or dripper flow (L/h), as the draft holds it. Only the setup draft
- * changes here; saving still goes through "Review configuration". */
+const SIZING: Record<SizingKey, [string, string]> = {
+  substrate_volume: ["Pot volume", "L a plant"],
+  dripper_flow_rate: ["Dripper flow", "L/h each"],
+};
+
+/** A zone's pot volume (L) or dripper flow (L/h), as the draft holds it. */
 export function SizingField({
   id,
   sizingKey,
@@ -40,34 +39,42 @@ export function SizingField({
   }
   const error = sizingError(value, sizingKey),
     { min, max } = SIZING_BOUNDS[sizingKey];
+  const [label, unit] = SIZING[sizingKey];
   return (
-    <div>
-      <Label htmlFor={id}>{sizingLabel(sizingKey)}</Label>
-      <Input
-        id={id}
-        type="number"
-        min={min}
-        max={max}
-        step={0.1}
-        disabled={disabled}
-        value={text}
-        aria-invalid={Boolean(error)}
-        aria-describedby={id + "-note"}
-        onChange={(event) => {
-          const typed = event.target.value;
-          const number = typed === "" ? NaN : Number(typed);
-          const next = Number.isFinite(number) ? number : NaN;
-          setEntry({ value: next, text: typed });
-          onChange(next);
-        }}
-      />
-      <p id={id + "-note"} className={error ? "field-error" : "small muted"}>
-        {error}
-      </p>
+    <div className="field">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="unit-input">
+        <Input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={0.1}
+          disabled={disabled}
+          value={text}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? id + "-note" : undefined}
+          onChange={(event) => {
+            const typed = event.target.value;
+            const number = typed === "" ? NaN : Number(typed);
+            const next = Number.isFinite(number) ? number : NaN;
+            setEntry({ value: next, text: typed });
+            onChange(next);
+          }}
+        />
+        <span>{unit}</span>
+      </div>
+      {error && (
+        <small id={id + "-note"} className="field-error">
+          {error}
+        </small>
+      )}
     </div>
   );
 }
 
+/** Fills in the pot volume from a pot or block people buy by name. */
 export function SubstratePresetPicker({
   id,
   volumeFieldId,
@@ -86,13 +93,20 @@ export function SubstratePresetPicker({
   // it filled in here; any other volume, typed or saved, reads Custom.
   const [picked, setPicked] = useState<string | null>(null);
   return (
-    <div>
-      <Label htmlFor={id}>Substrate preset</Label>
+    <div className="field">
+      <span className="setting-name">
+        <Label htmlFor={id}>Pot</Label>
+        <HelpTip about="pots">
+          <p>
+            Nursery “trade” pots often hold less than their nominal gallons. Shot sizes are a
+            percentage of this volume, so measure it if you’re not sure.
+          </p>
+        </HelpTip>
+      </span>
       <select
         id={id}
         disabled={disabled}
         value={picked !== null && matchPreset(litres)?.id === picked ? picked : "custom"}
-        aria-describedby={id + "-note"}
         onChange={(event) => {
           const preset = SUBSTRATE_PRESETS.find((item) => item.id === event.target.value);
           setPicked(preset?.id ?? null);
@@ -100,7 +114,7 @@ export function SubstratePresetPicker({
           else document.getElementById(volumeFieldId)?.focus();
         }}
       >
-        <option value="custom">Custom · type the pot volume</option>
+        <option value="custom">Custom, type its volume</option>
         {SUBSTRATE_PRESET_GROUPS.map((group) => (
           <optgroup key={group.id} label={group.label}>
             {SUBSTRATE_PRESETS.filter((item) => item.group === group.id).map((item) => (
@@ -111,10 +125,6 @@ export function SubstratePresetPicker({
           </optgroup>
         ))}
       </select>
-      <p id={id + "-note"} className="small muted">
-        Nursery “trade” pots often hold less than their nominal gallons, and shot sizes are a
-        percentage of this volume, so measure it if unsure.
-      </p>
     </div>
   );
 }

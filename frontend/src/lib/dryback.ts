@@ -78,8 +78,3 @@ export function drybackTrend(
   // -0 would print as "-0": a flat line is 0.
   return { rate: -(sxy / sxx) || 0, reason: null, recent };
 }
-
-/** Share of the zone's daily water limit used today, 0-100+; null without a limit. */
-export function budgetShare(used: number | null, limit: number | null): number | null {
-  return used === null || limit === null || !(limit > 0) ? null : (used / limit) * 100;
-}

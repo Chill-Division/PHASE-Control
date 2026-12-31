@@ -1,6 +1,7 @@
 import { CircleHelp } from "lucide-react";
 import { Popover } from "radix-ui";
 import { DETAIL_HEADINGS, type SettingDetail } from "@/lib/setting-words";
+import { typeset } from "@/lib/utils";
 import "./setting-help.css";
 
 /** The "?" beside an irrigation setting: what it is, when it acts, what it affects and what the
@@ -45,7 +46,7 @@ export function SettingHelp({
             {DETAIL_HEADINGS.filter(([key]) => detail?.[key]).map(([key, heading]) => (
               <div key={key}>
                 <dt>{heading}</dt>
-                <dd>{detail?.[key]}</dd>
+                <dd>{typeset(detail?.[key] ?? "")}</dd>
               </div>
             ))}
           </dl>

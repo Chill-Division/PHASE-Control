@@ -37,11 +37,6 @@ export interface PlanningModel {
   notes: string[];
   warnings: string[];
 }
-export const planningClock = (lightsOn: number, elapsed: number) => {
-  if (!Number.isFinite(lightsOn) || !Number.isFinite(elapsed)) return "-";
-  const minutes = Math.round(((((lightsOn + elapsed) % 24) + 24) % 24) * 60) % 1440;
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-};
 /** A setpoint schematic: no crop-response, salt-balance or yield prediction. */
 export function buildPlanningCurve(
   parameters: Record<string, number>,
@@ -254,17 +249,13 @@ export function buildPlanningCurve(
     );
   }
   notes.push(
-    "EC is a continuous schematic through configured phase anchors. Its dashed overnight connection interpolates to the next morning reference. There is no P3 EC setpoint, salt-balance model or predicted EC response.",
+    "EC is drawn as each phase's target. There is no P3 EC setpoint, salt-balance model or predicted EC response.",
   );
   const envelope: [number, number] | null =
     p2 !== null && shot !== null ? [p2, Math.min(100, p2 + shot)] : null;
   notes.push(
     "Dryback is worked out as the engine does, (peak − VWC) / peak × 100. The illustrated reference stands in for a measured peak. Lines connect setpoints for planning only. They do not forecast measured VWC, EC, uptake or runoff.",
   );
-  if (envelope)
-    notes.push(
-      "The P2 shaded band adds nominal shot volume to VWC assuming full retention. The substrate can keep less.",
-    );
   if (p2 !== null && shot !== null && p2 + shot > 100)
     warnings.push(
       "The maintenance trigger plus a maintenance shot exceeds 100% VWC, so the illustrated band is clipped at 100%.",

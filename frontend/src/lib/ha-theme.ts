@@ -8,46 +8,89 @@ export interface ResolvedTheme {
   source: ThemeSource;
   variables: Record<string, string>;
 }
-const mappings: Record<string, string[]> = {
-  "--ha-native-canvas": ["--primary-background-color"],
-  "--ha-native-surface": ["--ha-card-background", "--card-background-color"],
-  "--ha-native-text": ["--primary-text-color"],
-  "--ha-native-muted": ["--secondary-text-color"],
-  "--ha-native-primary": ["--primary-color"],
-  "--ha-native-border": ["--ha-card-border-color", "--divider-color"],
-  "--ha-native-sidebar": ["--sidebar-background-color", "--card-background-color"],
-  "--ha-native-sidebar-text": ["--sidebar-text-color", "--primary-text-color"],
-  "--ha-native-sidebar-selected": ["--sidebar-selected-icon-color", "--primary-color"],
-  "--ha-native-input": ["--input-fill-color", "--secondary-background-color"],
-  "--ha-native-radius": ["--ha-card-border-radius"],
-  "--ha-native-shadow": ["--ha-card-box-shadow"],
-  "--ha-native-success": ["--success-color"],
-  "--ha-native-error": ["--error-color"],
-};
-const sourceVariables = [...new Set(Object.values(mappings).flat())];
+/** What Home Assistant's theme says here: whether it is light or dark (its page colour), and its
+ * accent. Everything else is the Chill Division brand guide's (styles.css), so the dashboard looks
+ * the same on every box. */
+const CANVAS = "--primary-background-color";
+const ACCENT = "--primary-color";
+const sourceVariables = [CANVAS, ACCENT];
+/** The variables the accent becomes; styles.css has the guide's own colours for when there is none. */
+const accentVariables = [
+  "--ha-native-primary",
+  "--ha-native-primary-foreground",
+  "--ha-native-primary-strong",
+  "--ha-native-primary-band",
+];
 /** This browser's saved appearance: Light unless it chose Home Assistant (its theme, or the device's
  * appearance outside it) or Dark in Settings → Appearance. */
 export function themePreference(value: string | null): ThemePreference {
   return value === "auto" || value === "dark" ? value : "light";
 }
-function brightness(color: string): number | null {
-  let rgb: number[] | undefined;
+type Rgb = readonly [number, number, number];
+const WHITE: Rgb = [255, 255, 255],
+  INK: Rgb = [13, 13, 13],
+  /** The page's grey in the light theme, and a card's in the dark one: where small text sits. */
+  PAGE: Rgb = [245, 245, 242],
+  CARD: Rgb = [22, 22, 21];
+function parseColor(color: string): Rgb | null {
   const hex = color.trim().match(/^#([a-f\d]{3}|[a-f\d]{6})$/i)?.[1];
   if (hex) {
-    const full =
-      hex.length === 3
-        ? hex
-            .split("")
-            .map((c) => c + c)
-            .join("")
-        : hex;
-    rgb = [0, 2, 4].map((offset) => parseInt(full.slice(offset, offset + 2), 16));
-  } else if (/^rgba?\(/.test(color.trim()))
-    rgb = color
-      .match(/[\d.]+/g)
-      ?.slice(0, 3)
-      .map(Number);
-  return rgb?.length === 3 ? (rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114) / 255 : null;
+    const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+    return [0, 2, 4].map((offset) =>
+      parseInt(full.slice(offset, offset + 2), 16),
+    ) as unknown as Rgb;
+  }
+  const parts = /^rgba?\(/.test(color.trim()) ? color.match(/[\d.]+/g)?.map(Number) : undefined;
+  return parts && parts.length >= 3 ? [parts[0], parts[1], parts[2]] : null;
+}
+const cssColor = (color: Rgb) =>
+  `#${color.map((part) => Math.round(part).toString(16).padStart(2, "0")).join("")}`;
+const luminance = (color: Rgb) => {
+  const [r, g, b] = color.map((part) => {
+    const c = part / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** WCAG's contrast between two colours, 1 to 21. */
+export function contrast(a: Rgb, b: Rgb): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+const mix = (color: Rgb, end: Rgb, share: number): Rgb =>
+  color.map((part, index) => part + (end[index] - part) * share) as unknown as Rgb;
+/** `color` moved toward `end` only as far as it takes to read at `ratio` on `ground`, starting at
+ * `from` (0: as it is). */
+function readable(color: Rgb, ground: Rgb, end: Rgb, ratio: number, from = 0): Rgb {
+  let share = from;
+  while (share < 1 && contrast(mix(color, end, share), ground) < ratio) share += 0.02;
+  return mix(color, end, Math.min(1, share));
+}
+/** The theme's accent as this app uses it: the colour itself on buttons and what's current, the
+ * text on it, a shade for small text and one for the band. The guide's own blue comes out as the
+ * guide has it: #007eae gives #005f84 for small text. */
+export function accentShades(accent: string, dark: boolean): Record<string, string> {
+  const color = parseColor(accent);
+  // A name or a wide-gamut colour is used as it is, with the guide's shades beside it.
+  if (!color) return { "--ha-native-primary": accent };
+  // Ink where it reads well enough, plain black for an accent halfway between.
+  const text =
+    contrast(WHITE, color) >= 4.5
+      ? WHITE
+      : contrast(INK, color) >= 4.5
+        ? INK
+        : ([0, 0, 0] as const);
+  return {
+    "--ha-native-primary": accent,
+    "--ha-native-primary-foreground": cssColor(text),
+    "--ha-native-primary-strong": cssColor(
+      dark ? readable(color, CARD, WHITE, 5) : readable(color, PAGE, [0, 0, 0], 5, 0.243),
+    ),
+    // The band is black in the light theme and white in the dark one.
+    "--ha-native-primary-band": cssColor(
+      dark ? readable(color, WHITE, INK, 4.5) : readable(color, INK, WHITE, 5),
+    ),
+  };
 }
 export function resolveTheme(
   preference: ThemePreference,
@@ -56,21 +99,14 @@ export function resolveTheme(
 ): ResolvedTheme {
   if (preference !== "auto")
     return { dark: preference === "dark", source: "override", variables: {} };
-  if (!inherited["--primary-background-color"] || !inherited["--primary-color"])
+  if (!inherited[CANVAS] || !inherited[ACCENT])
     return { dark: systemDark, source: "system", variables: {} };
-  const variables: Record<string, string> = {};
-  for (const [target, candidates] of Object.entries(mappings)) {
-    const value = candidates.map((name) => inherited[name]?.trim()).find(Boolean);
-    if (value) variables[target] = value;
-  }
-  const canvasBrightness = brightness(inherited["--primary-background-color"]);
-  const primaryBrightness = brightness(inherited["--primary-color"]);
-  if (primaryBrightness !== null)
-    variables["--ha-native-primary-foreground"] = primaryBrightness > 0.5 ? "#111111" : "#ffffff";
+  const canvas = parseColor(inherited[CANVAS]);
+  const dark = canvas ? luminance(canvas) < 0.2 : systemDark;
   return {
-    dark: canvasBrightness === null ? systemDark : canvasBrightness < 0.5,
+    dark,
     source: "home-assistant",
-    variables,
+    variables: accentShades(inherited[ACCENT].trim(), dark),
   };
 }
 function parentTheme(): { values: Record<string, string>; documents: Document[] } {
@@ -128,8 +164,7 @@ export function useHaTheme() {
       const signature = JSON.stringify(next);
       if (signature === last) return;
       last = signature;
-      for (const name of [...Object.keys(mappings), "--ha-native-primary-foreground"])
-        root.style.removeProperty(name);
+      for (const name of accentVariables) root.style.removeProperty(name);
       for (const [name, value] of Object.entries(next.variables))
         root.style.setProperty(name, value);
       root.classList.toggle("dark", next.dark);

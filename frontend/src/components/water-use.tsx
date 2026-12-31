@@ -1,495 +1,345 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { CircleHelp, LoaderCircle } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, number } from "@/components/dashboard";
-import { numeric } from "@/lib/model";
-import { dailyWater, waterParameters } from "@/lib/water-delivery";
-import { plantText } from "@/lib/water-view";
-import type { StrategyDocument } from "@/lib/operator-types";
-import type { Controller, Zone } from "@/lib/types";
-import { errorText } from "@/lib/utils";
-import {
-  growDayOf,
-  growDayTotals,
-  inferStart,
-  mergeDays,
-  resolveStart,
-  zoneWaterUse,
-  type GrowStart,
-  type WaterRecord,
-  type ZoneWaterUse,
-} from "@/lib/water-use";
+import { DayBars } from "@/components/day-bars";
+import { fullDate, longDate } from "@/lib/dates";
+import { useWaterUse, type WaterRow } from "@/lib/use-water-use";
+import { waterTitle } from "@/lib/water-story";
+import type { GrowStart, WaterRecord } from "@/lib/water-use";
+import { zonePlants } from "@/lib/water-view";
+import type { Controller } from "@/lib/types";
 import "./water-use.css";
 
-/** The zone colours of the history chart. */
-const palette = [1, 2, 3, 4, 5, 6].map((n) => `var(--zone-${n})`);
-const DAY = 86_400_000;
-/** How far back to look for the start of a grow that no grow plan dates. */
-const LOOKBACK_DAYS = 120;
-
-/** A zone's water-today counters: the one the dashboard shows first, then the controller's sensor
- * and the integration's mirror of it, which can hold grow-days the first one lacks. */
-function counterIds(controller: Controller, zone: Zone): string[] {
-  const root = `sensor.crop_steering_${controller.room.room.prefix}zone_${zone.id}_daily_water_`;
-  return [...new Set([zone.water.entityId, root + "app", root + "usage"])].filter(
-    (id): id is string => !!id && !!controller.states[id],
-  );
-}
-const noon = (day: string) => new Date(day + "T12:00:00Z");
+/** Days as people read them: "24-30 Dec", or "24 Dec" for one. */
 function dates(first: string, last: string, today: string) {
+  const noon = (day: string) => new Date(day + "T12:00:00Z");
   const format = new Intl.DateTimeFormat(undefined, {
     day: "numeric",
     month: "short",
     ...(first.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}),
     timeZone: "UTC",
   });
-  return first === last ? format.format(noon(first)) : format.formatRange(noon(first), noon(last));
-}
-const clock = (hour: number) => {
-  const minutes = Math.round(hour * 60);
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-};
-const litres = (value: number | null, digits = 2) =>
-  value === null ? "Unavailable" : `${number(value, digits)} L`;
-const missing = (count: number) =>
-  count ? ` · ${count} ${count === 1 ? "day" : "days"} not recorded` : "";
-
-/** A tooltip on hover and keyboard focus, in CSS: the Radix one would add its positioning library
- * to the bundle for two notes. */
-function Hint({ label, children }: { label: string; children: ReactNode }) {
-  const id = useId();
   return (
-    <span className="wu-hint">
-      <button type="button" aria-label={label} aria-describedby={id}>
-        <CircleHelp size={15} />
-      </button>
-      <span role="tooltip" id={id}>
-        {children}
-      </span>
-    </span>
-  );
+    first === last ? format.format(noon(first)) : format.formatRange(noon(first), noon(last))
+  ).replace(/\s*–\s*/g, "-");
 }
+const big = (value: number) => Math.round(value).toLocaleString();
+/** Litres in full while they're few, to the litre once they aren't. */
+const litres = (value: number) => (value < 100 ? number(value, 1) : big(value));
+const missing = (count: number) =>
+  count ? `${count} ${count === 1 ? "day" : "days"} not recorded` : "";
+
 function startText(start: GrowStart, today: string) {
   const day = dates(start.date, start.date, today);
   return start.source === "plan"
-    ? `${day}, from the armed irrigation strategy`
+    ? `${day}, from the armed schedule`
     : start.source === "draft"
-      ? `${day}, from the saved strategy (a draft, not armed)`
+      ? `${day}, from the saved schedule, which isn’t armed`
       : start.source === "inferred"
-        ? `${day}, inferred as the first day with water after ${start.afterDry} days without any`
+        ? `${day}, the first day with water after ${start.afterDry} days without any`
         : `on or before ${day}, when the records begin`;
 }
 
-export function WaterUsePanel({ controller, zones }: { controller: Controller; zones: Zone[] }) {
-  const room = controller.room;
-  const lightsOn = room.settings.find((field) => field.entityId.endsWith("_lights_on_hour"))?.value;
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const today =
-    lightsOn === undefined || lightsOn === null ? null : growDayOf(Date.now(), lightsOn, timeZone);
-  const series = room.zones.map((zone) => ({ zone, ids: counterIds(controller, zone) }));
-  const key = series.flatMap((item) => item.ids).join("|");
-  const connected = ["live", "demo"].includes(controller.connection);
-  const [loaded, setLoaded] = useState<{ plan: StrategyDocument | null; record: WaterRecord }>();
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!connected || !key || !today) return;
-    let current = true;
-    setError("");
-    (async () => {
-      // An older integration has no grow plans; the start is then inferred from the record.
-      const plan = await controller.operator<StrategyDocument>("strategy_get").catch(() => null);
-      const starts = room.zones.map((zone) => resolveStart(plan, zone.id, today, null)?.date);
-      const earliest = starts.every(Boolean) ? (starts as string[]).sort()[0] : null;
-      const end = Date.now();
-      // A day before the earliest start (the counter's level going into it), and at least the
-      // eight grow-days the week and the average need; without a dated start, far enough back to
-      // find where the grow began.
-      const start = Math.max(
-        end - 400 * DAY,
-        Math.min(
-          end - 9 * DAY,
-          earliest ? Date.parse(earliest) - 2 * DAY : end - LOOKBACK_DAYS * DAY,
-        ),
-      );
-      const record = await controller.waterRecord({ entityIds: key.split("|"), start, end });
-      if (current) setLoaded({ plan, record });
-    })().catch((reason) => {
-      if (current) setError(errorText(reason));
-    });
-    return () => {
-      current = false;
-    };
-  }, [controller.roomId, connected, key, today, retry]);
-  // Today's value is the live counter; the record supplies every grow-day before it.
-  const live = series.flatMap((item) => item.ids.map((id) => controller.states[id]?.state));
-  const rows = useMemo(() => {
-    if (!loaded || !today || lightsOn === undefined || lightsOn === null) return null;
-    const now = Date.now();
-    const zoneDays = series.map(({ zone, ids }) => ({
-      zone,
-      days: mergeDays(
-        ...ids.map((id) => {
-          const value = numeric(controller.states[id]);
-          const samples = loaded.record.samples[id] ?? [];
-          return growDayTotals(
-            value === null ? samples : [...samples, { time: now, value }],
-            lightsOn,
-            timeZone,
-          );
-        }),
-      ),
-    }));
-    const inferred = inferStart(
-      zoneDays.map((item) => item.days),
-      today,
-    );
-    return zoneDays.map(({ zone, days }) => {
-      const start = resolveStart(loaded.plan, zone.id, today, inferred);
-      return { zone, days, start, use: zoneWaterUse(days, today, start) };
-    });
-  }, [loaded, today, lightsOn, timeZone, key, live.join("|")]);
-  if (!zones.length) return null;
-  const shown = (rows ?? []).filter((row) => zones.some((zone) => zone.id === row.zone.id));
-  const recorded = shown.some((row) => row.days.size);
+/** Everything the room's zones have been given: in total, week by week and zone by zone. */
+export function WaterUse({ controller }: { controller: Controller }) {
+  const water = useWaterUse(controller);
+  if (water.state === "ready" && water.rows.some((row) => row.days.size))
+    return <WaterUseBody controller={controller} {...water} />;
   return (
-    <section className="panel wu-panel" aria-labelledby="water-use-title">
-      <div className="panel-heading">
-        <div>
-          <h2 id="water-use-title">Water use</h2>
-          <p>
-            Litres per zone, all plants
-            {lightsOn !== undefined && lightsOn !== null
-              ? `. A grow-day runs from lights-on (${clock(lightsOn)}) to the next lights-on.`
-              : "."}
-          </p>
-        </div>
-      </div>
-      {!key ? (
+    <section className="card" aria-label="Water use">
+      {water.state === "no-counters" ? (
         <Empty
-          title="No water counters"
-          detail="This room’s zones do not report the water they received today, so there is nothing to total."
+          title="Nothing counts this room’s water"
+          detail="Its zones don’t report the water they’ve had today, so there’s nothing to add up."
         />
-      ) : !today ? (
+      ) : water.state === "no-lights" ? (
         <Empty
-          title="Lights-on hour unavailable"
-          detail="Water use is counted in grow-days from lights-on, and this room does not report its lights-on hour."
+          title="This room’s lights-on hour isn’t set"
+          detail="Water is counted by grow-day, from lights-on. Set the hour on Today’s targets."
         />
-      ) : error ? (
+      ) : water.state === "error" ? (
         <Empty
-          title="Water records could not load"
-          detail={error}
+          title="The water record couldn’t load"
+          detail={water.error}
           action={
-            <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>
-              Retry
+            <Button variant="outline" onClick={water.retry}>
+              Try again
             </Button>
           }
         />
-      ) : !rows ? (
-        <div className="chart-placeholder wu-loading" role="status">
-          {connected ? (
+      ) : water.state === "ready" ? (
+        <Empty
+          title="No water recorded yet"
+          detail="Totals start once Home Assistant has recorded the zones’ water. A day it missed is never counted as none."
+        />
+      ) : (
+        <div className="chart-placeholder" role="status">
+          {water.state === "loading" ? (
             <>
-              <LoaderCircle className="spin" /> Loading recorded water…
+              <LoaderCircle className="spin" aria-hidden="true" /> Loading recorded water…
             </>
           ) : (
             "Connect to Home Assistant to load recorded water."
           )}
         </div>
-      ) : !recorded ? (
-        <Empty
-          title="No water recorded yet"
-          detail="Totals appear once Home Assistant has recorded the zones’ water-today counters. Missing days are never counted as zero."
-        />
-      ) : (
-        <WaterUseBody
-          rows={shown}
-          plantNotes={new Map(room.zones.map((zone) => [zone.id, perPlant(controller, zone)]))}
-          colours={
-            new Map(room.zones.map((zone, index) => [zone.id, palette[index % palette.length]]))
-          }
-          today={today}
-          lightsOn={lightsOn!}
-          source={loaded!.record.source}
-        />
       )}
     </section>
   );
 }
 
-/** Today's water shared evenly across the zone's plants, as a note; none without a plant count. */
-function perPlant(controller: Controller, zone: Zone): string[] {
-  const reading = dailyWater(zone, waterParameters(controller, zone.id).plant_count);
-  return reading.mlPerPlant === null
-    ? []
-    : [`${plantText(reading.mlPerPlant)} per plant, ${number(reading.plants, 0)} plants`];
-}
-/** A table cell: the figure, and underneath what it covers. */
-function Figure({ label, value, notes }: { label: string; value: string; notes: string[] }) {
+/** A table cell: the figure, and under it what it covers. */
+function Figure({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <td data-label={label}>
-      <div className="wu-value">
-        <strong>{value}</strong>
-        {notes.map((note) => (
-          <small key={note}>{note}</small>
-        ))}
-      </div>
+      <span>
+        {value}
+        {note && <small>{note}</small>}
+      </span>
     </td>
   );
 }
-type Row = {
-  zone: Zone;
-  days: Map<string, number>;
-  start: GrowStart | null;
-  use: ZoneWaterUse;
-};
+
 function WaterUseBody({
+  controller,
   rows,
-  plantNotes,
-  colours,
   today,
-  lightsOn,
   source,
 }: {
-  rows: Row[];
-  plantNotes: Map<number, string[]>;
-  colours: Map<number, string>;
+  controller: Controller;
+  rows: WaterRow[];
   today: string;
-  lightsOn: number;
   source: WaterRecord["source"];
 }) {
-  const starts = [...new Set(rows.map((row) => (row.start ? startText(row.start, today) : "")))];
-  const shared = starts.length === 1 ? rows[0].start : undefined;
+  const plants = new Map(rows.map((row) => [row.zone.id, zonePlants(controller, row.zone.id)]));
+  const counted = rows.filter((row) => plants.get(row.zone.id) && row.use.today.litres !== null);
+  const plantCount = counted.reduce((sum, row) => sum + plants.get(row.zone.id)!, 0);
+  const todayEach =
+    counted.reduce((sum, row) => sum + row.use.today.litres!, 0) / Math.max(1, plantCount);
+  const started = rows.filter((row) => row.use.sinceStart);
+  const given = started.reduce((sum, row) => sum + row.use.sinceStart!.litres, 0);
+  const starts = [...new Set(started.map((row) => row.start!.date))];
+  const estimates = rows.flatMap((row) => row.use.estimate ?? []);
+  const whole = estimates.length === rows.length && estimates.length > 0;
+  const lengths = [...new Set(estimates.map((estimate) => estimate.planDays))];
+  const averages = rows.flatMap((row) => row.use.average?.perDay ?? []);
+  const weeks = Math.max(0, ...rows.map((row) => row.use.weeks.length));
+  const most = Math.max(...rows.flatMap((row) => row.use.weeks.map((week) => week.litres)), 0);
+  const texts = [...new Set(rows.map((row) => (row.start ? startText(row.start, today) : "")))];
+  const undated = rows.some(
+    (row) => !row.start || ["inferred", "records"].includes(row.start.source),
+  );
   const firstRecorded = rows
     .flatMap((row) => [...row.days.keys()])
     .sort()
     .at(0);
-  const weeks = Math.max(0, ...rows.map((row) => row.use.weeks.length));
-  const chart = Array.from({ length: weeks }, (_, index) => {
-    const values = rows.map((row) => row.use.weeks[index]);
-    return {
-      label: `Wk ${index + 1}`,
-      week: index + 1,
-      // The week still running (a zone with a later start reaches it at a lower index).
-      partial: values.some((week) => week?.last === today),
-      span: shared && values[0] ? dates(values[0].first, values[0].last, today) : "",
-      ...Object.fromEntries(
-        rows.map((row, zone) => [
-          `z${row.zone.id}`,
-          values[zone] && values[zone].missing < values[zone].days ? values[zone].litres : null,
-        ]),
-      ),
-    };
-  });
   return (
     <>
-      <div className="table-scroll" tabIndex={0} role="region" aria-label="Water use by zone">
-        <table className="data-table wu-table">
-          <thead>
-            <tr>
-              <th scope="col">Zone</th>
-              <th scope="col">Today</th>
-              <th scope="col">
-                <span className="wu-th">
-                  This week
-                  <Hint label="How this week is counted">
-                    {rows.every((row) => row.use.week.growWeek)
-                      ? "The current grow week, with grow-days counted in sevens from the grow start, today included."
-                      : rows.some((row) => row.use.week.growWeek)
-                        ? "The current grow week where a zone has a grow start, otherwise the last 7 grow-days, today included."
-                        : "The last 7 grow-days, today included. There is no grow start to count weeks from."}
-                  </Hint>
-                </span>
-              </th>
-              <th scope="col">Since grow start</th>
-              <th scope="col">
-                <span className="wu-th">
-                  Estimated total
-                  <Hint label="How the estimate is made">
-                    Used so far plus the last 7 full grow-days’ average for every grow-day left in
-                    the irrigation strategy. Without the strategy’s length, that average for 7 days,
-                    per week.
-                  </Hint>
-                </span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ zone, use }) => (
-              <tr key={zone.id}>
-                <td data-label="Zone" className="wu-zone">
-                  <span>
-                    <i style={{ background: colours.get(zone.id) }} />
-                    {zone.name}
-                  </span>
-                </td>
-                <Figure
-                  label="Today"
-                  value={litres(use.today.litres)}
-                  notes={[
-                    `${dates(use.today.day, use.today.day, today)} from ${clock(lightsOn)}`,
-                    ...(plantNotes.get(zone.id) ?? []),
-                  ]}
-                />
-                <Figure
-                  label="This week"
-                  value={litres(use.week.litres)}
-                  notes={[
-                    `${use.week.growWeek ? `Week ${use.week.growWeek}` : "Last 7 grow-days"} · ${dates(use.week.first, use.week.last, today)}${missing(use.week.missing)}`,
-                  ]}
-                />
-                <Figure
-                  label="Since grow start"
-                  {...(use.sinceStart
-                    ? {
-                        value: litres(use.sinceStart.litres),
-                        notes: [
-                          `${dates(use.sinceStart.first, use.sinceStart.last, today)} · grow-day ${use.growDay}${use.sinceStart.recordsBegin ? " · earlier days not recorded" : ""}${missing(use.sinceStart.missing)}`,
-                        ],
-                      }
-                    : { value: "Unavailable", notes: ["No grow start"] })}
-                />
-                <Figure
-                  label="Estimated total"
-                  {...(use.average && (use.estimate || use.perWeek !== null)
-                    ? {
-                        value: use.estimate
-                          ? `≈ ${litres(use.estimate.total, 0)}`
-                          : `≈ ${litres(use.perWeek, 0)} a week`,
-                        notes: [
-                          `At the last 7 days’ average, ${number(use.average.perDay, 1)} L/day`,
-                          use.estimate
-                            ? `${use.estimate.planDays}-day strategy, ${use.estimate.daysLeft} grow-days left`
-                            : "The strategy's length is missing",
-                        ],
-                      }
-                    : { value: "Not yet", notes: ["Needs one full recorded grow-day"] })}
-                />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="wu-notes">
-        <p>
-          {shared
-            ? `Grow start: ${startText(shared, today)}.`
-            : starts.length > 1
-              ? `Grow start by zone: ${rows
-                  .map(
-                    (row) => `${row.zone.name} ${row.start ? startText(row.start, today) : "none"}`,
-                  )
-                  .join(". ")}.`
-              : "No grow start. No zone has had water recently, and no irrigation strategy is armed."}{" "}
-          {rows.some((row) => !row.start || ["inferred", "records"].includes(row.start.source))
-            ? "To count from the grow’s real start, save it as the strategy’s start date on Irrigation strategy → Schedule. It does not need arming."
-            : ""}
-        </p>
-        <p>
-          {source === "statistics"
-            ? "From Home Assistant’s hourly long-term statistics of each zone’s water-today counter."
-            : source === "history"
-              ? `From Home Assistant’s recorded history, which reaches back only to ${firstRecorded ? dates(firstRecorded, firstRecorded, today) : "today"} here. Inside Home Assistant this panel reads its long-term statistics instead.`
-              : "Demo data."}{" "}
-          The litres are the controller’s estimate from dripper flow and how long each valve was
-          open, not a meter reading. A grow-day with no record adds nothing and shows as not
-          recorded.
-        </p>
-      </div>
+      <dl className="stats" style={{ "--stat-columns": 3 } as React.CSSProperties}>
+        {started.length > 0 && (
+          <div className="stat">
+            <dt>
+              {big(given)} <small>L</small>
+            </dt>
+            <dd>
+              given since the grow started
+              {starts.length === 1
+                ? ` on ${longDate(starts[0])}`
+                : ", each zone from its own start"}
+            </dd>
+          </div>
+        )}
+        {plantCount > 0 && (
+          <div className="stat">
+            <dt>
+              {number(todayEach, 2)} <small>L</small>
+            </dt>
+            <dd>a plant so far today, across {plantCount} plants</dd>
+          </div>
+        )}
+        {(whole || averages.length > 0) && (
+          <div className="stat">
+            <dt>
+              {whole
+                ? big(Math.round(estimates.reduce((sum, item) => sum + item.total, 0) / 10) * 10)
+                : big(averages.reduce((sum, value) => sum + value, 0) * 7)}{" "}
+              <small>L</small>
+            </dt>
+            <dd>
+              {whole
+                ? `about what the whole ${lengths.length === 1 ? `${lengths[0]}-day ` : ""}grow will take at this rate`
+                : "about what a week takes at this rate"}
+            </dd>
+          </div>
+        )}
+      </dl>
       {weeks > 0 && (
-        <div className="wu-chart">
-          <div className="wu-chart-head">
-            <h3>Litres per grow week</h3>
-            <div className="chart-legend wu-legend">
+        <section className="sec" aria-labelledby="water-weeks-title">
+          <div className="sec-head">
+            <h2 id="water-weeks-title">
+              {waterTitle(
+                rows.map((row) => row.use.weeks),
+                today,
+              )}
+            </h2>
+            <p>
+              Litres each grow week. The last full week is green, and the one still running is
+              paler.
+            </p>
+          </div>
+          <div className="card">
+            <div className="water-weeks">
               {rows.map((row) => (
-                <span key={row.zone.id}>
-                  <i style={{ background: colours.get(row.zone.id) }} />
-                  {row.zone.name}
-                </span>
+                <div key={row.zone.id}>
+                  <h3>{row.zone.name}</h3>
+                  <DayBars
+                    height={210}
+                    max={most}
+                    unit={(value) => `${litres(value)} L`}
+                    bars={Array.from({ length: weeks }, (_, index) => {
+                      const week = row.use.weeks[index];
+                      return {
+                        name: `Week ${index + 1}`,
+                        short: String(index + 1),
+                        value: week && week.missing < week.days ? week.litres : null,
+                        partial: week?.last === today,
+                        note: week
+                          ? [dates(week.first, week.last, today), missing(week.missing)]
+                              .filter(Boolean)
+                              .join(", ")
+                          : undefined,
+                      };
+                    })}
+                    label={`${row.zone.name}, litres a grow week: ${row.use.weeks
+                      .map(
+                        (week) =>
+                          `week ${week.week} ${week.missing < week.days ? `${litres(week.litres)} L` : "not recorded"}${week.last === today ? " so far" : ""}`,
+                      )
+                      .join(", ")}`}
+                  />
+                </div>
               ))}
             </div>
+            <p className="source">
+              Source: the controller’s record, worked out from dripper flow and valve time, not a
+              meter. {fullDate(Date.now())}.{source === "demo" ? " Demo data." : ""}
+            </p>
           </div>
-          <div
-            className="chart-wrap wu-bars"
-            role="img"
-            aria-label={`Litres per grow week for ${rows.map((row) => row.zone.name).join(", ")}, weeks 1 to ${weeks}. The current week is counted so far.`}
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chart} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
-                <CartesianGrid strokeDasharray="3 5" vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="label"
-                  tickLine={false}
-                  axisLine={false}
-                  stroke="var(--muted-foreground)"
-                  interval="preserveStartEnd"
-                  minTickGap={8}
-                />
-                <YAxis
-                  width={60}
-                  tickLine={false}
-                  axisLine={false}
-                  stroke="var(--muted-foreground)"
-                  tickFormatter={(value) => litres(Number(value), 0)}
-                />
-                <Tooltip
-                  cursor={{ fill: "var(--muted)" }}
-                  contentStyle={{
-                    background: "var(--surface)",
-                    color: "var(--foreground)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                  }}
-                  itemStyle={{ color: "var(--foreground)" }}
-                  labelFormatter={(_, items) => {
-                    const row = items?.[0]?.payload as (typeof chart)[number] | undefined;
-                    return row
-                      ? `Week ${row.week}${row.span ? ` · ${row.span}` : ""}${row.partial ? " (so far)" : ""}`
-                      : "";
-                  }}
-                  formatter={(value, name) => [litres(Number(value)), name]}
-                />
-                {rows.map((row) => (
-                  <Bar
-                    key={row.zone.id}
-                    dataKey={`z${row.zone.id}`}
-                    name={row.zone.name}
-                    fill={colours.get(row.zone.id)}
-                    radius={[3, 3, 0, 0]}
-                    maxBarSize={44}
-                    isAnimationActive={false}
-                  >
-                    {chart.map((week, index) => {
-                      const running = row.use.weeks[index]?.last === today;
-                      return (
-                        <Cell
-                          key={week.week}
-                          fillOpacity={running ? 0.4 : 1}
-                          stroke={running ? colours.get(row.zone.id) : undefined}
-                          strokeDasharray={running ? "4 3" : undefined}
-                        />
-                      );
-                    })}
-                  </Bar>
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="wu-caption">
-            Weeks count seven grow-days from the grow start. The current week is still running
-            (pale, outlined bars).
-          </p>
-        </div>
+        </section>
       )}
+      <section className="sec" aria-labelledby="water-zones-title">
+        <div className="sec-head">
+          <h2 id="water-zones-title">Zone by zone</h2>
+        </div>
+        <div
+          className="card flush table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Water use by zone"
+        >
+          <table className="data-table stack-table water-table">
+            <thead>
+              <tr>
+                <th scope="col">Zone</th>
+                <th scope="col">Today</th>
+                <th scope="col">A plant today</th>
+                <th scope="col">
+                  {rows.every((row) => row.use.week.growWeek) ? "This grow week" : "Last 7 days"}
+                </th>
+                <th scope="col">Since it started</th>
+                <th scope="col">Whole grow, about</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ zone, use }) => {
+                const count = plants.get(zone.id);
+                return (
+                  <tr key={zone.id}>
+                    <th scope="row">
+                      {zone.name}
+                      {use.growDay !== null && <small>Day {use.growDay}</small>}
+                    </th>
+                    <Figure
+                      label="Today"
+                      value={
+                        use.today.litres === null ? "Not recorded" : `${litres(use.today.litres)} L`
+                      }
+                    />
+                    <Figure
+                      label="A plant today"
+                      value={
+                        count && use.today.litres !== null
+                          ? `${number(use.today.litres / count, 2)} L`
+                          : "-"
+                      }
+                      note={count ? `${count} plants` : "No plant count"}
+                    />
+                    <Figure
+                      label={use.week.growWeek ? "This grow week" : "Last 7 days"}
+                      value={`${litres(use.week.litres)} L`}
+                      note={[dates(use.week.first, use.week.last, today), missing(use.week.missing)]
+                        .filter(Boolean)
+                        .join(", ")}
+                    />
+                    <Figure
+                      label="Since it started"
+                      value={use.sinceStart ? `${litres(use.sinceStart.litres)} L` : "-"}
+                      note={
+                        use.sinceStart
+                          ? [
+                              dates(use.sinceStart.first, use.sinceStart.last, today),
+                              use.sinceStart.recordsBegin ? "earlier days not recorded" : "",
+                              missing(use.sinceStart.missing),
+                            ]
+                              .filter(Boolean)
+                              .join(", ")
+                          : "No start date"
+                      }
+                    />
+                    <Figure
+                      label="Whole grow, about"
+                      value={
+                        use.estimate
+                          ? `${litres(use.estimate.total)} L`
+                          : use.perWeek !== null
+                            ? `${litres(use.perWeek)} L a week`
+                            : "Not yet"
+                      }
+                      note={
+                        use.estimate
+                          ? `${use.estimate.daysLeft} days to go at ${number(use.average!.perDay, 1)} L a day`
+                          : use.perWeek !== null
+                            ? "No schedule gives its length"
+                            : "Needs one full day"
+                      }
+                    />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="card-foot water-notes">
+            <p className="footnote">
+              {texts.length === 1 && rows[0].start
+                ? `The grow started ${startText(rows[0].start, today).replace(/^(?!on )/, "on ")}.`
+                : texts.length > 1
+                  ? `Each zone’s start: ${rows
+                      .map(
+                        (row) =>
+                          `${row.zone.name} ${row.start ? startText(row.start, today) : "none"}`,
+                      )
+                      .join(". ")}.`
+                  : "No zone has had water lately and no schedule is armed, so there’s no grow to count from."}
+              {undated
+                ? " To count from its real start, save that date on the Schedule. It doesn’t need arming."
+                : ""}
+              {source === "history"
+                ? ` These figures come from Home Assistant’s recorded history, which goes back only to ${firstRecorded ? dates(firstRecorded, firstRecorded, today) : "today"} here. Opened inside Home Assistant, this page reads its long-term statistics instead.`
+                : ""}{" "}
+              The estimate adds the last 7 full days’ average for every day left in the schedule.
+            </p>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

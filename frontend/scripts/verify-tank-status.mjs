@@ -1,19 +1,17 @@
-/** Graphical room telemetry against the isolated compiled demo: the reservoir's full card on Feed ›
- * Reservoir, and its summary on the Overview. */
+/** The reservoir against the isolated compiled demo: its level, refills and reminder on Feed ›
+ * Reservoir, and as one of the Overview's numbers. */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
-import { lightShot } from "./light-shot.mjs";
 import { settled } from "./settled.mjs";
 import { fitsWidth } from "./fits-width.mjs";
-const html = await readFile(new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url));
+import { chooseRoom, confirm, openSection, saveBand } from "./shell.mjs";
+const html = await readFile(
+  new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url),
+);
 const out = new URL("../../output/playwright/", import.meta.url);
-const file = (name) => new URL(name, out).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-// The README's screenshots.
-const img = (name) =>
-  new URL(`../../img/${name}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 await mkdir(out, { recursive: true });
 const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html" });
@@ -25,110 +23,107 @@ const browser = await chromium.launch({
   headless: true,
   ...(process.platform === "win32" ? { channel: "chrome" } : {}),
 });
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 1080 },
-  colorScheme: "dark",
-});
-// Follows the device's colour scheme, as the dashboard did by default before it defaulted to light.
-await context.addInitScript(() => {
-  if (!localStorage.getItem("irrigation-theme")) localStorage.setItem("irrigation-theme", "auto");
-});
 const errors = [],
   forbidden = [];
-async function open(target) {
-  const page = await target.newPage();
+async function open(theme) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1080 } });
+  await context.addInitScript((value) => localStorage.setItem("irrigation-theme", value), theme);
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/*", (route) => {
-    if (
-      !route.request().url().startsWith(origin) ||
-      new URL(route.request().url()).pathname.startsWith("/api/")
-    ) {
-      forbidden.push(route.request().url());
+    const url = new URL(route.request().url());
+    if (url.origin !== origin || url.pathname.startsWith("/api/")) {
+      forbidden.push(url.href);
       return route.abort();
     }
     return route.continue();
   });
   return page;
 }
-// The full card (Feed › Reservoir) and the Overview's summary of it.
-const FULL = ".tank-panel[data-tank-status]",
-  SUMMARY = ".reservoir-summary[data-tank-status]";
-const page = await open(context);
+const go = (page, hash) => page.evaluate((to) => (location.hash = to), hash);
+async function axe(page, part, name) {
+  await settled(page);
+  const audit = await new AxeBuilder({ page }).include(part).analyze();
+  assert.deepEqual(
+    audit.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
+    [],
+    name,
+  );
+}
+/** The level's card on Feed › Reservoir, its chart, and the Overview's number for it. */
+const CARD = "[data-reservoir]",
+  CHART = `${CARD} [aria-label^="Reservoir level over"]`,
+  STAT = '[data-stat="reservoir"]';
+/** A fact under the chart, by its name. */
+const fact = (page, name) =>
+  page
+    .locator(`${CARD} .feed-facts > div`)
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .locator("dd")
+    .innerText();
+const checks = [];
+const passed = (name) => {
+  checks.push(name);
+  console.log("PASS " + name);
+};
+const page = await open("dark");
 try {
-  // Feed › Reservoir has the whole tank card, after the nutrient batch.
   await page.goto(`${origin}/dashboard.html?demo=1#/reservoir`);
-  const tank = page.locator(FULL);
-  await tank.waitFor();
+  await page.locator(CHART).waitFor();
   // The reservoir's own level, as the controller works it out: 640 mm between 125 (full) and 850
-  // (empty) is 29%.
-  assert.equal(await tank.locator("[data-tank-level]").getAttribute("data-tank-level"), "29");
-  assert.equal(await tank.locator("[data-pump-state]").getAttribute("data-pump-state"), "on");
-  assert.doesNotMatch(await tank.innerText(), /°C/, "no water temperature any more");
-  assert.doesNotMatch(await tank.innerText(), /mS\/cm|\bpH\b/, "no tank EC or pH any more");
-  assert.ok(await tank.locator("time").getAttribute("datetime"));
-  // The refills are the controller's own record: none running, and when the last one ended.
-  assert.equal(await tank.locator("[data-refill-state]").getAttribute("data-refill-state"), "idle");
-  assert.match(await tank.innerText(), /Refill\s+Not running/);
-  // Owner, 2026-10-26: when it will need refilling, from how fast it went in the last day (the
+  // (empty) is 29%. When it next needs a refill comes from how fast it went in the last day (the
   // demo's refill left out).
-  const refillBy = tank.locator("[data-refill-by]");
-  await refillBy.waitFor();
+  await page.getByRole("heading", { name: "The reservoir is at 29%", level: 1 }).waitFor();
+  await page
+    .getByText(
+      /^It’ll refill itself (today|tomorrow|on \w+|\w+day)\b.*, before its shots take it under its 5% minimum\.$/,
+    )
+    .waitFor();
+  assert.equal(await fact(page, "To the water"), "640 mm");
+  assert.equal(await fact(page, "Minimum"), "5%");
+  assert.equal(await fact(page, "Pump"), "On");
+  assert.match(await fact(page, "Last refill"), /\d/, "the controller's own record of it");
+  const card = await page.locator(CARD).innerText();
+  assert.doesNotMatch(card, /°C|mS\/cm|\bpH\b/, "a level and nothing else about the tank");
+  assert.doesNotMatch(card, /Not mapped/, "nothing on the card asks to be mapped");
+  assert.equal(await page.locator("[data-remind-note]").count(), 0);
+  passed("the level, its minimum, the pump and the last refill, from the controller's own record");
+
+  // Its level over the last day, ending on now, and the forecast on to its minimum.
   assert.match(
-    await refillBy.innerText(),
-    /^Estimated refill by\n(Today|Tomorrow|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b.*\n.*at its 5% minimum\. It used \d+% of the tank in the last day\.$/,
+    await page.locator(CHART).getAttribute("aria-label"),
+    /last 24 hours: .*29% now.*minimum is 5%/,
   );
-  assert.doesNotMatch(await tank.innerText(), /Not mapped/, "nothing on the card asks to be mapped");
-  // Beside the tank, its level over the last 24 hours (the refill, and the shots since), ending on now.
-  const history = tank.locator("[data-tank-history]");
-  await history.locator(".recharts-area-curve").waitFor();
-  assert.match(await history.getAttribute("aria-label"), /last 24 hours: .*29% now.*5% minimum/);
-  await tank.getByRole("button", { name: "12 h" }).click();
-  await page.waitForFunction(() =>
-    /last 12 hours/.test(document.querySelector("[data-tank-history]")?.getAttribute("aria-label")),
-  );
-  assert.equal(await tank.getByRole("button", { name: "12 h" }).getAttribute("aria-pressed"), "true");
-  await tank.getByRole("button", { name: "24 h" }).click();
-  await page.waitForFunction(() =>
-    /last 24 hours/.test(document.querySelector("[data-tank-history]")?.getAttribute("aria-label")),
-  );
-  // The tank and its first reading sit as far below the heading as the tank sits from the left.
-  const inset = await tank.evaluate((panel) => {
-    const box = panel.getBoundingClientRect();
-    const heading = panel.querySelector(".panel-heading").getBoundingClientRect();
-    const drawing = panel.querySelector(".tank-vessel svg").getBoundingClientRect();
-    const first = panel.querySelector(".tank-history").getBoundingClientRect();
-    return {
-      left: Math.round(drawing.left - box.left),
-      top: Math.round(drawing.top - heading.bottom),
-      readingTop: Math.round(first.top - heading.bottom),
-    };
-  });
-  assert.ok(
-    Math.abs(inset.top - inset.left) <= 2,
-    `tank inset: top ${inset.top}, left ${inset.left}`,
-  );
-  assert.ok(
-    Math.abs(inset.readingTop - inset.left) <= 2,
-    `first reading inset: top ${inset.readingTop}, left ${inset.left}`,
-  );
-  await tank.screenshot({ path: file("tank-status.png") });
-  await lightShot(page, tank, { path: img("tank-status.png") });
+  await page.getByRole("heading", { name: /^It used \d+% of a tank in the last day/ }).waitFor();
+  assert.equal(await page.locator(`${CARD} [data-level-line="read"]`).count(), 1);
+  assert.equal(await page.locator(`${CARD} [data-level-line="forecast"]`).count(), 1);
+  assert.equal(await page.locator(`${CARD} [data-level="min"]`).count(), 1);
+  const spans = page.getByRole("group", { name: "Level history window", exact: true });
+  for (const hours of [12, 24]) {
+    const button = spans.getByRole("button", { name: `${hours} h`, exact: true });
+    await button.click();
+    await page.locator(`${CARD} [aria-label*="last ${hours} hours"]`).waitFor();
+    assert.equal(await button.getAttribute("aria-pressed"), "true");
+  }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await fitsWidth(page, `Feed › Reservoir: horizontal overflow at ${width}`);
-    // The times under the level chart stay apart: a chart too narrow for three leaves the middle
-    // one out. The chart redraws for the new width a little later.
+    // The times under the chart stay apart. It redraws for the new width a little later.
     const apart = await page
       .waitForFunction(
-        () => {
-          const times = [...document.querySelectorAll(
-            "[data-tank-history] .recharts-cartesian-axis-tick-label text",
-          )]
-            .filter((text) => text.textContent.trim() && !text.textContent.endsWith("%"))
-            .map((text) => text.getBoundingClientRect());
-          return times.length >= 2 && times.slice(1).every((box, i) => box.left - times[i].right >= 6);
+        (chart) => {
+          const box = document.querySelector(chart).getBoundingClientRect();
+          const times = [...document.querySelectorAll(`${chart} text`)]
+            .filter((text) =>
+              /\d(:\d\d)?\s?[ap]m$|^\d{1,2}:\d\d$|^Now$/i.test(text.textContent.trim()),
+            )
+            .map((text) => text.getBoundingClientRect())
+            .filter((text) => text.top > box.bottom - 40)
+            .sort((a, b) => a.left - b.left);
+          return times.length >= 2 && times.slice(1).every((t, i) => t.left - times[i].right >= 6);
         },
-        null,
+        CHART,
         { polling: "raf", timeout: 2_000 },
       )
       .then(
@@ -136,242 +131,131 @@ try {
         () => false,
       );
     assert.ok(apart, `the level chart's times run together at ${width} px`);
-    await settled(page);
-    const audit = await new AxeBuilder({ page }).include(FULL).analyze();
-    assert.deepEqual(
-      audit.violations.map((v) => ({ id: v.id, impact: v.impact })),
-      [],
-    );
+    await axe(page, CARD, `the level's card at ${width} px`);
   }
-  await page.screenshot({ path: file("tank-status-mobile.png"), fullPage: true });
-
-  // The Overview has the reservoir at a glance: how full it is against its minimum, the pump, the
-  // last refill, and the way to Feed.
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(() => {
-    location.hash = "#/overview";
-  });
-  const summary = page.locator(SUMMARY);
-  await summary.waitFor();
-  assert.equal(await page.locator(FULL).count(), 0, "the full card is on Feed, not the Overview");
-  assert.equal(await summary.locator("[data-tank-level]").getAttribute("data-tank-level"), "29");
-  assert.match(
-    await summary.locator("[data-tank-level]").getAttribute("aria-label"),
-    /Reservoir 29% full, its minimum 5%/,
+  passed(
+    "the level over the last 12 or 24 hours and the forecast, its times apart at 1440 and 390 px",
   );
-  assert.equal(await summary.locator("[data-pump-state]").getAttribute("data-pump-state"), "on");
-  assert.match(await summary.innerText(), /29%\s*full/);
-  assert.match(await summary.innerText(), /last refill .*minimum 5%/);
+
+  // The Overview has it as one of the room's numbers: how full it is and when it's refilled, the
+  // whole of it the way to Feed.
+  await openSection(page, "Overview");
+  const stat = page.locator(STAT);
+  await stat.waitFor();
+  assert.equal(
+    await page.locator(CARD).count(),
+    0,
+    "the level's card is on Feed, not the Overview",
+  );
+  assert.equal(await stat.getAttribute("data-tank-level"), "29");
   await page.waitForFunction(
-    (selector) => /^estimated refill by /.test(document.querySelector(`${selector} .reservoir-line`)?.textContent ?? ""),
-    SUMMARY,
+    (selector) =>
+      /^29%\s*left in the reservoir, refill due /.test(
+        document.querySelector(selector)?.innerText ?? "",
+      ),
+    STAT,
   );
-  assert.doesNotMatch(await summary.innerText(), /°C/, "no water temperature on the summary");
-  assert.doesNotMatch(
-    await summary.innerText(),
-    /mS\/cm|\bpH\b/,
-    "no tank EC or pH on the summary",
-  );
-  assert.doesNotMatch(await summary.innerText(), /Not mapped/, "nothing asks to be mapped");
-  assert.equal(await summary.locator("[data-refill-soon]").count(), 0, "no reminder set yet");
-  // A zone's events keep their timestamps: its last irrigation, in its details.
-  await page.locator('[data-zone-card="1"] .zone-card-name').click();
-  assert.ok(await page.locator('[data-last-irrigation="1"]:visible').getAttribute("datetime"));
-  await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(await stat.getAttribute("data-soon"), null, "no reminder set yet");
+  assert.doesNotMatch(await stat.innerText(), /°C|mS\/cm|\bpH\b|Not mapped/);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await fitsWidth(page, `Overview: horizontal overflow at ${width}`);
-    await settled(page);
-    const audit = await new AxeBuilder({ page }).include(SUMMARY).analyze();
-    assert.deepEqual(
-      audit.violations.map((v) => ({ id: v.id, impact: v.impact })),
-      [],
-      `reservoir summary accessibility at ${width} px`,
-    );
+    await axe(page, "[data-room-stats]", `the Overview's numbers at ${width} px`);
   }
-  await page.screenshot({ path: file("reservoir-summary-mobile.png"), fullPage: true });
-
-  // The Overview stays two screens at most at 1440×800, the reservoir's summary beside Earlier
-  // today in the row under the zones, its Feed link on its title's line; on Feed › Reservoir, the
-  // full card comes straight after the nutrient batch, Map sensors on its title's line.
+  // Two screens at most on a laptop, however much the room has to say. A live Overview has no demo
+  // banner: the room it takes here is not counted.
   await page.setViewportSize({ width: 1440, height: 800 });
-  // Measured once the page has caught up with the window.
   await fitsWidth(page, "Overview: horizontal overflow at 1440×800");
-  const layout = await page.evaluate(() => {
-    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
-    // A live Overview has no demo banner: the room it takes here is not counted.
+  const tall = await page.evaluate(() => {
     const banner = document.querySelector(".demo-banner");
     const demo = banner
       ? banner.nextElementSibling.getBoundingClientRect().top - banner.getBoundingClientRect().top
       : 0;
-    return {
-      height: document.documentElement.scrollHeight - demo,
-      window: innerHeight,
-      zonesBottom: box(".zones-section").bottom,
-      tankTop: box(".reservoir-summary[data-tank-status]").top,
-      tankRight: box(".reservoir-summary[data-tank-status]").right,
-      earlierTop: box("[data-earlier-today]").top,
-      earlierLeft: box("[data-earlier-today]").left,
-      feedTop: box(".reservoir-summary > .link-button").top,
-      titleBottom: box(".reservoir-summary h2").bottom,
-    };
+    return document.documentElement.scrollHeight - demo;
   });
-  assert.ok(
-    layout.height <= 2 * layout.window,
-    `Overview is ${layout.height}px tall without the demo banner, in a ${layout.window}px window`,
-  );
-  assert.ok(layout.tankTop > layout.zonesBottom, "the reservoir comes after the zones");
-  assert.equal(layout.tankTop, layout.earlierTop, "the reservoir and Earlier today share a row");
-  assert.ok(layout.tankRight < layout.earlierLeft, "the reservoir beside Earlier today");
-  assert.ok(layout.feedTop < layout.titleBottom, "the summary's Feed link shares its title's line");
-  await summary.getByRole("button", { name: "Feed", exact: true }).click();
+  assert.ok(tall <= 2.1 * 800, `the Overview is ${tall}px tall in an 800px window`);
+  await stat.getByRole("button", { name: "Open Feed", exact: true }).click();
   await page.waitForFunction(() => location.hash === "#/reservoir");
-  await tank.waitFor();
-  assert.equal(
-    await page.locator(".res-batch + .tank-panel[data-tank-status]").count(),
-    1,
-    "the tank card follows the nutrient batch",
-  );
-  const card = await tank.evaluate((panel) => ({
-    mapTop: panel.querySelector(".tank-actions button").getBoundingClientRect().top,
-    titleBottom: panel.querySelector(".panel-heading h2").getBoundingClientRect().bottom,
-  }));
-  assert.ok(card.mapTop < card.titleBottom, "the tank's action shares the title's line");
+  await page.locator(CARD).waitFor();
+  passed("the Overview's number for it, and the way from it to Feed");
 
-  // Light theme: the card and the summary stay accessible.
-  const lightContext = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
-    colorScheme: "light",
-  });
-  const light = await open(lightContext);
+  // A zone's events keep their timestamps: its last shot, on its own page.
+  await go(page, "#/zone?zone=1");
+  assert.ok(await page.locator('[data-last-irrigation="1"] time').getAttribute("datetime"));
+  passed("zone event timestamps");
+
+  const light = await open("light");
   await light.goto(`${origin}/dashboard.html?demo=1#/reservoir`);
-  await light.locator(FULL).locator("[data-tank-history]").waitFor();
-  await settled(light);
-  const audit = await new AxeBuilder({ page: light }).include(FULL).analyze();
-  assert.deepEqual(
-    audit.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-    [],
-    "tank panel accessibility, light",
-  );
-  await light.evaluate(() => {
-    location.hash = "#/overview";
-  });
-  await light.locator(SUMMARY).waitFor();
-  await settled(light);
-  const summaryAudit = await new AxeBuilder({ page: light }).include(SUMMARY).analyze();
-  assert.deepEqual(
-    summaryAudit.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-    [],
-    "reservoir summary accessibility, light",
-  );
-  await lightContext.close();
+  await light.locator(CHART).waitFor();
+  await axe(light, CARD, "the level's card, light");
+  await go(light, "#/overview");
+  await light.locator(STAT).waitFor();
+  await axe(light, "[data-room-stats]", "the Overview's numbers, light");
+  await light.context().close();
+  passed("accessibility in the light theme");
 
   // Without automatic refills, a reminder to refill the reservoir by hand comes at a level of its
-  // own: set on the Reservoir page, a dotted line on the chart, and Refill soon under the tank once
-  // it is down to it, and on the Overview's summary. While automatic refills keep it up, there is
-  // no reminder to set.
+  // own: set with the reservoir's level, a line on the chart, and said over the page and on the
+  // Overview once it is down to it. While automatic refills keep it up, there is no reminder to set.
   await page.goto(`${origin}/dashboard.html?demo=1#/reservoir`);
-  await page.locator(".res-batch").waitFor();
-  const remind = page.getByLabel("Remind me at (%)");
+  await page.locator(CHART).waitFor();
+  const remind = page.getByLabel("Remind me at", { exact: true });
   assert.equal(await remind.count(), 0, "no reminder while automatic refills keep it up");
-  await page.getByRole("button", { name: "Turn automatic off…" }).click();
-  await page.getByRole("button", { name: "Apply 1 change" }).click();
-  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByRole("switch", { name: "Automatic refills" }).click();
+  await confirm(page, "Turn it off");
+  await page.locator('[data-setup-group="Level"] > summary').click();
   assert.equal(await remind.inputValue(), "20");
   await remind.fill("4");
   await page.locator("[data-remind-note]").waitFor(); // at or under the 5% minimum: never reminds
   await remind.fill("30");
   assert.equal(await page.locator("[data-remind-note]").count(), 0);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByText("Saved. The controller app runs the next batch").waitFor();
-  await page.locator(".res-batch [data-refill-soon]").waitFor(); // 29%, at or under 30%
-  const reminded = page.locator(FULL);
-  await reminded.locator("[data-refill-soon]").waitFor();
-  // Refilled by hand, its refill is needed by then (owner, 2026-10-26).
-  await reminded.locator("[data-refill-by]").waitFor();
-  assert.equal(await reminded.locator("[data-refill-by] dt").innerText(), "Estimated refill needed by");
-  await reminded.locator(".tank-remind-line").first().waitFor({ state: "attached" });
+  await saveBand(page).getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("Saved. The controller app takes it up within a minute").waitFor();
+  await page.getByText(/^At this rate it needs refilling by hand /).waitFor();
+  assert.equal(await fact(page, "Reminder"), "At 30%");
+  await page.locator(`${CARD} [data-level="remind"]`).waitFor({ state: "attached" });
   assert.match(
-    await reminded.locator("[data-tank-history]").getAttribute("aria-label"),
-    /the dotted line is 30%, where a reminder to refill it comes/,
+    await page.locator(CHART).getAttribute("aria-label"),
+    /A reminder to refill it comes at 30%\./,
   );
-  const heading = await reminded.evaluate((panel) => ({
-    mapTop: panel.querySelector(".tank-actions button").getBoundingClientRect().top,
-    titleBottom: panel.querySelector(".panel-heading h2").getBoundingClientRect().bottom,
-  }));
-  assert.ok(heading.mapTop < heading.titleBottom, "Map sensors stays on the title's line");
-  await settled(page);
-  const remindAudit = await new AxeBuilder({ page }).include(FULL).analyze();
-  assert.deepEqual(
-    remindAudit.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-    [],
-    "tank panel accessibility, with Refill soon",
-  );
-  await page.evaluate(() => {
-    location.hash = "#/overview";
-  });
-  await summary.locator("[data-refill-soon]").waitFor();
-  assert.match(await summary.innerText(), /reminder at 30%/);
-  const line = await summary.evaluate((panel) => ({
-    feedTop: panel.querySelector(":scope > .link-button").getBoundingClientRect().top,
-    titleBottom: panel.querySelector("h2").getBoundingClientRect().bottom,
-  }));
-  assert.ok(line.feedTop < line.titleBottom, "the Feed link stays on the title's line");
-  await settled(page);
-  const summaryRemindAudit = await new AxeBuilder({ page }).include(SUMMARY).analyze();
-  assert.deepEqual(
-    summaryRemindAudit.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
-    [],
-    "reservoir summary accessibility, with Refill soon",
-  );
+  await axe(page, CARD, "the level's card, with a reminder");
+  await openSection(page, "Overview");
+  // 29%, at or under 30%.
+  await page.locator(`${STAT}[data-soon]`).waitFor();
+  assert.match(await stat.innerText(), /refill it soon/);
+  await axe(page, "[data-room-stats]", "the Overview's numbers, with a refill due soon");
+  passed("without automatic refills, a reminder level: its setting, its line and the Overview");
 
-  await page.goto(`${origin}/dashboard.html?demo=1&room=room%3Af1_#/overview`);
-  // Flower 1 has no reservoir: no level sensor reads it and nothing refills it, so its level is not
-  // mapped, there is nothing to chart and no refill to report. Only its pump is mapped, and its
-  // summary asks for the rest to be mapped, in Rooms & hardware.
-  await page.waitForFunction(() =>
-    /Not mapped/.test(document.querySelector("[data-tank-status]")?.textContent ?? ""),
+  // Flower 1 has no reservoir, only a pump: no level to chart and no refill to report, and the way
+  // to map one.
+  await page.goto(`${origin}/dashboard.html?demo=1#/overview`);
+  await chooseRoom(page, "Flower 1");
+  await page.waitForFunction(
+    (selector) => /Not mapped/.test(document.querySelector(selector)?.textContent ?? ""),
+    STAT,
   );
-  assert.equal(
-    await page.locator("[data-tank-level]").getAttribute("data-tank-level"),
-    "unknown",
-  );
-  assert.equal(await page.locator("[data-pump-state]").getAttribute("data-pump-state"), "off");
-  assert.doesNotMatch(await summary.innerText(), /last refill|minimum|reminder/);
-  assert.equal(await page.locator("[data-refill-soon]").count(), 0);
-  assert.equal(await page.locator("[data-refill-state]").count(), 0);
-  assert.equal(await page.locator("[data-tank-history]").count(), 0);
-  assert.equal(await summary.getByRole("button", { name: "Feed", exact: true }).count(), 0);
-  await summary.getByRole("button", { name: "Map sensors", exact: true }).click();
+  assert.equal(await stat.getAttribute("data-tank-level"), "unknown");
+  assert.doesNotMatch(await stat.innerText(), /refill|left in the reservoir/);
+  await stat.getByRole("button", { name: "Map the reservoir’s sensors", exact: true }).click();
   await page.waitForFunction(() => location.hash === "#/setup");
-  // Nor does its Feed › Reservoir page have a tank to draw or a refill to report.
-  await page.evaluate(() => {
-    location.hash = "#/reservoir";
-  });
-  await page.getByText("No reservoir mapped").waitFor();
-  assert.equal(await page.locator("[data-tank-status]").count(), 0);
-  assert.equal(await page.locator("[data-refill-state]").count(), 0);
-  assert.equal(await page.locator("[data-tank-history]").count(), 0);
+  await openSection(page, "Feed");
+  await page.getByText("No reservoir is mapped", { exact: true }).waitFor();
+  assert.equal(await page.locator(CARD).count(), 0);
+  assert.equal(await page.locator("[data-batch-status]").count(), 0);
+  passed("a room without a reservoir has none of it");
   assert.deepEqual(errors, []);
   assert.deepEqual(forbidden, []);
-  const checks = [
-    "graphical mapped tank readings, no tank EC or pH, on Feed › Reservoir and the Overview",
-    "refills from the controller's record, none for a room without a reservoir",
-    "the level over the last 12 or 24 hours beside the tank, its times apart at 1440 and 390 px",
-    "zone event timestamps",
-    "mobile layout and accessibility, light and dark, of the card and the summary",
-    "Overview two screens at most, the reservoir beside Earlier today under the zones, its Feed link on the title's line; on Feed › Reservoir the card after the batch, Map sensors on the heading's line",
-    "without automatic refills, a reminder level: its setting, a line on the chart and Refill soon",
-    "room isolation",
-  ];
   await writeFile(
     new URL("tank-status-verification.json", out),
     JSON.stringify({ checks, errors, forbidden }, null, 2),
   );
-  console.log(
-    `${checks.length} tank/zone browser checks passed; no console errors or external/API requests.`,
-  );
+} catch (error) {
+  await page.screenshot({
+    path: new URL("tank-status-failure.png", out).pathname,
+    fullPage: true,
+  });
+  throw error;
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

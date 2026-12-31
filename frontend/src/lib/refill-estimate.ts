@@ -80,11 +80,14 @@ export function refillEstimate(
   return { at: Infinity, perDay, reason: null };
 }
 
+/** The hour nearest a time: an estimate is no closer than that. */
+export const nearestHour = (at: number) => Math.round(at / 3_600_000) * 3_600_000;
+
 /** "today, around 4:00 pm", "tomorrow, around 9:00 am", "Thu, around 9:00 am", "Mon 3 Nov", in the
  * browser's own words for days and times. */
 export function refillByWords(at: number, now: number): string {
   if (at === Infinity) return "more than 30 days away";
-  const hour = new Date(Math.round(at / 3_600_000) * 3_600_000);
+  const hour = new Date(nearestHour(at));
   const time = hour.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const days = Math.round(
     (new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY_MS,

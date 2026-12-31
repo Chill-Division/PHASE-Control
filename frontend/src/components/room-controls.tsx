@@ -1,6 +1,6 @@
 import { RelearnPeak } from "@/components/relearn-peak";
-import { useState } from "react";
-import { Droplets, Layers, Power, Ruler, Sparkles } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Power } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ReviewDialog, Status } from "@/components/dashboard";
@@ -14,7 +14,8 @@ import {
   type AutoSetpointStatus,
 } from "@/lib/auto-setpoints";
 import { setupWait } from "@/lib/model";
-import type { Controller } from "@/lib/types";
+import type { Controller, Zone } from "@/lib/types";
+import { typeset } from "@/lib/utils";
 import "./room-controls.css";
 
 const writable = (controller: Controller, entityId: string | null) =>
@@ -55,6 +56,7 @@ export function RoomPower({
         onOpenChange={setReview}
         controller={controller}
         title={on ? `Switch ${name} off?` : `Switch ${name} on?`}
+        action={on ? "Switch it off" : "Switch it on"}
         items={[
           {
             change: { entityId: room.roomActiveEntity, value: !on },
@@ -73,9 +75,15 @@ export function RoomPower({
   );
 }
 
-/** The room's watering switch, its engine switch. Off, the controller opens no valve in the room
- * but keeps reading the probes and following the phases. Hidden without an engine switch. */
-export function WateringPower({ controller }: { controller: Controller }) {
+/** The button for the room's watering switch, its engine switch. Off, the controller opens no valve in
+ * the room but keeps reading the probes and following the phases. Hidden without an engine switch. */
+export function WateringSwitch({
+  controller,
+  variant = "outline",
+}: {
+  controller: Controller;
+  variant?: "outline" | "light" | "on-band";
+}) {
   const [review, setReview] = useState(false);
   const { engine, room } = controller.room;
   if (!engine.entityId) return null;
@@ -85,31 +93,20 @@ export function WateringPower({ controller }: { controller: Controller }) {
   const wait = on ? null : setupWait(controller.states, room);
   return (
     <>
-      <div className="room-power" role="group" aria-label={`${room.name} watering`}>
-        <Status
-          enabled={on}
-          label={on === true ? "Watering on" : on === false ? "Watering off" : undefined}
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!writable(controller, engine.entityId) || !!wait}
-          onClick={() => setReview(true)}
-        >
-          <Droplets size={15} />
-          {on ? "Switch watering off…" : "Switch watering on…"}
-        </Button>
-        {wait && (
-          <small className="muted" data-waits>
-            Waits for the controller to take on the saved setup change: {wait}.
-          </small>
-        )}
-      </div>
+      <Button
+        variant={variant}
+        disabled={!writable(controller, engine.entityId) || !!wait}
+        title={wait ? `Waits for the controller to take on the saved change: ${wait}.` : undefined}
+        onClick={() => setReview(true)}
+      >
+        {on ? "Switch watering off…" : "Switch watering on…"}
+      </Button>
       <ReviewDialog
         open={review}
         onOpenChange={setReview}
         controller={controller}
-        title="Review watering"
+        title={on ? `Switch ${room.name}’s watering off?` : `Switch ${room.name}’s watering on?`}
+        action={on ? "Switch it off" : "Switch it on"}
         items={[
           {
             change: { entityId: engine.entityId, value: !on },
@@ -120,7 +117,7 @@ export function WateringPower({ controller }: { controller: Controller }) {
         ]}
         note={
           on
-            ? "Off, the controller opens no valve in this room and stops a running shot within a few seconds. A refill under way stops too, and none starts. It keeps reading the probes and following the phases. It is not an emergency stop. Use the installation's physical shut-off for that."
+            ? "Off, the controller opens no valve in this room and stops a running shot within a few seconds. A refill under way stops too, and none starts. It keeps reading the probes and following the phases. It is not an emergency stop. Use the installation’s physical shut-off for that."
             : "On, the controller waters this room by its targets again."
         }
       />
@@ -163,7 +160,8 @@ export function AllZonesSwitch({ controller }: { controller: Controller }) {
         open={review}
         onOpenChange={setReview}
         controller={controller}
-        title={opened.enable ? "Switch every zone on" : "Pause every zone"}
+        title={opened.enable ? "Switch every zone on?" : "Pause every zone?"}
+        action={opened.enable ? "Switch them on" : "Pause them"}
         items={opened.items}
         note={
           opened.enable
@@ -177,13 +175,7 @@ export function AllZonesSwitch({ controller }: { controller: Controller }) {
 
 /** Calm, page-independent reminder that the selected room is off, with its switch unless the
  * page has one of its own (the Overview's heading). */
-export function RoomOffBanner({
-  controller,
-  switchable = true,
-}: {
-  controller: Controller;
-  switchable?: boolean;
-}) {
+export function RoomOffBanner({ controller }: { controller: Controller }) {
   if (!controller.roomId || controller.room.roomActive) return null;
   return (
     <div className="room-off-banner" role="status">
@@ -192,173 +184,162 @@ export function RoomOffBanner({
         <strong>Room off. No irrigation, no alerts.</strong>
         <p>
           Nothing is growing in {controller.room.room.name}. Readings are still shown, but the
-          controller won't water this room or refill its reservoir. Only a hardware hold (CS-301)
+          controller won’t water this room or refill its reservoir. Only a hardware hold (CS-301)
           still shows.
         </p>
       </div>
-      {switchable && <RoomPower controller={controller} showStatus={false} />}
+      <RoomPower controller={controller} />
     </div>
   );
 }
 
-/** Room-level Auto setpoints On/Off. Hidden when the controller has no such switch. */
-export function AutoSetpointsControl({ controller }: { controller: Controller }) {
+/** One thing the controller works out for the room, on or off: what it does, and its switch, which
+ * reviews the change before it applies. Hidden when the controller has no such switch. */
+export function RoomSwitch({
+  controller,
+  entityId,
+  enabled,
+  name,
+  children,
+  note,
+  after,
+}: {
+  controller: Controller;
+  entityId: string | null;
+  enabled: boolean | null;
+  /** "Auto setpoints". */
+  name: string;
+  children: ReactNode;
+  /** What switching it does, for the review: [off to on, on to off]. */
+  note: [string, string];
+  /** Under it, while it is on: what it has worked out. */
+  after?: ReactNode;
+}) {
   const [review, setReview] = useState(false);
-  const { entityId, enabled } = controller.room.autoSetpoints;
+  // The review keeps what it was opened with: its own write moves the switch under it.
+  const [on, setOn] = useState(false);
   if (!entityId) return null;
-  const name = controller.room.room.name;
+  const room = controller.room.room.name;
+  // "EC stacking" keeps its capitals; "Auto setpoints" loses its one in a sentence.
+  const lower = name.charAt(0) === "A" ? name.charAt(0).toLowerCase() + name.slice(1) : name;
   return (
-    <>
-      <div className="room-power" role="group" aria-label={`${name} auto setpoints`}>
-        <Status
-          enabled={enabled === true ? true : null}
-          label={
-            enabled === true
-              ? "Auto setpoints on"
-              : enabled === false
-                ? "Auto setpoints off"
-                : "Auto setpoints unavailable"
-          }
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!writable(controller, entityId)}
-          onClick={() => setReview(true)}
-        >
-          <Sparkles size={15} />
-          {enabled ? "Turn auto off…" : "Turn auto on…"}
-        </Button>
+    <li className="room-switch" data-room-switch={name}>
+      <div>
+        <h3>{name}</h3>
+        <p>{children}</p>
       </div>
+      <button
+        type="button"
+        role="switch"
+        className="switch"
+        aria-checked={enabled === true}
+        aria-label={`${name} in ${room}`}
+        title={enabled === null ? "Unavailable in Home Assistant now" : undefined}
+        disabled={!writable(controller, entityId)}
+        onClick={() => {
+          setOn(enabled === true);
+          setReview(true);
+        }}
+      >
+        <span className="switch-thumb" aria-hidden="true" />
+      </button>
+      {after}
       <ReviewDialog
         open={review}
         onOpenChange={setReview}
         controller={controller}
-        title={enabled ? "Turn auto setpoints off?" : "Turn auto setpoints on?"}
+        title={on ? `Turn ${lower} off?` : `Turn ${lower} on?`}
+        action={on ? "Turn it off" : "Turn it on"}
         items={[
           {
-            change: { entityId, value: !enabled },
-            label: `${name} auto setpoints`,
-            before: enabled ? "On" : "Off",
-            after: enabled ? "Off" : "On",
+            change: { entityId, value: !on },
+            label: `${room} ${lower}`,
+            before: on ? "On" : "Off",
+            after: on ? "Off" : "On",
           },
         ]}
-        note={
-          enabled
-            ? "The engine still fires every shot. The targets Auto setpoints manages keep their current values until you change them."
-            : "The engine still fires every shot. Each zone's peak target, Full saturation and maintenance trigger (marked Auto) follow what its probe shows, and can't be changed by hand until it is turned off again. It can also raise a zone's P1 EC target, up to its P2 EC target, so a ramp that has stopped taking water can hand over to P2. It pauses while a schedule runs."
-        }
+        note={note[on ? 1 : 0]}
       />
-    </>
+    </li>
   );
 }
 
-/** Room-level EC stacking On/Off: in P2 the controller moves each zone's maintenance trigger to
- * steer its settled substrate EC toward the zone's P2 EC target. Hidden without the switch. */
-export function EcStackingControl({ controller }: { controller: Controller }) {
-  const [review, setReview] = useState(false);
-  const { entityId, enabled } = controller.room.ecStacking;
-  if (!entityId) return null;
-  const name = controller.room.room.name;
+/** What the controller works out for itself in the room, each with its switch: Auto setpoints, with
+ * what it has learned about each zone on show, EC stacking and EC shot sizing. On 2 Nov 2026 a grow's
+ * probes read bulk EC, about 0.6 against a target of 5, and every shot set to 5% went in at 2.5%, so
+ * sizing by EC can be turned off. */
+export function RoomSwitches({
+  controller,
+  zones,
+}: {
+  controller: Controller;
+  /** The zones whose learning is shown: the one on show, or all of them. */
+  zones: Zone[];
+}) {
+  const { autoSetpoints, ecStacking, ecShotSizing } = controller.room;
+  const learned = zones.filter((zone) => zone.auto);
+  if (!autoSetpoints.entityId && !ecStacking.entityId && !ecShotSizing.entityId && !learned.length)
+    return null;
   return (
-    <>
-      <div className="room-power" role="group" aria-label={`${name} EC stacking`}>
-        <Status
-          enabled={enabled === true ? true : null}
-          label={
-            enabled === true
-              ? "EC stacking on"
-              : enabled === false
-                ? "EC stacking off"
-                : "EC stacking unavailable"
-          }
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!writable(controller, entityId)}
-          onClick={() => setReview(true)}
-        >
-          <Layers size={15} />
-          {enabled ? "Turn EC stacking off…" : "Turn EC stacking on…"}
-        </Button>
+    <section className="sec" aria-labelledby="room-switches-title">
+      <div className="sec-head">
+        <h2 id="room-switches-title">What the controller works out for itself</h2>
       </div>
-      <ReviewDialog
-        open={review}
-        onOpenChange={setReview}
-        controller={controller}
-        title={enabled ? "Turn EC stacking off?" : "Turn EC stacking on?"}
-        items={[
-          {
-            change: { entityId, value: !enabled },
-            label: `${name} EC stacking`,
-            before: enabled ? "On" : "Off",
-            after: enabled ? "Off" : "On",
-          },
-        ]}
-        note={
-          enabled
-            ? "No new moves. A move already made today stays until lights-on, when each zone's maintenance trigger is back where it is set."
-            : "In P2 the controller sets each zone's maintenance trigger 1 point lower while its settled substrate EC is under 90% of its P2 EC target, so less water lets EC build, and 1 point higher while it is over 110%, so more water dilutes it. From 90% to 110% the trigger is as set. It moves 1 point at a time, at most every 30 minutes, and each grow-day starts from the trigger as set."
-        }
-      />
-    </>
-  );
-}
-
-/** Room-level EC shot sizing On/Off. On, the controller sizes ramp and maintenance shots by
- * root-zone EC against the phase's EC target, though a ramp relearning its peak goes in as set. Off,
- * they go in as set. Owner, 2 Nov 2026: a grow's probes
- * read bulk EC, about 0.6 against a target of 5, and every shot set to 5% went in at 2.5%. Hidden
- * without the switch. */
-export function EcShotSizingControl({ controller }: { controller: Controller }) {
-  const [review, setReview] = useState(false);
-  const { entityId, enabled } = controller.room.ecShotSizing;
-  if (!entityId) return null;
-  const name = controller.room.room.name;
-  return (
-    <>
-      <div className="room-power" role="group" aria-label={`${name} EC shot sizing`}>
-        <Status
-          enabled={enabled === true ? true : null}
-          label={
-            enabled === true
-              ? "EC shot sizing on"
-              : enabled === false
-                ? "EC shot sizing off"
-                : "EC shot sizing unavailable"
-          }
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!writable(controller, entityId)}
-          onClick={() => setReview(true)}
-        >
-          <Ruler size={15} />
-          {enabled ? "Turn EC shot sizing off…" : "Turn EC shot sizing on…"}
-        </Button>
+      <div className="card flush">
+        <ul className="rows room-switches">
+          <RoomSwitch
+            controller={controller}
+            {...autoSetpoints}
+            name="Auto setpoints"
+            note={[
+              "The engine still fires every shot. Each zone’s peak target, Full saturation and maintenance trigger (marked Auto) follow what its probe shows, and can’t be changed by hand until it is turned off again. It can also raise a zone’s P1 EC target, up to its P2 EC target, so a ramp that has stopped taking water can hand over to P2. It pauses while a schedule runs.",
+              "The engine still fires every shot. The targets Auto setpoints manages keep their current values until you change them.",
+            ]}
+            after={
+              learned.length > 0 && (
+                <div className="auto-zones">
+                  {learned.map((zone) => (
+                    <AutoZoneChip
+                      key={zone.id}
+                      status={zone.auto!}
+                      name={zones.length > 1 ? zone.name : undefined}
+                      relearn={{ controller, zoneId: zone.id, zoneName: zone.name }}
+                    />
+                  ))}
+                </div>
+              )
+            }
+          >
+            Learns how full each zone really gets, and keeps its peak and trigger within reach. Turn
+            it off to set those two yourself.
+          </RoomSwitch>
+          <RoomSwitch
+            controller={controller}
+            {...ecStacking}
+            name="EC stacking"
+            note={[
+              "In P2 the controller sets each zone’s maintenance trigger 1 point lower while its settled substrate EC is under 90% of its P2 EC target, so less water lets EC build, and 1 point higher while it is over 110%, so more water dilutes it. From 90% to 110% the trigger is as set. It moves 1 point at a time, at most every 30 minutes, and each grow-day starts from the trigger as set.",
+              "No new moves. A move already made today stays until lights-on, when each zone’s maintenance trigger is back where it is set.",
+            ]}
+          >
+            Moves the maintenance trigger a point at a time during P2, to bring root-zone EC to its
+            target.
+          </RoomSwitch>
+          <RoomSwitch
+            controller={controller}
+            {...ecShotSizing}
+            name="EC shot sizing"
+            note={[
+              "The controller sizes ramp and maintenance shots by the root-zone EC against the phase’s EC target: halved under half of it, 70% under 0.8 times it, 1.2 times over it, 1.5 times over 1.2 times it, and doubled over 1.5 times it, to dilute. Each shot size on Today says what it goes in at. A ramp relearning its peak (Relearn peak) goes in at full size, as set, either way.",
+              "Ramp and maintenance shots go in at the size they are set to, whatever the root-zone EC reads. For probes whose EC reads far from the substrate’s, such as bulk EC against pore-water targets. The EC flushes, dilution shots and the ramp’s EC check carry on.",
+            ]}
+          >
+            Makes shots smaller while EC reads well under its target, and bigger while it reads
+            over.
+          </RoomSwitch>
+        </ul>
       </div>
-      <ReviewDialog
-        open={review}
-        onOpenChange={setReview}
-        controller={controller}
-        title={enabled ? "Turn EC shot sizing off?" : "Turn EC shot sizing on?"}
-        items={[
-          {
-            change: { entityId, value: !enabled },
-            label: `${name} EC shot sizing`,
-            before: enabled ? "On" : "Off",
-            after: enabled ? "Off" : "On",
-          },
-        ]}
-        note={
-          enabled
-            ? "Ramp and maintenance shots go in at the size they are set to, whatever the root-zone EC reads. For probes whose EC reads far from the substrate's, such as bulk EC against pore-water targets. The EC flushes, dilution shots and the ramp's EC check carry on."
-            : "The controller sizes ramp and maintenance shots by the root-zone EC against the phase's EC target: halved under half of it, 70% under 0.8 times it, 1.2 times over it, 1.5 times over 1.2 times it, and doubled over 1.5 times it, to dilute. Each shot size on Today says what it goes in at. A ramp relearning its peak (Relearn peak) goes in at full size, as set, either way."
-        }
-      />
-    </>
+    </section>
   );
 }
 
@@ -385,9 +366,10 @@ export function AutoZoneChip({
     reason = autoFrozenReason(status);
   return (
     <div className="auto-chip" data-auto-state={status.state} title={autoStatusText(status)}>
-      <Badge variant="outline" className={STATE_CLASS[status.state]}>
+      <Badge className={STATE_CLASS[status.state]}>
         <span className="status-dot" />
-        {name ? `${name} · ` : ""}Auto · {autoStateLabel(status.state)}
+        {name ? `${name}: ` : ""}
+        {autoStateLabel(status.state)}
       </Badge>
       {reason && (
         <span>
@@ -404,7 +386,7 @@ export function AutoZoneChip({
       </span>
       {status.state === "tracking" && status.drybackNote && (
         <span>
-          Tonight <b>{status.drybackNote}</b>
+          Tonight <b>{typeset(status.drybackNote)}</b>
         </span>
       )}
     </div>
@@ -412,9 +394,8 @@ export function AutoZoneChip({
 }
 export function AutoBadge() {
   return (
-    <Badge variant="outline" className="auto-badge" title="Managed by auto setpoints">
-      <Sparkles aria-hidden="true" />
+    <span className="badge" title="Managed by Auto setpoints">
       Auto
-    </Badge>
+    </span>
   );
 }

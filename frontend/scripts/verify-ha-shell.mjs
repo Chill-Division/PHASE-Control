@@ -6,7 +6,10 @@ import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { fitsWidth } from "./fits-width.mjs";
-const html = await readFile(new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url));
+import { openTab } from "./shell.mjs";
+const html = await readFile(
+  new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url),
+);
 const panelJs = await readFile(
   new URL("../../custom_components/crop_steering/www/panel.js", import.meta.url),
 );
@@ -51,49 +54,44 @@ try {
   await page.goto(origin + "/crop-steering");
   const frame = page.frameLocator("crop-steering-panel iframe");
   // The panel's element holds the dashboard in a frame filling the panel: no title bar above it.
-  // The Overview's heading is the room's name.
-  const heading = frame.getByRole("heading", { name: "Flower 2", exact: true, level: 1 });
+  // The Overview's heading says what the room is doing.
+  const heading = frame.getByRole("heading", { name: /^Flower 2 /, level: 1 });
   await heading.waitFor();
   const box = await page.locator("crop-steering-panel iframe").boundingBox();
   assert.ok(box.y === 0 && box.height === 1000 && box.width === 1440, JSON.stringify(box));
-  // Home Assistant's menu opens from the foot of the dashboard's rail, under Settings and Help, and
-  // only there: nothing else on the page is a second button for it.
-  const rail = frame.locator("nav.app-rail");
-  const haButton = rail.getByRole("button", { name: "Home Assistant", exact: true });
+  // Home Assistant's menu opens from the start of the dashboard's top bar, before its name, where
+  // Home Assistant has its own, and only there: nothing else on the page is a second button for it.
+  const haButton = frame.getByRole("button", { name: "Home Assistant’s menu", exact: true });
   assert.equal(await frame.getByRole("button", { name: /Home Assistant/ }).count(), 1);
-  assert.equal(await haButton.count(), 1);
-  assert.equal((await rail.locator("button").last().innerText()).trim(), "Home Assistant");
-  const help = await rail.getByRole("button", { name: "Help", exact: true }).boundingBox();
-  const foot = await haButton.boundingBox();
-  assert.ok(foot.y >= help.y + help.height, `Home Assistant ${foot.y}, Help ${help.y}`);
+  const beforeTheName = async (size) => {
+    const menu = await haButton.boundingBox();
+    const brand = await frame.locator(".app-bar .app-brand").boundingBox();
+    assert.ok(menu.x + menu.width <= brand.x, `${size}: ${JSON.stringify({ menu, brand })}`);
+    assert.ok(menu.y >= 0 && menu.y + menu.height <= brand.y + brand.height + 8, size);
+    return menu;
+  };
+  await beforeTheName("desktop");
   await haButton.click();
   assert.equal(
     await page.evaluate(() => document.querySelector("home-assistant").hass.kioskMode),
     true,
   );
   assert.ok(await page.evaluate(() => events.some((e) => e[0] === "menu")));
-  // A phone has no rail: the menu is at the top left, as Home Assistant has its own on a phone, in
-  // the row with the rooms, and nowhere else (not on More).
+  // On a phone it is at the top left, as Home Assistant has its own on one, and nowhere else (not on
+  // More).
   await page.setViewportSize({ width: 390, height: 844 });
-  await haButton.waitFor({ state: "hidden" });
-  const phoneButton = frame.getByRole("button", { name: "Home Assistant’s menu", exact: true });
+  await frame.locator("nav.phone-tabs").waitFor();
   assert.equal(await frame.getByRole("button", { name: /Home Assistant/ }).count(), 1);
-  const corner = await phoneButton.boundingBox();
-  const chip = await frame.getByRole("button", { name: /^Flower 2/ }).first().boundingBox();
+  const corner = await beforeTheName("phone");
   assert.ok(corner.x < 24 && corner.y < 24, `the button is at ${corner.x},${corner.y}`);
-  assert.ok(chip.x >= corner.x + corner.width && Math.abs(chip.y - corner.y) < 2, JSON.stringify(chip));
-  await phoneButton.click();
+  await haButton.click();
   assert.equal(await page.evaluate(() => events.filter((e) => e[0] === "menu").length), 2);
-  await frame.locator("nav.phone-tabs").getByRole("button", { name: "More", exact: true }).click();
+  await openTab(frame, "More");
   await frame.getByRole("button", { name: /^Take the tour/ }).waitFor();
-  // More's rows no longer include one for it: the top left's button is the only one.
-  assert.equal(await frame.getByRole("button", { name: /^Home Assistant’s menu/ }).count(), 1);
+  assert.equal(await haButton.count(), 1);
   const panel = await page.locator("crop-steering-panel iframe").elementHandle();
   await fitsWidth(await panel.contentFrame(), "More has horizontal overflow at 390 px");
-  await frame
-    .locator("nav.phone-tabs")
-    .getByRole("button", { name: "Overview", exact: true })
-    .click();
+  await openTab(frame, "Overview");
   await heading.waitFor();
   await fitsWidth(await panel.contentFrame(), "the Overview has horizontal overflow at 390 px");
   await page.evaluate(() => {
@@ -105,12 +103,8 @@ try {
     false,
   );
   await page.goto(origin + "/crop-steering?existing=1");
-  // The rail's button comes once the dashboard has reached Home Assistant (the rail is hidden on a
-  // phone, but there all the same).
-  await frame
-    .locator("nav.app-rail button", { hasText: "Home Assistant" })
-    .first()
-    .waitFor({ state: "attached" });
+  // The menu's button comes once the dashboard has reached Home Assistant.
+  await haButton.waitFor();
   await page.evaluate(() => {
     history.pushState({}, "", "/lovelace");
     dispatchEvent(new Event("location-changed"));
@@ -120,10 +114,10 @@ try {
     true,
   );
   await page.goto(origin + "/dashboard.html?demo=1");
-  await page.getByRole("heading", { name: "Flower 2", exact: true, level: 1 }).waitFor();
-  // On its own, the dashboard has no way to Home Assistant's menu: not on the rail, not on More.
-  assert.equal(await page.locator("nav.app-rail button", { hasText: "Home Assistant" }).count(), 0);
-  await page.locator("nav.phone-tabs").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("heading", { name: /^Flower 2 /, level: 1 }).waitFor();
+  // On its own, the dashboard has no way to Home Assistant's menu: not in the top bar, not on More.
+  assert.equal(await page.getByRole("button", { name: /Home Assistant’s menu/ }).count(), 0);
+  await openTab(page, "More");
   await page.getByRole("button", { name: /^Take the tour/ }).waitFor();
   assert.equal(await page.getByRole("button", { name: /Home Assistant’s menu/ }).count(), 0);
   assert.deepEqual(errors, []);
@@ -136,7 +130,7 @@ try {
         checks: [
           "the custom panel's element holds the dashboard, filling the panel",
           "temporary kiosk enabled",
-          "desktop/mobile recovery button: the rail's foot, and the top left on a phone",
+          "desktop/mobile recovery button: before the dashboard's name in its top bar",
           "leaving restores previous state",
           "preexisting kiosk preserved",
           "standalone unchanged",

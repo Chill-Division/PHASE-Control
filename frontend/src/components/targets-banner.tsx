@@ -1,24 +1,8 @@
-import { CalendarRange, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolve } from "@/lib/model";
-import {
-  HELD_NOTE,
-  TAKES_OVER_ONCE,
-  todayMeaning,
-  type ScheduleStatus,
-} from "@/lib/schedule-words";
+import { todayMeaning, type ScheduleStatus } from "@/lib/schedule-words";
 import type { Controller } from "@/lib/types";
 import "./targets-banner.css";
-
-/** What each state of the schedule means for the room, said on the Schedule itself. */
-const SCHEDULE_NOTES: Record<ScheduleStatus, string> = {
-  manual: "This schedule isn’t armed. The room runs on Today’s targets.",
-  draft: "This schedule isn’t armed. The room runs on Today’s targets.",
-  armed: `Armed. It takes over from Today’s targets at the next lights-on, ${TAKES_OVER_ONCE}.`,
-  active: "Running. Each lights-on, the day’s targets come from this schedule.",
-  disarming: "Disarming. Today’s targets take over again at the next lights-on.",
-  error: HELD_NOTE,
-};
 
 /** The days of its schedule a room's zones are on today, as the integration publishes them: "day
  * 23", "days 21-23", or "" when it says none. */
@@ -40,64 +24,39 @@ export function scheduleDays(controller: Controller): string {
       : `days ${days[0]}-${days.at(-1)}`;
 }
 
-/** Which targets the room runs on, said the same way on Today and on Schedule, and told apart at
- * a glance: a running schedule in indigo with a calendar, the room's own targets in blue with
- * sliders, a held schedule in red. */
-export function TargetsBanner({
+/** On Today, what an armed, running or held schedule means for the targets set there, with the way to
+ * it. Nothing while no schedule has a say. */
+export function ScheduleCallout({
   controller,
   status,
-  open,
-  from = "today",
 }: {
   controller: Controller;
   status: ScheduleStatus;
-  /** Where its button goes: the Schedule from Today, Today from the Schedule. */
-  open?: { label: string; href: string };
-  /** On the Schedule, said from there: Today's own words are about "the targets set here". */
-  from?: "today" | "schedule";
 }) {
-  const name = controller.room.room.name;
+  const note = todayMeaning(status);
+  if (!note) return null;
   const day = scheduleDays(controller);
-  const source =
-    status === "error"
-      ? "held"
-      : status === "active" || status === "disarming"
-        ? "schedule"
-        : "today";
-  const Icon =
-    source === "held" ? TriangleAlert : source === "schedule" ? CalendarRange : SlidersHorizontal;
-  const title =
-    source === "held"
-      ? "The schedule is holding its zones"
-      : source === "schedule"
-        ? `The schedule is in charge${day ? ` · ${day}` : ""}`
-        : "Today’s targets are in charge";
-  const note =
-    from === "schedule"
-      ? SCHEDULE_NOTES[status]
-      : (todayMeaning(status) ??
-        "No schedule is armed. The room runs on the targets set here, every grow-day, until you change them.");
+  const held = status === "error";
   return (
     <div
-      className="targets-banner"
-      data-source={source}
+      className="callout schedule-callout"
+      data-tone={held ? "critical" : "info"}
       data-schedule-status={status}
       role="status"
     >
-      <span className="targets-banner-icon" aria-hidden="true">
-        <Icon size={20} />
-      </span>
-      <span className="targets-banner-text">
-        <strong>
-          {name} · {title}
-        </strong>
-        <span>{note}</span>
-      </span>
-      {open && (
-        <Button asChild variant="outline" className="targets-banner-action">
-          <a href={open.href}>{open.label}</a>
-        </Button>
-      )}
+      <div>
+        <h3>
+          {held
+            ? "The schedule is holding its zones"
+            : status === "armed"
+              ? "A schedule is armed"
+              : `The schedule is in charge${day ? `, ${day}` : ""}`}
+        </h3>
+        <p>{note}</p>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <a href="#/grow-plan">Open the schedule</a>
+      </Button>
     </div>
   );
 }

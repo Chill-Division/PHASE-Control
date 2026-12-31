@@ -192,7 +192,16 @@ node frontend/scripts/verify-tank-status.mjs
 node frontend/scripts/verify-ha-shell.mjs
 ```
 
-The browser scripts start loopback servers. Demo workflows reject API/external traffic; mocked-HA workflows intercept all API calls. The checks cover every page, desktop/mobile navigation, accessibility, drafts, partial failures, readback, room identity, stale probes, and the entry page keeping room, demo and route. Screenshots and JSON results are written to `output/playwright/`. This frontend job also runs in GitHub CI. The Python packaging tests verify that the HA and add-on artifacts match, and that each folder holds only the dashboard and its entry page.
+The browser scripts start loopback servers. Demo workflows reject API/external traffic; mocked-HA workflows intercept all API calls. The checks cover every page, desktop/mobile navigation, accessibility, drafts, partial failures, readback, room identity, stale probes, and the entry page keeping room, demo and route. JSON results, and a screenshot of any page a check failed on, are written to `output/playwright/`. This frontend job also runs in GitHub CI.
+
+They find things by what a person sees (a button's name, a heading, a dialog), and `frontend/scripts/shell.mjs` has the moves they share: picking a room, opening a page, saving. The demo's day follows the clock, so `verify-dashboard.mjs` starts each check at 12:30 of it, on a fresh demo. `AT` starts them at another hour, and `ONLY` runs the checks whose names match, which is the quick way to work on one page:
+
+```sh
+ONLY='^feed:' node frontend/scripts/verify-dashboard.mjs
+AT=22:45 ONLY='^overview:|^zone:' node frontend/scripts/verify-dashboard.mjs
+```
+
+The pictures in the README and the docs come from `frontend/scripts/screenshots.mjs`, not from the checks ([SCREENSHOTS.md](SCREENSHOTS.md#taking-them-again)). The Python packaging tests verify that the HA and add-on artifacts match, and that each folder holds only the dashboard and its entry page.
 
 The workspace suite also covers day/week scheduling, reactive VWC/EC previews, profile editing, setup lifecycle, strict response-bearing service contracts, invalid/expired snapshots and draft preservation. Integration tests use a minimal HA fixture, not a running HA instance. HACS/hassfest and an actual Supervisor image build run in CI, not in the local browser harness.
 
@@ -236,7 +245,7 @@ Room isolation and canonical identity, sensor freshness, supported entity/parame
 
 Run comparison tests cover room-scoped persistent metadata, revision conflicts, immutable captured references, Recorder retention gaps, cancellation, grow-age alignment and daylight-saving boundaries. The compiled visual suite verifies P3 line movement, saved/draft isolation, invalid-edit blocking, explicit zone/per-plant water and comparison workflows.
 
-Run `node frontend/scripts/verify-recipe-library.mjs` after building to check named library saves on HTTP-style crypto capabilities, export/import, current-date preservation, explicit dirty-draft replacement, room isolation, removal confirmation, corruption recovery export and desktop/mobile accessibility. This suite also runs in CI and captures `img/recipe-library.png` from isolated demo data.
+Run `node frontend/scripts/verify-recipe-library.mjs` after building to check named library saves on HTTP-style crypto capabilities, export/import, current-date preservation, explicit dirty-draft replacement, room isolation, removal confirmation, corruption recovery export and desktop/mobile accessibility. This suite also runs in CI.
 
 ## Manual verification checklist (live Home Assistant)
 

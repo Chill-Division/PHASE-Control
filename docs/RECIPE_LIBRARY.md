@@ -2,11 +2,11 @@
 
 The library stores copies of the irrigation strategies you author. Live room libraries start empty and do not contain publisher-endorsed or guide-derived numbers.
 
-Open **Irrigation strategy → Schedule → Strategy library** to save a named copy of the current strategy, inspect stored copies, or load one into the local draft. Loading one retains the current zone start dates and requires compatible zone assignments. Existing unsaved work requires an explicit replacement review. Active strategies remain protected by the normal draft/arm workflow.
+Open **Library** on **Strategy → Schedule**. **Save this schedule** keeps a named copy, **Open** shows what a copy holds, and **Load into the schedule** puts one on the page. Loading one keeps the current zone start dates and needs the same zones. Changes you haven't saved are only replaced once you tick that they may be. An armed or running schedule can't be loaded over.
 
-Library storage belongs to this browser and this site, separated by room. It is not an HA backup or shared multi-user database. Export important strategies using the existing JSON export; use Import to bring an exported strategy into the reviewed workflow. Clearing browser storage can remove local library entries. An unavailable or malformed library must be recovered explicitly rather than silently overwritten.
+The library belongs to this browser and this site, separated by room. It is not an HA backup or shared multi-user database. Download important copies, and use **Import a file** to bring one in. Clearing browser storage can remove the library. An unavailable or malformed library must be recovered explicitly rather than silently overwritten.
 
-Loading or saving a local library item never calls an irrigation service. The normal **Review & save** action persists the draft in HA, and arming remains a separate action. Inspect the graph, assignments, dates and parameter validation before using a loaded draft.
+Loading or saving a copy never calls an irrigation service. The schedule's own **Save** keeps it in HA, and arming remains a separate action. Look over the chart, the zones, the dates and any problems it lists before using a loaded schedule.
 
 ## Reference sources
 

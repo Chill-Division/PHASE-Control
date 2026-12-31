@@ -1,0 +1,90 @@
+/* A refill's steps in a line, numbered, ticked off as it runs. */
+.batch-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 20px 0;
+  margin: 0;
+  padding: 24px;
+  list-style: none;
+}
+.batch-steps li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  padding-right: 12px;
+}
+/* The line on to the next step. */
+.batch-steps li::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 36px;
+  right: 8px;
+  height: 1.5px;
+  background: var(--border);
+}
+.batch-steps li:last-child::after {
+  display: none;
+}
+.batch-step-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 10px;
+  border: 1.5px solid var(--chart-context);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.batch-step-dot svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}
+.batch-steps small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.batch-steps [data-state="done"] .batch-step-dot {
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good);
+}
+.batch-steps [data-state="now"] .batch-step-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.batch-steps [data-state="now"] strong {
+  color: var(--primary-strong);
+}
+.next-batch .room-switches {
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 767px) {
+  .batch-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 18px 16px 6px;
+  }
+  .batch-steps li {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 0 0 14px;
+  }
+  .batch-steps li::after {
+    top: 28px;
+    bottom: 0;
+    left: 13px;
+    right: auto;
+    width: 1.5px;
+    height: auto;
+  }
+  .batch-step-dot {
+    margin: 0;
+  }
+}

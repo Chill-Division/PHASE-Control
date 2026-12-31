@@ -1,14 +1,6 @@
-import { useState, type ReactNode } from "react";
-import {
-  Bell,
-  BellOff,
-  BellRing,
-  Check,
-  LoaderCircle,
-  Send,
-  Smartphone,
-  type LucideIcon,
-} from "lucide-react";
+import { useState } from "react";
+import { Check, LoaderCircle, Send } from "lucide-react";
+import { ChoiceRow, SettingRow, SwitchRow } from "@/components/setting-row";
 import { Button } from "@/components/ui/button";
 import {
   PHONE_LEVELS,
@@ -19,24 +11,13 @@ import {
   testLines,
   testPhones,
   type PhoneChanges,
-  type PhoneLevel,
 } from "@/lib/phone-notifications";
 import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
-import "./phone-notifications.css";
 
-const LEVEL_ICONS: Record<PhoneLevel, LucideIcon> = {
-  urgent: BellRing,
-  everything: Bell,
-  off: BellOff,
-};
-
-/** Settings › Phone notifications. For the whole installation, which phones get PHASE Control's
- * notifications, and which ones they get. Every room's descriptor publishes the settings, and a
- * change goes to the integration (phone_notifications_save), as the room order does. Every alert
- * used to reach the one phone in the controller app's options, most of them every 30 minutes while
- * their cause lasted. In one room a probe stuck at 100% raised 71 in three days, and none needed
- * anyone right then. */
+/** Settings › For every room: which phones get PHASE Control's notifications, and which ones they get.
+ * Every room's descriptor publishes the settings, and a change goes to the integration
+ * (phone_notifications_save), as the room order does. */
 export function PhoneNotifications({ controller }: { controller: Controller }) {
   const published = phoneNotifications(controller.states, controller.room.room.prefix);
   // What a save under way asks for, shown until it is answered.
@@ -45,31 +26,12 @@ export function PhoneNotifications({ controller }: { controller: Controller }) {
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<{ sent: boolean; text: string }[] | null>(null);
   const [testError, setTestError] = useState("");
-  const label = (
-    <div className="settings-label">
-      <h2 id="phone-notifications-title">Phone notifications</h2>
-      <p>
-        For the whole installation, every room. Home Assistant still shows every notification,
-        whatever is set here.
-        {published && " Changing these, or sending a test, needs a Home Assistant administrator."}
-      </p>
-    </div>
-  );
-  // With no room yet there is no descriptor to read, and nothing to say about the integration.
-  if (!published && !controller.rooms.length) return null;
   if (!published)
     return (
-      <section
-        className="panel settings-section phone-notifications"
-        aria-labelledby="phone-notifications-title"
-      >
-        {label}
-        <p className="small muted">
-          Choosing phones here needs the updated PHASE Control integration. Until then,
-          notifications go to the Notification service in the controller app&rsquo;s options, if it
-          names one, as before.
-        </p>
-      </section>
+      <SettingRow id="phones" name="Phones" control={null}>
+        Choosing phones here needs the updated PHASE Control integration. Until then, notifications
+        go to the Notification service in the controller app’s options, if it names one.
+      </SettingRow>
     );
   const shown = { ...published, ...saving };
   const able = ["live", "demo"].includes(controller.connection) && saving === null && !testing;
@@ -94,224 +56,138 @@ export function PhoneNotifications({ controller }: { controller: Controller }) {
     setTestError("");
     setError(null);
     try {
-      setTested(testLines(await controller.operator("phone_test"), published));
+      setTested(testLines(await controller.operator("phone_test"), published!));
     } catch (failure) {
       setTestError(errorText(failure));
     } finally {
       setTesting(false);
     }
   }
-  const refused = (field: keyof PhoneChanges) =>
-    error?.field === field && (
-      <p className="small error-text" role="alert">
-        {error.text}
-      </p>
-    );
+  const refused = (field: keyof PhoneChanges) => (error?.field === field ? error.text : undefined);
+  const level = PHONE_LEVELS.find((item) => item.value === shown.level)!;
   return (
-    <section
-      className="panel settings-section phone-notifications"
-      aria-labelledby="phone-notifications-title"
-    >
-      {label}
-      <div className="appearance-options">
-        <div>
-          <h3 id="phones-label">Phones</h3>
-          {rows.length > 0 && (
-            <div
-              className="theme-options water-view-options phone-options"
-              role="group"
-              aria-labelledby="phones-label"
-            >
-              {rows.map((row) => {
-                const line = row.known ? osLabel(row.os) : "Not among Home Assistant's phones";
-                return (
-                  <button
-                    key={row.service}
-                    type="button"
-                    className={row.chosen ? "chosen" : ""}
-                    aria-pressed={row.chosen}
-                    disabled={!able}
-                    onClick={() =>
-                      void save("phones", {
-                        phones: row.chosen
-                          ? shown.phones.filter((phone) => phone !== row.service)
-                          : [...shown.phones, row.service],
-                      })
-                    }
-                  >
-                    <Smartphone size={20} aria-hidden="true" />
-                    <span className="phone-option-text">
-                      <span>{row.name}</span>
-                      {line && <small>{line}</small>}
-                    </span>
-                    {row.chosen && <Check size={16} aria-hidden="true" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {refused("phones")}
-          <p className="small muted mt-3" data-phones-note>
-            {phonesNote(shown)}
+    <>
+      {rows.length > 0 ? (
+        <ChoiceRow
+          id="phones"
+          name="Phones"
+          options={rows.map((row) => ({
+            value: row.service,
+            label: row.name,
+            title: row.known ? osLabel(row.os) : "Not among Home Assistant’s phones",
+          }))}
+          value={shown.phones}
+          disabled={!able}
+          error={refused("phones")}
+          onChoose={(service) =>
+            void save("phones", {
+              phones: shown.phones.includes(service)
+                ? shown.phones.filter((phone) => phone !== service)
+                : [...shown.phones, service],
+            })
+          }
+        >
+          <span data-phones-note>{phonesNote(shown)}</span>
+        </ChoiceRow>
+      ) : (
+        <SettingRow id="phones" name="Phones" control={null} error={refused("phones")}>
+          <span data-phones-note>{phonesNote(shown)}</span>
+        </SettingRow>
+      )}
+      <ChoiceRow
+        id="phone-level"
+        name="What goes to them"
+        options={PHONE_LEVELS}
+        value={shown.level}
+        disabled={!able}
+        error={refused("level")}
+        onChoose={(value) => {
+          if (value !== shown.level) void save("level", { level: value });
+        }}
+        tip={
+          <>
+            <p>
+              Each problem reaches a phone once, and an urgent one again every hour while it lasts.
+              A leak check warning comes again only if another shot does the same, and has a Clear
+              warning button. The phone’s copy goes when the problem does.
+            </p>
+            <p>Help, Error codes marks the urgent ones.</p>
+          </>
+        }
+      >
+        {level.line} Home Assistant still shows every notification.
+      </ChoiceRow>
+      <SwitchRow
+        id="phone-critical"
+        name="Ring through silent mode"
+        on={shown.critical}
+        disabled={!able}
+        error={refused("critical")}
+        onChange={(on) => void save("critical", { critical: on })}
+        tip={
+          <p>
+            On Android it rings even on silent. Getting through Do Not Disturb takes letting the
+            Home Assistant app’s alarm notifications override it in the phone’s settings.
           </p>
-        </div>
-        <div>
-          <h3 id="phone-level-label">What goes to the phones</h3>
-          <div className="phone-levels" role="group" aria-labelledby="phone-level-label">
-            {PHONE_LEVELS.map((level) => {
-              const Icon = LEVEL_ICONS[level.value];
-              const chosen = shown.level === level.value;
-              return (
-                <button
-                  key={level.value}
-                  type="button"
-                  className={chosen ? "chosen" : ""}
-                  aria-pressed={chosen}
-                  aria-label={level.label}
-                  aria-describedby={`phone-level-${level.value}`}
-                  disabled={!able}
-                  onClick={() => {
-                    if (!chosen) void save("level", { level: level.value });
-                  }}
-                >
-                  <Icon size={20} aria-hidden="true" />
-                  <span className="phone-level-text">
-                    <strong>{level.label}</strong>
-                    <span id={`phone-level-${level.value}`}>{level.line}</span>
-                  </span>
-                  {chosen && <Check size={16} aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
-          {refused("level")}
-          <p className="small muted mt-3">
-            Each problem reaches a phone once, and an urgent one again every hour while it lasts.
-            A leak check warning comes again only if another shot does the same, and has a Clear
-            warning button. The phone&rsquo;s copy goes when the problem does. Help → Error codes
-            marks the urgent ones.
-          </p>
-        </div>
-        <div className="phone-switches">
-          <PhoneSwitch
-            id="phone-critical"
-            label="Ring through silent mode"
-            on={shown.critical}
-            disabled={!able}
-            onChange={(on) => void save("critical", { critical: on })}
-            refused={refused("critical")}
-          >
-            For urgent notifications. An iPhone needs Critical Alerts allowed for the Home Assistant
-            app. On Android it rings even on silent, and getting through Do Not Disturb takes
-            letting the Home Assistant app&rsquo;s alarm notifications override it in the
-            phone&rsquo;s settings.
-          </PhoneSwitch>
-          <PhoneSwitch
-            id="phone-vitals"
-            label="Send the vitals summary to the phone"
-            on={shown.vitals}
-            disabled={!able}
-            onChange={(on) => void save("vitals", { vitals: on })}
-            refused={refused("vitals")}
-          >
-            On Urgent only and on Everything, the vitals summary goes to the phones as well as to
-            Home Assistant. Which rooms it covers is set for each room under Notifications.
-          </PhoneSwitch>
-          <PhoneSwitch
-            id="phone-vitals-sticky"
-            label="Keep the vitals on the phone"
-            on={shown.vitals_sticky}
-            disabled={!able}
-            onChange={(on) => void save("vitals_sticky", { vitals_sticky: on })}
-            refused={refused("vitals_sticky")}
-          >
-            Android only, with the vitals summary sent to the phone. It can&rsquo;t be swiped away,
-            and each new summary updates it in place.
-          </PhoneSwitch>
-        </div>
-        <div className="phone-test">
+        }
+      >
+        Urgent ones only. An iPhone needs Critical Alerts allowed for the Home Assistant app.
+      </SwitchRow>
+      <SwitchRow
+        id="phone-vitals"
+        name="Send the vitals to phones"
+        on={shown.vitals}
+        disabled={!able}
+        error={refused("vitals")}
+        onChange={(on) => void save("vitals", { vitals: on })}
+      >
+        The regular summary, as well as in Home Assistant. Each room above says whether it’s in it.
+      </SwitchRow>
+      <SwitchRow
+        id="phone-vitals-sticky"
+        name="Keep the vitals on the phone"
+        on={shown.vitals_sticky}
+        disabled={!able}
+        error={refused("vitals_sticky")}
+        onChange={(on) => void save("vitals_sticky", { vitals_sticky: on })}
+      >
+        Android only. It can’t be swiped away, and each summary replaces the last.
+      </SwitchRow>
+      <SettingRow
+        id="phone-test"
+        name="Send a test"
+        error={testError}
+        control={
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={!able || !reach.length}
             onClick={() => void sendTest()}
           >
             {testing ? (
-              <LoaderCircle size={16} className="spin" aria-hidden="true" />
+              <LoaderCircle className="spin" aria-hidden="true" />
             ) : (
-              <Send size={16} aria-hidden="true" />
+              <Send aria-hidden="true" />
             )}
             {testing ? "Sending…" : "Send a test"}
           </Button>
-          <p className="small muted">
-            {reach.length
-              ? "Sends “PHASE Control test” to each phone as an urgent notification, whatever the level, and rings through silent mode when that is on. It shows the phone gets notifications, and how they sound."
-              : "Choose a phone above to send one."}
-          </p>
-          {tested?.map((line) =>
-            line.sent ? (
-              <p key={line.text} className="success-text" role="status">
-                <Check size={16} aria-hidden="true" />
-                {line.text}
-              </p>
-            ) : (
-              <p key={line.text} className="small error-text" role="alert">
-                {line.text}
-              </p>
-            ),
-          )}
-          {testError && (
-            <p className="small error-text" role="alert">
-              {testError}
-            </p>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** One on/off setting on a row, with its name and what it does, then Home Assistant's switch. */
-function PhoneSwitch({
-  id,
-  label,
-  on,
-  disabled,
-  onChange,
-  refused,
-  children,
-}: {
-  id: string;
-  label: string;
-  on: boolean;
-  disabled: boolean;
-  onChange: (on: boolean) => void;
-  refused: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <div className="phone-switch">
-        <div>
-          <h3 id={`${id}-label`}>{label}</h3>
-          <p className="small muted" id={`${id}-line`}>
-            {children}
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          className="switch"
-          aria-checked={on}
-          aria-labelledby={`${id}-label`}
-          aria-describedby={`${id}-line`}
-          disabled={disabled}
-          onClick={() => onChange(!on)}
-        >
-          <span className="switch-thumb" aria-hidden="true" />
-        </button>
-      </div>
-      {refused}
-    </div>
+        }
+      >
+        {reach.length
+          ? "Goes to each phone as an urgent notification, so you know it gets through and how it sounds."
+          : "Pick a phone above to send one."}
+        {tested?.map((line) => (
+          <span
+            key={line.text}
+            className={line.sent ? "success-text" : "field-error"}
+            role={line.sent ? "status" : "alert"}
+          >
+            {line.sent && <Check size={16} aria-hidden="true" />}
+            {line.text}
+          </span>
+        ))}
+      </SettingRow>
+    </>
   );
 }

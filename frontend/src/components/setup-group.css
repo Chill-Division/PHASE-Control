@@ -1,0 +1,70 @@
+/* Groups of settings shut away, each saying what it comes to. */
+.setup-group + .setup-group {
+  border-top: 1px solid var(--border);
+}
+.setup-group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 16px 24px;
+  cursor: pointer;
+  list-style: none;
+}
+.setup-group > summary::-webkit-details-marker {
+  display: none;
+}
+.setup-group > summary::after {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 4px auto;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+.setup-group[open] > summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+.setup-group > summary:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setup-group > summary > strong {
+  min-width: 96px;
+}
+.setup-group > summary > span:not(.pill) {
+  color: var(--muted-foreground);
+}
+.setup-group-body {
+  display: grid;
+  gap: 18px;
+  padding: 4px 24px 24px;
+}
+@media (max-width: 767px) {
+  .setup-group > summary {
+    position: relative;
+    padding: 16px 48px 16px 16px;
+  }
+  /* Beside the name, however far that and its pill wrap. */
+  .setup-group > summary::after {
+    position: absolute;
+    top: 21px;
+    right: 20px;
+    margin: 0;
+  }
+  .setup-group[open] > summary::after {
+    top: 26px;
+    margin: 0;
+  }
+  .setup-group > summary > span:not(.pill) {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .setup-group-body {
+    padding: 4px 16px 20px;
+  }
+}

@@ -5,6 +5,13 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import {
+  chooseRoom as choose,
+  confirm,
+  currentRoom as current,
+  openSection as open,
+  saveBand,
+} from "./shell.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url)),
   out = path.join(root, "output/playwright");
 await mkdir(out, { recursive: true });
@@ -204,6 +211,7 @@ await context.route("**/*", async (route) => {
   return reply({}, 404);
 });
 const page = await context.newPage();
+page.setDefaultTimeout(10_000);
 page.on("pageerror", (e) => errors.push(e.message));
 const visible = (locator) => locator.waitFor({ state: "visible", timeout: 10000 });
 async function check(name, run) {
@@ -212,53 +220,23 @@ async function check(name, run) {
   console.log("PASS " + name);
 }
 const field = (key) => page.locator(`input[id="setting-number.crop_steering_f1_zone_1_${key}"]`);
-/** Today's targets show one phase card open at a time (the zone's phase now, by default): opens the
- * card of `phase`, whose settings the checks then type into. */
-async function openCard(phase) {
-  const head = page.locator(`section.phase-card[data-phase="${phase}"] > button.phase-card-head`);
-  await visible(head);
-  if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
-  await page
-    .locator(
-      `section.phase-card[data-phase="${phase}"] > button.phase-card-head[aria-expanded="true"]`,
-    )
-    .waitFor();
-}
-/** A section, from the rail down the left of a tablet or a desktop. */
-const openSection = (name) =>
-  page
-    .locator('nav.app-rail[aria-label="Sections"]')
-    .getByRole("button", { name, exact: true })
-    .click();
-/** The room shown, as the rooms column marks it (a desktop with more than one room); "" for none. */
-async function currentRoom() {
-  await visible(page.locator('nav.rooms-column[aria-label="Rooms"]'));
-  const current = page.locator('nav.rooms-column button.room-card[aria-current="page"]');
-  return (await current.count()) ? current.locator(".room-card-head strong").innerText() : "";
-}
-/** Picks a room the way a person does on a desktop: its card in the rooms column. */
-async function chooseRoom(name) {
-  await page
-    .locator("nav.rooms-column button.room-card")
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .click();
-  await page
-    .locator('nav.rooms-column button.room-card[aria-current="page"]')
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .waitFor();
-}
+const openSection = (name) => open(page, name);
+const chooseRoom = (name) => choose(page, name);
+const currentRoom = () => current(page);
+/** Discard and Save, at the foot of the screen while anything isn't saved. */
+const band = () => saveBand(page);
+const save = () => band().getByRole("button", { name: "Save", exact: true }).click();
 try {
   await check("live connection selects requested room without showing demo", async () => {
     await page.goto(`${base}/dashboard.html?room=room:f1_#/strategy`, {
       waitUntil: "networkidle",
     });
-    // The section header says live, and when the newest data came.
-    const status = page.locator('.section-header .live-status[data-connection="live"]');
+    // Beside the rooms it says live, and when the newest data came.
+    const status = page.locator('.page-utilities .live-status[data-connection="live"]');
     await visible(status);
-    assert.match(await status.innerText(), /^Live · updated \d{1,2}:\d{2}/);
+    assert.match(await status.innerText(), /^Live, updated \d{1,2}:\d{2}/);
     assert.equal(await currentRoom(), "Flower 1");
     assert.equal(await page.locator(".demo-banner").count(), 0);
-    await openCard("P1");
     await visible(field("p1_target_vwc"));
   });
   await check("a shot size says what the room's pore EC makes it go in at", async () => {
@@ -293,7 +271,6 @@ try {
       await page.reload({ waitUntil: "networkidle" });
       const said = (key) =>
         page.locator(`[id="context-number.${k}${key}"] [data-ec-sizing]`).innerText();
-      await openCard("P1");
       await visible(
         page.locator(`[id="context-number.${k}p1_initial_shot_size"] [data-ec-sizing]`),
       );
@@ -305,7 +282,6 @@ try {
         await said("p1_shot_size_increment"),
         "Ramp shots go in halved while root-zone EC reads under half its P1 target, so each adds 0.25%.",
       );
-      await openCard("P2");
       await visible(page.locator(`[id="context-number.${k}p2_shot_size"] [data-ec-sizing]`));
       assert.match(
         await said("p2_shot_size"),
@@ -318,7 +294,6 @@ try {
         ec_sizing: { ec: 5.5, P1: { target: 5, scale: 1 }, P2: { target: 6, scale: 1 } },
       });
       await page.reload({ waitUntil: "networkidle" });
-      await openCard("P2");
       await visible(field("p2_shot_size"));
       assert.equal(await page.locator("[data-ec-sizing]").count(), 0);
     } finally {
@@ -336,21 +311,23 @@ try {
         waitUntil: "networkidle",
       });
       await page.reload({ waitUntil: "networkidle" });
-      const control = page.getByRole("group", { name: "Flower 1 EC shot sizing", exact: true });
-      await visible(control.getByText("EC shot sizing on", { exact: true }));
-      await control.getByRole("button", { name: "Turn EC shot sizing off…", exact: true }).click();
-      const dialog = page.getByRole("dialog");
+      const control = page.getByRole("switch", { name: "EC shot sizing in Flower 1", exact: true });
+      await visible(control);
+      assert.equal(await control.getAttribute("aria-checked"), "true");
+      await control.click();
+      const dialog = page.getByRole("dialog", { name: "Turn EC shot sizing off?", exact: true });
       await visible(
         dialog.getByText(/^Ramp and maintenance shots go in at the size they are set to/),
       );
-      await dialog.getByRole("button", { name: "Apply 1 change", exact: true }).click();
-      await dialog.waitFor({ state: "hidden" });
+      await confirm(page, "Turn it off");
       assert.deepEqual(
         calls.slice(before).map((call) => [call.path, call.entity_id]),
         [["/api/services/switch/turn_off", id]],
       );
       assert.equal(states[id].state, "off");
-      await visible(control.getByText("EC shot sizing off", { exact: true }));
+      await page
+        .locator('[role="switch"][aria-label="EC shot sizing in Flower 1"][aria-checked="false"]')
+        .waitFor();
     } finally {
       delete states[id];
       calls.splice(before); // the checks after this one count the writes they make from none
@@ -394,38 +371,35 @@ try {
       // The app updated first, as in a grow on 22 Nov 2026: the integration is behind.
       beat.attributes = { ...beat.attributes, controller_version: "1.9.2" };
       await refresh();
-      await visible(notice.getByText("Integration out of date (CS-406)", { exact: true }));
+      await visible(notice.getByRole("heading", { name: /^Integration out of date \(CS-406\)/ }));
       beat.attributes = { ...beat.attributes, controller_version: "1.9.1" };
       await refresh();
       await notice.waitFor({ state: "detached" });
     },
   );
   await check(
-    "the versions stay reachable: on a phone at the foot of More, above its tabs, and in a short window down the rail to Help",
+    "the versions stay reachable: at Help's foot on a phone, above its tabs, and in a short window",
     async () => {
-      // Seen on a real phone: the old drawer was screen-high, the menu taller, and it would not
-      // scroll. A phone now reaches the versions on More, which scrolls as a page under tabs fixed
-      // at the foot of the screen: the versions must come out from under them.
+      // Seen on a real phone: a menu taller than the screen would not scroll. A phone reaches the
+      // versions through More, at the foot of Help, which scrolls as a page under tabs fixed at the
+      // foot of the screen: they must come out from under them.
       const phone = await context.newPage();
       try {
         await phone.setViewportSize({ width: 390, height: 640 });
-        await phone.goto(`${base}/dashboard.html?room=room:f1_#/overview`, { waitUntil: "networkidle" });
+        await phone.goto(`${base}/dashboard.html?room=room:f1_#/overview`, {
+          waitUntil: "networkidle",
+        });
         const tabs = phone.locator('nav.phone-tabs[aria-label="Sections"]');
         await tabs.getByRole("button", { name: "More", exact: true }).click();
-        const versions = phone.locator(
-          '.more-foot dl.running-versions[aria-label="Running versions"]',
+        const rows = phone.locator(".more-page");
+        await rows.getByRole("button", { name: /^Settings/ }).waitFor();
+        assert.ok(
+          await phone.evaluate(() => document.scrollingElement.scrollHeight > innerHeight),
+          "the fixture must make More taller than the phone's screen",
         );
-        await versions.waitFor({ state: "visible" });
-        const fits = await phone.evaluate(() => {
-          // The window scrolls as the root says, or as the body says when the root leaves it.
-          const root = getComputedStyle(document.documentElement).overflowY;
-          return {
-            taller: document.scrollingElement.scrollHeight > innerHeight,
-            overflowY: root === "visible" ? getComputedStyle(document.body).overflowY : root,
-          };
-        });
-        assert.ok(fits.taller, "the fixture must make More taller than the phone's screen");
-        assert.ok(!["hidden", "clip"].includes(fits.overflowY), "More must scroll");
+        await rows.getByRole("button", { name: /^Help/ }).click();
+        const versions = phone.locator('dl.running-versions[aria-label="Running versions"]');
+        await versions.waitFor();
         // Scrolled to its very end, the versions sit above the tabs, not under them.
         await phone.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
         const box = await versions.boundingBox();
@@ -436,29 +410,16 @@ try {
         );
         assert.match(await versions.innerText(), /Controller\s+1\.9\.1/);
         assert.ok((await phone.evaluate(() => window.scrollY)) > 0, "it really scrolled");
-        // and the first item is still reachable on the way back
-        await phone
-          .locator(".more-page")
-          .getByRole("button", { name: /^Settings/ })
-          .scrollIntoViewIfNeeded();
       } finally {
         await phone.close();
       }
       const short = await context.newPage();
       try {
         await short.setViewportSize({ width: 1280, height: 480 });
-        await short.goto(`${base}/dashboard.html?room=room:f1_#/overview`, { waitUntil: "networkidle" });
-        // The rail's last section is reachable in a short window, and so are the versions it opens.
-        const help = short
-          .locator('nav.app-rail[aria-label="Sections"]')
-          .getByRole("button", { name: "Help", exact: true });
-        await help.scrollIntoViewIfNeeded();
-        const helpBox = await help.boundingBox();
-        assert.ok(
-          helpBox && helpBox.y >= 0 && helpBox.y + helpBox.height <= 480,
-          "the rail's Help must be reachable in a short window",
-        );
-        await help.click();
+        await short.goto(`${base}/dashboard.html?room=room:f1_#/overview`, {
+          waitUntil: "networkidle",
+        });
+        await open(short, "Help");
         const versions = short.locator('dl.running-versions[aria-label="Running versions"]');
         await versions.scrollIntoViewIfNeeded();
         const box = await versions.boundingBox();
@@ -470,7 +431,7 @@ try {
     },
   );
   await check(
-    "an open dropdown can be read on a dark Home Assistant theme (steering mode, activity, history, compare runs)",
+    "an open dropdown can be read on a dark Home Assistant theme (settings, activity, the export, compare runs)",
     async () => {
       // Home Assistant's input fill is a translucent rgba of the text colour. The browser cannot
       // paint an option list with it and fell back to white under light text.
@@ -484,9 +445,7 @@ try {
           const [r, g, b] = colour.match(/[\d.]+/g).map(Number);
           return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
         };
-        // Compare runs is #/compare. ("comparison" was never a page: it opened the Overview, whose
-        // one dropdown here was the old sidebar's room picker, now buttons.)
-        for (const route of ["strategy", "activity", "insights", "compare"]) {
+        for (const route of ["settings", "activity", "insights", "compare"]) {
           await themed.goto(`${base}/dashboard.html?room=room:f1_#/${route}`, {
             waitUntil: "networkidle",
           });
@@ -528,19 +487,14 @@ try {
   await check("partial failure keeps failed draft and writes only selected room", async () => {
     await openSection("Strategy");
     failWrite = "number.crop_steering_f1_zone_1_p2_vwc_threshold";
-    await openCard("P1");
     await field("p1_target_vwc").fill("65");
-    await openCard("P2");
     await field("p2_vwc_threshold").fill("55");
-    // Both wait in the draft bar, whose Review and apply opens the review.
-    const bar = page.getByRole("region", { name: "Unsaved changes", exact: true });
-    await bar.locator(".draft-count", { hasText: /^2$/ }).waitFor();
-    await bar.getByRole("button", { name: "Review and apply", exact: true }).click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Apply 2 changes", exact: true })
-      .click();
-    await visible(page.getByText("Some changes were not applied.", { exact: true }));
+    // Both wait at the foot of the screen, where Save opens the review.
+    await visible(band().getByText("2 changes to Zone 1, not saved yet", { exact: true }));
+    await save();
+    const dialog = page.getByRole("dialog", { name: /^Save / });
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await visible(dialog.getByText("Some weren’t saved.", { exact: true }));
     assert.equal(states["number.crop_steering_f1_zone_1_p1_target_vwc"].state, "65");
     assert.equal(states["number.crop_steering_zone_1_p1_target_vwc"].state, "64");
     assert.equal(calls.length, 2);
@@ -553,81 +507,54 @@ try {
       fullPage: true,
     });
     failWrite = "";
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Apply 1 change", exact: true })
-      .click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    // What was saved has left the review: only what wasn't is tried again.
+    await confirm(page, "Save");
     assert.equal(calls.length, 3);
     assert.equal(calls[2].entity_id, "number.crop_steering_f1_zone_1_p2_vwc_threshold");
   });
   await check("service acknowledgement without readback is a visible failure", async () => {
     ignoreWrite = "number.crop_steering_f1_zone_1_p1_target_vwc";
-    await openCard("P1");
     await field("p1_target_vwc").fill("66");
-    const bar = page.getByRole("region", { name: "Unsaved changes", exact: true });
-    await bar.locator(".draft-count", { hasText: /^1$/ }).waitFor();
-    await bar.getByRole("button", { name: "Review and apply", exact: true }).click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Apply 1 change", exact: true })
-      .click();
-    await visible(page.getByText("Some changes were not applied.", { exact: true }));
+    await save();
+    const dialog = page.getByRole("dialog", { name: "Save this change?", exact: true });
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await visible(dialog.getByText("Not saved.", { exact: true }));
     assert.equal(states[ignoreWrite].state, "65");
-    await page.getByRole("button", { name: "Back to editing" }).click();
-    await bar.getByRole("button", { name: "Discard", exact: true }).click();
-    await bar.waitFor({ state: "detached" });
+    await confirm(page, "Cancel");
+    await band().getByRole("button", { name: "Discard", exact: true }).click();
+    await band().waitFor({ state: "detached" });
     ignoreWrite = "";
   });
   await check("missing live sensor stays unavailable and timestamps remain honest", async () => {
     states["sensor.crop_steering_f1_ec_zone_1"].state = "unavailable";
     await page.getByRole("button", { name: "Refresh controller data" }).click();
     await openSection("Overview");
-    // Needs you says so, and so does Zone 1's card, its EC a dash rather than the last number.
+    // Needs you says so, and so does Zone 1's row, its EC a dash rather than the last number.
     await visible(
       page
         .locator("[data-needs-you]")
-        .getByText("Zone 1: sensor data unavailable", { exact: true }),
+        .getByRole("heading", { name: /^Zone 1: sensor data unavailable/ }),
     );
-    const card = page.locator('article.zone-card[data-zone-card="1"]');
-    const foot = card.locator('p.zone-card-foot[data-zone-status="1"]');
-    assert.equal(await foot.innerText(), "Zone 1: sensor data unavailable");
-    assert.equal(await foot.getAttribute("data-tone"), "warning");
-    assert.equal(
-      await card.locator(".zone-stat").filter({ hasText: "EC" }).locator("strong").innerText(),
-      "-",
-    );
-    // The reservoir card's pump reading is live: nothing says it is an old one.
-    assert.equal(
-      await page.locator("[data-tank-status] [data-pump-state]").innerText(),
-      "Pump off",
-    );
+    const row = page.locator('[data-zone-row="1"]');
+    const note = row.locator('[data-zone-status="1"]');
+    assert.equal((await note.innerText()).trim(), "Zone 1: sensor data unavailable");
+    assert.equal(await note.getAttribute("data-tone"), "warning");
+    assert.equal(await row.locator("dd").first().innerText(), "-");
     assert.equal(await page.getByText("Invalid Date", { exact: false }).count(), 0);
     assert.equal(await page.locator(".demo-banner").count(), 0);
-    // The room's status line and today's totals first, then the notices, the day's clock, the zones,
-    // and the reservoir below them. (The redesign put the status line with the totals above the
-    // notices, and moved the grow-day chart into each zone's details.)
+    // What the room is doing first, then what needs someone, the day so far in numbers, the zones,
+    // and what is next and has been.
     const order = await page.evaluate(() =>
       [
         ...document.querySelectorAll(
-          ".status-row[data-room-status], [data-needs-you], [data-today], .zones-section, [data-tank-status]",
+          "[data-room-status], [data-needs-you], [data-room-stats], [data-zones], [data-coming-up]",
         ),
-      ].map((el) =>
-        el.matches(".status-row")
-          ? "status"
-          : el.matches("[data-needs-you]")
-            ? "needs-you"
-            : el.matches("[data-today]")
-              ? "today"
-              : el.matches(".zones-section")
-                ? "zones"
-                : "reservoir",
-      ),
+      ].map((el) => Object.keys(el.dataset).find((key) => /^(room|needs|zones|coming)/.test(key))),
     );
-    assert.deepEqual(order, ["status", "needs-you", "today", "zones", "reservoir"]);
+    assert.deepEqual(order, ["roomStatus", "needsYou", "roomStats", "zones", "comingUp"]);
     assert.match(
-      await page.locator(".status-row[data-room-status] .status-row-totals").innerText(),
-      /^Today so far: 3 L · 8 shots$/,
+      await page.locator('[data-room-stats] [data-stat="water"]').innerText(),
+      /^3 L\s+given today.* over 8 shots$/,
     );
   });
   await check("stale probe is unavailable in zone diagnostics, with its age", async () => {
@@ -635,52 +562,100 @@ try {
     states[probe].last_updated = "2020-01-01T00:00:00Z";
     await page.getByRole("button", { name: "Refresh controller data" }).click();
     await openSection("Insights");
-    // Insights › Zone ends with every zone's probes, now (the old probe coverage table).
-    await visible(page.getByRole("heading", { name: "Every zone’s probes, now", exact: true }));
+    // Insights › Zone ends with every zone's probes, over them which one is not reading.
+    const probes = page.locator("[data-probes]");
+    await visible(probes.getByRole("heading"));
     const cell = (zone, column) =>
-      page
-        .locator(".insights-page .probe-cover .data-table tbody tr")
+      probes
+        .locator("tbody tr")
         .filter({ hasText: `Zone ${zone}` })
-        .locator("td")
-        .nth(column);
-    // Zone 1's moisture is stale and its EC is down: red, the stale one with its age. Zone 2's EC
-    // reports: green.
-    const reading = async (zone, column) => [
-      await cell(zone, column).locator(".pill").innerText(),
-      await cell(zone, column).locator(".pill").getAttribute("data-tone"),
-    ];
-    assert.deepEqual(await reading(1, 1), ["Unavailable / unverified", "off"]);
-    assert.match(await cell(1, 1).innerText(), /Reading \d+ d old$/);
-    assert.deepEqual(await reading(1, 2), ["Unavailable / unverified", "off"]);
-    assert.deepEqual(await reading(2, 2), ["Current", "on"]);
+        .locator(`[data-label="${column}"]`)
+        .innerText();
+    // Zone 1's moisture is stale and its EC is down. Zone 2's both report.
+    assert.equal(await cell(1, "Moisture"), "Not reading");
+    assert.equal(await cell(1, "EC"), "Not reading");
+    assert.match(await cell(1, "Last reading"), /^\d+ d ago$/);
+    assert.equal(await cell(2, "Moisture"), "56%");
+    assert.equal(await cell(2, "EC"), "3 mS/cm");
+    assert.equal(await probes.getByRole("heading").innerText(), "2 probes aren’t reading");
   });
-  await check("a room switched to Steering but held says so, in its pill and the rooms column", async () => {
-    // A grow, 2026-10-19: the pill said Steering over a room held for a setup change.
-    const beat = "sensor.crop_steering_ai_heartbeat";
-    const before = states[beat].attributes;
-    put(beat, "online", {
-      ...before,
-      last_beat: new Date().toISOString(),
-      setup_pending: "Setup change waiting (taken on while watering is off)",
+  await check(
+    "a room switched to Steering but held says so, on its band and its chip",
+    async () => {
+      // A grow, 2026-10-19: it said Steering over a room held for a setup change.
+      const beat = "sensor.crop_steering_ai_heartbeat";
+      const before = states[beat].attributes;
+      put(beat, "online", {
+        ...before,
+        last_beat: new Date().toISOString(),
+        setup_pending: "Setup change waiting (taken on while watering is off)",
+      });
+      await page.goto(`${base}/dashboard.html?room=room:#/overview`, { waitUntil: "networkidle" });
+      const runs = page.locator(".band-runs");
+      await visible(runs);
+      assert.equal(await runs.getAttribute("data-held"), "true");
+      assert.match(await runs.innerText(), /^Steering, on hold/);
+      await visible(
+        page.getByRole("heading", { name: /^Flower 2 (is on hold|isn’t being watered)$/ }),
+      );
+      const chip = (name) =>
+        page
+          .locator("nav.room-chips .room-chip")
+          .filter({ has: page.getByText(name, { exact: true }) });
+      assert.equal(await chip("Flower 2").getAttribute("data-tone"), "stopped");
+      assert.notEqual(await chip("Flower 1").getAttribute("data-tone"), "stopped");
+      // Taken on: plain Steering again.
+      put(beat, "online", { ...before, last_beat: new Date().toISOString() });
+      await page.reload({ waitUntil: "networkidle" });
+      await visible(runs);
+      assert.equal(await runs.getAttribute("data-held"), null);
+      assert.match(await runs.innerText(), /^Steering on Today’s targets/);
+      await chooseRoom("Flower 1"); // where the checks below look
+    },
+  );
+  await check("a valve that didn't switch off is a fault, not a shot with time to go", async () => {
+    // CS-301: the valve still reads on, so on the record it looks like a shot. Counted down as one, it
+    // would read as nearly done, over the notice that says it is stuck.
+    const beat = "sensor.crop_steering_ai_heartbeat",
+      config = "sensor.crop_steering_engine_config",
+      valve = "switch.zone_1_valve";
+    const before = { beat: states[beat].attributes, config: states[config].attributes };
+    put("number.crop_steering_lights_on_hour", 0, { min: 0, max: 23, step: 1 });
+    put("number.crop_steering_lights_off_hour", 23, { min: 0, max: 23, step: 1 });
+    put(config, "ready", { ...before.config, valves: { 1: valve, 2: "switch.zone_2_valve" } });
+    put("switch.zone_2_valve", "off");
+    put(valve, "on");
+    const opened = new Date(Date.now() - 70_000).toISOString();
+    Object.assign(states[valve], { last_changed: opened, last_updated: opened });
+    const overview = async (extra) => {
+      put(beat, "online", { ...before.beat, last_beat: new Date().toISOString(), ...extra });
+      await page.goto(`${base}/dashboard.html?room=room:#/overview`, { waitUntil: "networkidle" });
+      await page.reload({ waitUntil: "networkidle" }); // the same address again loads nothing afresh
+    };
+    const row = page.locator('[data-zone-row="1"]');
+    await overview({
+      hardware_fault: "hardware fault (CS-301): zone 1 shot end: switch.zone_1_valve still read ON",
     });
-    await page.goto(`${base}/dashboard.html?room=room:#/overview`, { waitUntil: "networkidle" });
-    const pill = page.locator(".mode-pill");
-    await visible(pill);
-    assert.equal(await pill.getAttribute("aria-label"), "How Flower 2 runs: Steering, on hold. Change");
-    assert.equal((await pill.innerText()).trim(), "Steering · on hold");
-    const mode = (name) =>
-      page
-        .locator("nav.rooms-column button.room-card")
-        .filter({ has: page.getByText(name, { exact: true }) })
-        .locator(".room-card-mode");
-    assert.equal((await mode("Flower 2").innerText()).trim(), "Steering · on hold");
-    assert.equal((await mode("Flower 1").innerText()).trim(), "Steering");
-    // Taken on: plain Steering again.
-    put(beat, "online", { ...before, last_beat: new Date().toISOString() });
+    const band = page.locator('[data-room-status="room:"]');
+    await visible(page.getByRole("heading", { name: "Flower 2 isn’t being watered", level: 1 }));
+    await visible(row.getByText("its valve is open"));
+    assert.match(await band.innerText(), /switch\.zone_1_valve still read ON/);
+    assert.doesNotMatch(await band.innerText(), /to go|so far/);
+    assert.equal(await band.locator(".shot-bar").count(), 0);
+    // The same valve with nothing wrong is a shot.
+    await overview({});
+    await visible(page.getByRole("heading", { name: "Flower 2 is watering Zone 1", level: 1 }));
+    await visible(row.getByText("a shot is running"));
+    assert.match(await band.innerText(), /to go|so far/);
+    for (const id of [
+      valve,
+      "switch.zone_2_valve",
+      "number.crop_steering_lights_on_hour",
+      "number.crop_steering_lights_off_hour",
+    ])
+      delete states[id];
+    put(config, "ready", before.config);
     await page.reload({ waitUntil: "networkidle" });
-    await visible(pill);
-    assert.equal(await pill.getAttribute("aria-label"), "How Flower 2 runs: Steering. Change");
-    assert.equal(await pill.getAttribute("data-held"), null);
     await chooseRoom("Flower 1"); // where the checks below look
   });
   await check(
@@ -692,16 +667,15 @@ try {
         page.locator(".connection-banner").getByText("Can’t reach Home Assistant", { exact: true }),
       );
       await openSection("Overview");
-      // The Overview's heading says offline, with when the last data came; the reservoir card marks
-      // its pump reading as the last known one.
-      const status = page.locator('.room-header .live-status[data-connection="offline"]');
+      // Beside the rooms it says offline, with when the last data came. Each room's word, and the
+      // reservoir's number, are the last known ones.
+      const status = page.locator('.page-utilities .live-status[data-connection="offline"]');
       await visible(status);
-      assert.match(await status.innerText(), /^Offline · last \d{1,2}:\d{2}.* \(.+ ago\)$/);
-      const pump = page.locator("[data-tank-status] [data-pump-state]");
-      await visible(pump);
-      assert.equal(await pump.innerText(), "Pump off · last known");
+      assert.match(await status.innerText(), /^Offline, last \d{1,2}:\d{2}.* \(.+ ago\)$/);
+      for (const word of await page.locator("nav.room-chips .room-chip small").allInnerTexts())
+        assert.match(word, /^Last known: /);
+      assert.match(await page.locator('[data-stat="reservoir"]').innerText(), /\(last known\)/);
       await openSection("Strategy");
-      await openCard("P1");
       assert.equal(await field("p1_target_vwc").isDisabled(), true);
       assert.equal(await page.locator(".demo-banner").count(), 0);
       await page.screenshot({
@@ -715,11 +689,10 @@ try {
     noEntities = true;
     await page.getByRole("button", { name: "Refresh controller data" }).click();
     await openSection("Overview");
-    await visible(page.getByRole("heading", { level: 1, name: "Overview", exact: true }));
+    await visible(page.getByRole("heading", { level: 1 }));
     await visible(page.getByRole("heading", { name: "No zones discovered", exact: true }));
-    // No room is left to pick: neither the rooms column nor the room chips offer a stale one.
-    assert.equal(await page.locator("nav.rooms-column, nav.room-chips").count(), 0);
-    assert.equal(await page.locator("button.room-card, button.room-chip").count(), 0);
+    // No room is left to pick: the room chips offer no stale one.
+    assert.equal(await page.locator("nav.room-chips, button.room-chip").count(), 0);
   });
   await check(
     "a named room stays distinct from default and unsupported tools cannot misroute",
@@ -746,7 +719,9 @@ try {
         step: 1,
         unit_of_measurement: "%",
       });
-      await page.goto(`${base}/dashboard.html?room=room:f2_#/strategy`, { waitUntil: "networkidle" });
+      await page.goto(`${base}/dashboard.html?room=room:f2_#/strategy`, {
+        waitUntil: "networkidle",
+      });
       assert.equal(await currentRoom(), "Named room");
       await visible(
         page.locator('input[id="setting-number.crop_steering_f2_zone_1_p2_vwc_threshold"]'),
@@ -777,7 +752,7 @@ try {
     await visible(dialog);
     assert.deepEqual(
       (await dialog.locator("section h3").allInnerTexts()).map((text) => text.split("\n")[0]),
-      ["Version 2.25.0"],
+      ["2.25.0"],
     );
     // Told as it opens, with the installed version, over the REST call the integration answers.
     assert.deepEqual(told(), [
@@ -797,11 +772,12 @@ try {
       await page.goto(`${base}/dashboard.html?room=room:f1_#/settings`, {
         waitUntil: "networkidle",
       });
-      const section = page.getByRole("region", { name: "Phone notifications", exact: true });
+      // The card of settings for every room, where the phones are.
+      const section = page.getByRole("region", { name: "For every room", exact: true });
       await visible(
         section.getByText(/^Choosing phones here needs the updated PHASE Control integration\./),
       );
-      assert.equal(await section.getByRole("group").count(), 0);
+      assert.equal(await section.locator('[data-setting^="phone"]').getByRole("group").count(), 0);
       // An integration with them, which no phone has been chosen in, and whose controller app has
       // sent no phone of its own yet.
       phones = {
@@ -824,7 +800,9 @@ try {
       try {
         await page.reload({ waitUntil: "networkidle" });
         await visible(
-          section.getByText(/^None chosen\. Until one is, notifications go to the Notification service/),
+          section.getByText(
+            /^None chosen\. Until one is, notifications go to the Notification service/,
+          ),
         );
         // No phone to send a test to.
         const test = section.getByRole("button", { name: "Send a test", exact: true });
@@ -837,10 +815,14 @@ try {
         await visible(phone("Pixel 8", true));
         // A refusal is said under the setting changed, which stays as it was.
         phones.refuse = true;
-        const level = section.getByRole("group", { name: "What goes to the phones", exact: true });
+        const level = section.getByRole("group", { name: "What goes to them", exact: true });
         await level.getByRole("button", { name: "Off", exact: true }).click();
-        await visible(section.getByRole("alert").filter({ hasText: /could not complete that \(500\)/ }));
-        await visible(level.getByRole("button", { name: "Everything", exact: true, pressed: true }));
+        await visible(
+          section.getByRole("alert").filter({ hasText: /could not complete that \(500\)/ }),
+        );
+        await visible(
+          level.getByRole("button", { name: "Everything", exact: true, pressed: true }),
+        );
         phones.refuse = false;
         // A test says the phones it went to, and Home Assistant's reason for one it didn't.
         await phone("iPhone 15", false).click();
@@ -848,12 +830,10 @@ try {
         await test.click();
         await visible(section.getByRole("status").filter({ hasText: "Sent to Pixel 8." }));
         await visible(
-          section
-            .getByRole("alert")
-            .filter({
-              hasText:
-                "Not sent to iPhone 15. Home Assistant said “Device not registered for push notifications”.",
-            }),
+          section.getByRole("alert").filter({
+            hasText:
+              "Not sent to iPhone 15. Home Assistant said “Device not registered for push notifications”.",
+          }),
         );
         const save = "/api/services/crop_steering/phone_notifications_save?return_response";
         assert.deepEqual(

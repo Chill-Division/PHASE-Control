@@ -30,9 +30,9 @@ function boxOf(selectors: readonly string[]): Box | null {
   }
   return null;
 }
-/** The menu's entry for the page on show: the rail's on a tablet or a desktop, the tab's on a phone. */
+/** The menu's entry for the page on show: the bar's on a tablet or a desktop, the tab's on a phone. */
 const MENU = [
-  ".app-rail .rail-item[aria-current='page']",
+  ".app-nav button[aria-current='page']",
   ".phone-tabs .phone-tab[aria-current='page']",
 ];
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -136,11 +136,11 @@ export function Tour({
         data-tour-step={step.id}
       >
         <div className="tour-head">
-          <span className="tour-count">
+          <span className="eyebrow">
             {index + 1} of {steps.length}
           </span>
-          <Button variant="ghost" size="icon" aria-label="Close the tour" onClick={onClose}>
-            <X size={17} />
+          <Button variant="ghost" size="icon-sm" aria-label="Close the tour" onClick={onClose}>
+            <X aria-hidden="true" />
           </Button>
         </div>
         <h2 id={titleId} ref={heading} tabIndex={-1}>
@@ -151,9 +151,9 @@ export function Tour({
             n % 2 ? <strong key={n}>{piece}</strong> : piece,
           )}
         </p>
-        <div className="tour-actions">
+        <div className="dialog-footer tour-actions">
           {index === 0 ? (
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               Skip
             </Button>
           ) : (

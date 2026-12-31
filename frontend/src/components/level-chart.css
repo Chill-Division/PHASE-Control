@@ -1,0 +1,16 @@
+.level-side {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.level-chart > .source {
+  margin-top: 10px;
+}
+.chart-svg .level-line[data-level="remind"] {
+  stroke-dasharray: 2 4;
+}
+@media (max-width: 767px) {
+  .level-side {
+    justify-items: start;
+  }
+}

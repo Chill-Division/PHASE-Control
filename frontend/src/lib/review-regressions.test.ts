@@ -51,6 +51,7 @@ describe("adapter review regressions", () => {
 
   it("marks stale readings unavailable without aging static configuration or switches", () => {
     const states = createDemo();
+    states["sensor.crop_steering_zone_1_phase"].state = "P1"; // its target is then the peak
     states["sensor.crop_steering_vwc_zone_1"].last_updated = "2020-01-01T00:00:00Z";
     states["sensor.crop_steering_ec_zone_1"].last_updated = new Date(
       Date.now() - (6 * 60 + 1) * 60_000,
@@ -60,7 +61,7 @@ describe("adapter review regressions", () => {
     const view = buildRoom(states, discoverRooms(states)[0]);
     expect(view.zones[0].vwc.value).toBeNull();
     expect(view.zones[0].ec.value).toBeNull();
-    expect(view.zones[0].target.value).toBe(64);
+    expect(view.zones[0].target.value).toBe(58);
     expect(view.zones[0].enabled).toBe(true);
     expect(view.alerts.some((alert) => /stale/i.test(alert.detail))).toBe(true);
     expect(view.metrics[0].value).toBeNull();
@@ -69,7 +70,8 @@ describe("adapter review regressions", () => {
   it("accepts fresh data but fails closed for missing, invalid and future timestamps", () => {
     const states = createDemo();
     const room = discoverRooms(states)[0];
-    expect(buildRoom(states, room).zones[0].vwc.value).toBe(56);
+    const reads = Number(states["sensor.crop_steering_vwc_zone_1"].state);
+    expect(buildRoom(states, room).zones[0].vwc.value).toBe(reads);
     for (const timestamp of [undefined, "not-a-date", "2099-01-01T00:00:00Z"]) {
       states["sensor.crop_steering_vwc_zone_1"].last_updated = timestamp;
       expect(buildRoom(states, room).zones[0].vwc.value).toBeNull();
@@ -86,7 +88,8 @@ describe("adapter review regressions", () => {
     ).toISOString();
     states["sensor.crop_steering_engine_config"].attributes.max_sensor_age_s = 3600;
     const room = discoverRooms(states)[0];
-    expect(buildRoom(states, room).zones[0].vwc.value).toBe(56);
+    const reads = Number(states["sensor.crop_steering_vwc_zone_1"].state);
+    expect(buildRoom(states, room).zones[0].vwc.value).toBe(reads);
     states["sensor.crop_steering_ai_heartbeat"].attributes.max_sensor_age_s = 60;
     expect(buildRoom(states, room).zones[0].vwc.value).toBeNull();
   });
@@ -129,16 +132,17 @@ describe("adapter review regressions", () => {
       states[id] = { entity_id: id, state: "ok", attributes: { vwc }, last_updated: ago(0) };
     };
     const vwc = () => buildRoom(states, room).zones[0].vwc.value;
+    const reads = Number(states["sensor.crop_steering_vwc_zone_1"].state);
     states["sensor.crop_steering_vwc_zone_1"].last_updated = ago(40);
-    steered(56);
-    expect(vwc()).toBe(56); // on its own valve
+    steered(reads);
+    expect(vwc()).toBe(reads); // on its own valve
     states["sensor.crop_steering_engine_config"].attributes.plumbing = "pump_one_valve";
-    expect(vwc()).toBe(56); // and in a one-valve room, as before
+    expect(vwc()).toBe(reads); // and in a one-valve room, as before
     // The controller doesn't steer by it: at 100%, under the rescue level, one a shot didn't move, or a
     // controller from before this, which dropped it after 20 minutes on a valve of its own.
     steered(null);
     expect(vwc()).toBeNull();
-    steered(56);
+    steered(reads);
     states["sensor.crop_steering_vwc_zone_1"].last_updated = ago(121); // two hours the same
     expect(vwc()).toBeNull();
     states["sensor.crop_steering_vwc_zone_1"].last_updated = ago(40);

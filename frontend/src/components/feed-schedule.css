@@ -1,0 +1,102 @@
+/* What's fed when: the recipe in use, then the grow's weeks. */
+.feed-schedule {
+  display: grid;
+  gap: 24px;
+}
+.feed-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  align-items: end;
+  gap: 16px 32px;
+}
+.feed-next small {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.feed-plan {
+  display: grid;
+  gap: 18px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+.feed-plan-head p {
+  max-width: 84ch;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+.feed-plan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+.feed-plan-controls > .btn {
+  margin-left: auto;
+}
+.week-count {
+  display: flex;
+  gap: 8px;
+}
+.week-count input:not([type="checkbox"], [type="radio"]) {
+  width: 72px;
+  text-align: center;
+}
+/* The weeks along the grow: a rule over each, ink when done, the accent on this one. */
+.feed-weeks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 18px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feed-weeks li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.feed-weeks li::before {
+  content: "";
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+}
+.feed-weeks [data-when="done"]::before {
+  background: var(--chart-actual);
+}
+.feed-weeks [data-when="now"]::before {
+  background: var(--primary);
+}
+.feed-weeks label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.feed-weeks [data-when="now"] label {
+  color: var(--primary-strong);
+}
+.feed-weeks small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 450;
+}
+.feed-weeks select {
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .feed-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .feed-weeks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .feed-plan-controls > .btn {
+    margin-left: 0;
+  }
+}

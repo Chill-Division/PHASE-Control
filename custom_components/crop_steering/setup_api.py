@@ -194,7 +194,7 @@ def _plan_blocker(hass, entry, proposed):
     if not archiving and wanted in (current, planned):
         return None
     return (
-        f"The irrigation strategy is {status}: disarm it (Irrigation strategy > Schedule) and "
+        f"The irrigation strategy is {status}: disarm it (Strategy → Schedule) and "
         "wait for it to return to draft before changing this room's zones or archiving it"
     )
 

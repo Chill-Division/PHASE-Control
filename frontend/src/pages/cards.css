@@ -1,72 +1,31 @@
-/* Settings → Cards: the card, its look and its rooms, then the card to copy. */
-/* Even rows: the five cards three and two, the three looks one row. A phone keeps the Settings
-   options' own two columns, the first across both. */
-@media (min-width: 721px) {
-  .ha-cards .card-choices {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.ha-cards .card-choices button {
-  text-align: left;
-}
-.ha-cards .card-choices button > svg {
-  flex-shrink: 0;
-}
-.card-rooms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  border: 0;
+/* Cards: which one, then its text to copy. */
+.card-yaml {
+  max-height: 360px;
   margin: 0;
-  padding: 0;
-}
-.card-rooms legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-}
-.card-room {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-sm);
-}
-.card-room[data-disabled="true"] {
-  color: var(--muted-foreground);
-}
-.card-room small {
-  font-size: var(--text-xs);
-}
-.card-code {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-.card-code pre {
-  max-height: 340px;
+  padding: 20px 24px;
   overflow: auto;
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
+  background: var(--raised);
+  color: var(--foreground);
+  font-size: var(--text-xs);
+  line-height: 1.55;
   white-space: pre;
 }
-.card-code .form-actions {
-  align-items: center;
-  flex-wrap: wrap;
+.card-yaml:focus-visible {
+  outline-offset: -3px;
 }
 .card-sensors summary {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
   cursor: pointer;
-  font-size: var(--text-sm);
 }
 .card-sensors ul {
-  margin: 10px 0 8px;
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
   padding-left: 18px;
-  font-size: 12px;
+  list-style: disc;
+  font-size: var(--text-xs);
 }
 .card-sensors code {
   overflow-wrap: anywhere;

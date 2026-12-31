@@ -1,5 +1,3 @@
-import type { Tone } from "@/components/mini-visuals";
-
 /** A room's stock tanks, as the integration's stock services return them (stock_api.py). */
 export interface StockTank {
   id: string;
@@ -48,10 +46,39 @@ export const stockShare = (tank: Pick<StockTank, "level_l" | "capacity_l">) =>
 export const batchesLeft = (tank: Pick<StockTank, "level_l">, doseMl: number | undefined) =>
   doseMl && doseMl > 0 ? Math.floor(Math.round(tank.level_l * 1000 * 1e6) / 1e6 / doseMl) : null;
 
-/** Red at or under the low mark, amber within half as much again, normal above. */
-export function stockTone(tank: Pick<StockTank, "level_l" | "low_l">): Tone {
+/** "over" at or under the low mark, "high" within half as much again, "normal" above. */
+export function stockTone(tank: Pick<StockTank, "level_l" | "low_l">): "over" | "high" | "normal" {
   if (tank.level_l <= tank.low_l) return "over";
   return tank.level_l <= tank.low_l * 1.5 ? "high" : "normal";
+}
+
+const COUNT = ["no", "one", "two", "three", "four", "five"];
+const listed = (names: readonly string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+/** What the tanks say, over their table: the ones running out first, else how long it all lasts.
+ * `doses` is what a batch takes from each, mL, by tank. */
+export function stockTitle(
+  tanks: readonly StockTank[],
+  doses: Readonly<Record<string, number>>,
+): string {
+  if (!tanks.length) return "Stock tanks";
+  const left = (tank: StockTank) => batchesLeft(tank, doses[tank.id]);
+  const low = tanks.filter((tank) => stockTone(tank) === "over" || left(tank) === 0);
+  if (low.length > 1) return `${listed(low.map((tank) => tank.name))} are running low`;
+  if (low.length === 1) {
+    const batches = left(low[0]);
+    return batches === null || batches > 5
+      ? `${low[0].name} is running low`
+      : batches === 0
+        ? `${low[0].name} won’t last another batch`
+        : batches === 1
+          ? `${low[0].name} is down to its last batch`
+          : `${low[0].name} is down to its last ${COUNT[batches]} batches`;
+  }
+  const least = Math.min(...tanks.flatMap((tank) => left(tank) ?? []));
+  return Number.isFinite(least)
+    ? `Enough stock for about ${least} more ${least === 1 ? "batch" : "batches"}`
+    : "Stock tanks";
 }
 
 /** The checks the integration makes (stock.py clean_tanks), so the editor can say so first. */

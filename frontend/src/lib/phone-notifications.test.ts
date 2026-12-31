@@ -115,7 +115,7 @@ describe("phone notifications, as the integration publishes them", () => {
 
   it("says where notifications go, naming the controller app's phone while none is chosen", () => {
     expect(phonesNote(published())).toMatch(
-      /^None chosen, so notifications go to Pixel 8, the Notification service in the controller app's options\.$/,
+      /^None chosen, so notifications go to Pixel 8, the Notification service in the controller app’s options\.$/,
     );
     // The app's phone isn't one of Home Assistant's phones with its app, so it goes by its service.
     expect(phonesNote(published({ app_phone: "notify.telegram_grow" }))).toMatch(
@@ -123,7 +123,7 @@ describe("phone notifications, as the integration publishes them", () => {
     );
     // The app hasn't sent one. It may still name one in its options.
     expect(phonesNote(published({ app_phone: null }))).toMatch(
-      /^None chosen\. Until one is, notifications go to the Notification service in the controller app's options, if it names one\.$/,
+      /^None chosen\. Until one is, notifications go to the Notification service in the controller app’s options, if it names one\.$/,
     );
     expect(phonesNote(published({ choices: [] }))).toMatch(
       /^Home Assistant has no phone with its app signed in yet\./,

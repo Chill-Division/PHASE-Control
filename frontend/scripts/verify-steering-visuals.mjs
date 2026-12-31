@@ -5,12 +5,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
-import { lightShot } from "./light-shot.mjs";
 import { settled } from "./settled.mjs";
 import { fitsWidth } from "./fits-width.mjs";
+import { chooseRoom, confirm, runRoom, saveBand } from "./shell.mjs";
 const out = fileURLToPath(new URL("../../output/playwright/", import.meta.url));
 await mkdir(out, { recursive: true });
-const html = await readFile(new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url));
+const html = await readFile(
+  new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url),
+);
 const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
   res.end(html);
@@ -98,45 +100,27 @@ const field = (suffix, room = "") =>
 const line = (name) => page.locator(`[data-planning-line="${name}"]`);
 // Whose targets the page shows: a chip per zone, then "Whole room".
 const zoneChip = (n) =>
-  page.locator(".target-chips").getByRole("button", { name: new RegExp("Zone " + n) });
-// The settings sit in phase cards beside the day, one open at a time: by default the card of the
-// zone's phase now, and again after another zone is picked. A card opens by its head; `card` is a
-// phase ("P3") or a group's name ("Substrate").
-async function openCard(card) {
-  const section = page.locator(
-    /^P[0-3]$/.test(card)
-      ? `section.phase-card[data-phase="${card}"]`
-      : `section.phase-card[aria-label="${card}"]`,
-  );
-  const head = section.locator(".phase-card-head");
-  if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
-  await section.locator('.phase-card-head[aria-expanded="true"]').waitFor();
-}
-// The draft's bar at the foot of the page, there while the draft holds a change.
-const draftBar = page.getByRole("region", { name: "Unsaved changes" });
-const discard = draftBar.getByRole("button", { name: "Discard", exact: true });
+  page.locator(".target-chips").getByRole("button", { name: new RegExp("^Zone " + n) });
+const discard = saveBand(page).getByRole("button", { name: "Discard", exact: true });
+const save = saveBand(page).getByRole("button", { name: "Save", exact: true });
 try {
   await check(
     "P3 floor follows numeric edits; saved baseline and room values remain unchanged",
     async () => {
       await fresh("strategy");
-      await page.locator(".targets-banner").waitFor();
-      await openCard("P3");
       const floor = field("p3_emergency_vwc_threshold");
       // Each zone's axis scales to its own recorded data, so zones are compared by value and a
       // zone's draft line only against that same zone's saved line, never by pixels across zones.
-      const zoneTab = async (n) => {
-        await zoneChip(n).click();
-        await openCard("P3");
-      };
+      const zoneTab = (n) => zoneChip(n).click();
       const otherFloor = page.locator(
         '[id="setting-number.crop_steering_zone_2_p3_emergency_vwc_threshold"]',
       );
       await zoneTab(2);
       const other = await otherFloor.inputValue();
       await zoneTab(1);
+      await line("vwc").waitFor();
       const original = await floor.inputValue();
-      const savedY = await line("baseline-p3-floor").getAttribute("y1");
+      const savedY = await line("p3-floor").getAttribute("y1");
       const curve = await line("vwc").getAttribute("d");
       await floor.fill(String(Number(original) + 5));
       assert.notEqual(await line("p3-floor").getAttribute("y1"), savedY);
@@ -149,20 +133,9 @@ try {
       await discard.waitFor();
       await noOverflow();
       await axe("manual preview");
-      await page.evaluate(() => {
-        document.activeElement?.blur();
-        window.scrollTo(0, 0);
-      });
-      await lightShot(page, page, {
-        path: fileURLToPath(new URL("../../img/manual-setpoints.png", import.meta.url)),
-      });
       await zoneTab(2);
       assert.equal(await otherFloor.inputValue(), other, "Zone 2 remains unchanged");
-      assert.equal(
-        await line("p3-floor").getAttribute("y1"),
-        await line("baseline-p3-floor").getAttribute("y1"),
-        "Zone 2 draws no draft floor",
-      );
+      assert.equal(await line("baseline-p3-floor").count(), 0, "Zone 2 draws no draft floor");
       await zoneTab(1);
       assert.equal(await floor.inputValue(), String(Number(original) + 5));
       await discard.click();
@@ -190,73 +163,54 @@ try {
     await graph.locator('[data-planning-line="recorded-vwc"]').waitFor();
     assert.ok(await graph.locator('[data-planning-line="recorded-vwc-previous"]').count());
     assert.ok(await graph.locator('[data-planning-line="recorded-ec"]').count());
-    assert.match(
-      await graph.locator(".planning-recorded").innerText(),
-      /Now[\s\S]*Peak · this grow-day[\s\S]*Trough · this grow-day/,
-    );
+    await graph.getByText(/^\d+(\.\d+)?% now$/).waitFor();
     // every phase is drawn the way it runs: all six demo ramp shots, and the P2 top-ups
     assert.equal(await graph.locator('[data-planning-shot="P1"]').count(), 6);
     assert.ok((await graph.locator('[data-planning-shot="P2"]').count()) > 1);
+    // What the plan comes to, in words over it and under it.
+    await graph
+      .getByRole("heading", { name: /^Zone 1 fills to 58%, then dries back to 49\.9% overnight$/ })
+      .waitFor();
     assert.match(
-      await graph.locator(".planning-projection").innerText(),
-      /Projected day[\s\S]*measured from this zone/,
+      await graph.innerText(),
+      /\d+ maintenance shots, then it dries to [\d.]+% overnight.* A forecast, not a timetable\./,
     );
     assert.doesNotMatch(await graph.innerText(), /NaN|undefined/);
-    await graph.scrollIntoViewIfNeeded();
-    await lightShot(shot, graph, {
-      path: fileURLToPath(new URL("../../img/plan-graph.png", import.meta.url)),
-    });
+    // Under the settings, what the probe has read over days, with the targets over it.
     const history = shot
       .locator("section")
-      .filter({ has: shot.getByRole("heading", { name: "Recorded sensor behaviour" }) })
-      .first();
-    await history.locator(".sensor-chart").first().waitFor();
-    await history.scrollIntoViewIfNeeded();
-    await lightShot(shot, history, {
-      path: fileURLToPath(new URL("../../img/sensor-history.png", import.meta.url)),
-    });
+      .filter({ has: shot.getByRole("heading", { name: "What Zone 1’s probe has read" }) })
+      .last();
+    await history.getByRole("img").first().waitFor();
+    for (const span of ["24 h", "72 h", "7 d"])
+      assert.equal(await history.getByRole("button", { name: span, exact: true }).count(), 1);
+    await history.getByText("Typical daily peak", { exact: true }).first().waitFor();
     await pinned.close();
   });
   await check("Room off stands the room down and says so", async () => {
     await fresh("overview");
-    // How the room runs is one choice, the mode pill in the Overview's heading: Room off, reviewed
-    // (the room's switch, one change) and applied.
-    await page.getByRole("button", { name: /^How Flower 2 runs: Steering\. Change$/ }).click();
-    await page
-      .getByRole("dialog", { name: "How Flower 2 runs" })
-      .getByRole("radio", { name: /^Room off/ })
-      .click();
-    await page.getByRole("button", { name: /^Apply 1 change/ }).click();
-    const on = page.getByRole("button", { name: /^How Flower 2 runs: Room off\. Change$/ });
-    await on.first().waitFor();
-    // One switch on the Overview, in its heading: the banner there only says so.
-    assert.equal(await on.count(), 1);
-    assert.equal(
-      await page
-        .locator(".room-header")
-        .getByRole("button", { name: /Room off/ })
-        .count(),
-      1,
-    );
-    assert.equal(await page.getByRole("button", { name: "Switch room on…" }).count(), 0);
-    const banner = page.locator(".room-off-banner");
-    await banner.waitFor();
-    assert.equal(await banner.getByRole("button").count(), 0, "The Overview's banner only says so");
-    assert.match(await banner.innerText(), /no irrigation, no alerts/i);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await lightShot(page, page, {
-      path: fileURLToPath(new URL("../../img/room-off.png", import.meta.url)),
-      clip: { x: 0, y: 0, width: 1600, height: 760 },
-    });
-    // Any other page: the banner carries the switch. Same document, so the demo keeps its
-    // in-memory state; a reload would switch the room back on.
+    // How the room runs is one choice, behind the band's Change: Room off, reviewed (the room's
+    // switch, one change) and done.
+    const band = page.locator('[data-room-status="room:"]');
+    assert.match(await band.innerText(), /Steering on Today’s targets/);
+    await runRoom(page, "Room off");
+    await page.locator('[data-room-status="room:"][data-tone="off"]').waitFor();
+    await page.getByRole("heading", { name: "Flower 2 is switched off", level: 1 }).waitFor();
+    assert.match(await band.innerText(), /no irrigation and no alerts/i);
+    assert.equal(await page.locator("[data-needs-you]").count(), 0, "Nothing needs anyone");
+    // The way back is on the band, and it is the only one on the page.
+    await band.getByRole("button", { name: "Switch Flower 2 on…", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /^Switch .* on/ }).count(), 1);
+    // On any other page a line at the top says so, with the same way back. Same document, so the demo keeps its in-memory
+    // state: a reload would switch the room back on.
     await page.evaluate(() => (location.hash = "#/insights"));
-    await banner.getByRole("button", { name: "Switch room on…" }).waitFor();
+    const banner = page.locator(".room-off-banner");
+    await banner.getByRole("button", { name: /^Switch .*on…$/ }).waitFor();
   });
   await check("P1 controls reshape preview; invalid drafts cannot apply", async () => {
     // Flower 1: Auto setpoints sets Flower 2's peak targets, which can't be typed in.
     await fresh("strategy", "f1_");
-    await openCard("P1");
+    await line("vwc").waitFor();
     const target = field("p1_target_vwc", "f1_");
     // The VWC axis scales to what is plotted, so compare what each line plots, not its pixels.
     const before = await line("vwc").getAttribute("data-planning-values");
@@ -265,61 +219,65 @@ try {
     assert.equal(await line("baseline-vwc").getAttribute("data-planning-values"), before);
     await target.fill("999");
     assert.equal(await target.getAttribute("aria-invalid"), "true");
-    assert.equal(
-      await draftBar.getByRole("button", { name: "Review and apply", exact: true }).isDisabled(),
-      true,
-    );
+    assert.equal(await save.isDisabled(), true);
     await discard.click();
   });
-  await check("A target dragged on the chart stays under the pointer with the page scrolled down", async () => {
-    // Scrolled to the end, the sticky preview is held in place by its foot: the field being dragged
-    // turning into a draft, and the words around the chart changing length, slid the chart under a
-    // still pointer, and the maintenance trigger ran away (from 55.5 to 30 in one 10 px step). The
-    // chart is no longer sticky: brought back into view from the end, it is dragged with the page
-    // scrolled down, while the field turns into a draft and the draft bar appears.
-    await page.setViewportSize({ width: 1280, height: 720 });
-    // Flower 1: on Flower 2 Auto setpoints sets the trigger, which the chart then holds still.
-    await fresh("strategy", "f1_");
-    await page.evaluate(() => {
-      document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
-    });
-    const handle = page.locator("circle.planning-handle[aria-label^='Maintenance']").first();
-    await handle.scrollIntoViewIfNeeded();
-    assert.ok(
-      await page.evaluate(() => document.scrollingElement.scrollTop > 0),
-      "the page is scrolled down",
-    );
-    const chartTop = () => handle.evaluate((h) => h.ownerSVGElement.getBoundingClientRect().top);
-    const handleY = () =>
-      handle.evaluate((h) => {
-        const r = h.getBoundingClientRect();
-        return r.top + r.height / 2;
+  await check(
+    "A target dragged on the chart stays under the pointer with the page scrolled down",
+    async () => {
+      // The field being dragged turns into a draft, the words around the chart change length and the
+      // band to save it comes up from the foot of the window. None of it may move the chart under a
+      // still pointer: when it did, the maintenance trigger ran away (from 55.5 to 30 in one 10 px
+      // step).
+      await page.setViewportSize({ width: 1280, height: 720 });
+      // Flower 1: on Flower 2 Auto setpoints sets the trigger, which the chart then holds still.
+      await fresh("strategy", "f1_");
+      await page.evaluate(() => {
+        document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
       });
-    const box = await handle.boundingBox();
-    const x = box.x + box.width / 2;
-    let y = box.y + box.height / 2;
-    const top = await chartTop();
-    const start = Number(await handle.getAttribute("aria-valuenow"));
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    for (let step = 1; step <= 40; step++) {
-      y += 2;
+      const handle = page.locator("circle.planning-handle[aria-label^='Maintenance']").first();
+      await handle.scrollIntoViewIfNeeded();
+      assert.ok(
+        await page.evaluate(() => document.scrollingElement.scrollTop > 0),
+        "the page is scrolled down",
+      );
+      const chartTop = () => handle.evaluate((h) => h.ownerSVGElement.getBoundingClientRect().top);
+      const handleY = () =>
+        handle.evaluate((h) => {
+          const r = h.getBoundingClientRect();
+          return r.top + r.height / 2;
+        });
+      const box = await handle.boundingBox();
+      const x = box.x + box.width / 2;
+      let y = box.y + box.height / 2;
+      const top = await chartTop();
+      const start = Number(await handle.getAttribute("aria-valuenow"));
       await page.mouse.move(x, y);
-      await page.waitForTimeout(20);
-      assert.ok(Math.abs((await chartTop()) - top) < 2, `the chart moved at step ${step}`);
-      assert.ok(Math.abs((await handleY()) - y) < 4, `the target left the pointer at step ${step}`);
-    }
-    await page.mouse.up();
-    const end = Number(await handle.getAttribute("aria-valuenow"));
-    assert.ok(end < start && end > start - 30, `80 px moved the trigger from ${start} to ${end}`);
-    await discard.click();
-    await page.setViewportSize({ width: 1600, height: 1100 });
-  });
+      await page.mouse.down();
+      for (let step = 1; step <= 40; step++) {
+        y += 2;
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(20);
+        assert.ok(Math.abs((await chartTop()) - top) < 2, `the chart moved at step ${step}`);
+        assert.ok(
+          Math.abs((await handleY()) - y) < 4,
+          `the target left the pointer at step ${step}`,
+        );
+      }
+      await page.mouse.up();
+      const end = Number(await handle.getAttribute("aria-valuenow"));
+      assert.ok(end < start && end > start - 30, `80 px moved the trigger from ${start} to ${end}`);
+      await discard.click();
+      await page.setViewportSize({ width: 1600, height: 1100 });
+    },
+  );
   await check(
     "Field capacity suggestion names its source, fills only the local draft and is never applied by itself",
     async () => {
       await fresh("strategy");
-      await openCard("Substrate");
+      // The suggestions come with everything else each setting has to say.
+      const explain = page.getByLabel("Explain every setting", { exact: true });
+      await explain.check();
       // Zone 1's supervisor is tracking, so the controller has a learned peak to offer. It sets
       // Full saturation itself, though, so neither the field nor the suggestion can change it.
       const managed = page.locator('[id="context-number.crop_steering_zone_1_field_capacity"]');
@@ -327,16 +285,15 @@ try {
       await learned.waitFor();
       assert.match(
         await learned.innerText(),
-        /^Suggestion · Learned peak 60\.0%, the ceiling Auto setpoints has learned for this zone\. Auto setpoints itself sets Full saturation 2 points above the peak VWC target\./,
+        /^Suggestion · Learned peak 59\.0%, the ceiling Auto setpoints has learned for this zone\. Auto setpoints itself sets Full saturation 2 points above the peak VWC target\./,
       );
       assert.equal(await field("field_capacity").isDisabled(), true);
       assert.equal(
-        await managed.getByRole("button", { name: "Use 60% in draft", exact: true }).isDisabled(),
+        await managed.getByRole("button", { name: "Use 59% in draft", exact: true }).isDisabled(),
         true,
       );
       // Zone 2's supervisor is still learning: the suggestion falls back to recorded history.
       await zoneChip(2).click();
-      await openCard("Substrate");
       const typical = page.locator(
         '[id="context-number.crop_steering_zone_2_field_capacity"] .setting-suggestion',
       );
@@ -347,34 +304,34 @@ try {
       );
       // Flower 1 runs without Auto setpoints: its suggestion goes into the draft, and only there.
       await fresh("strategy", "f1_");
-      await openCard("Substrate");
+      await explain.check();
       const capacity = field("field_capacity", "f1_");
       const context = page.locator('[id="context-number.crop_steering_f1_zone_1_field_capacity"]');
       await context.locator(".setting-suggestion").waitFor();
       const use = context.getByRole("button", { name: /^Use \d+(?:\.\d+)?% in draft$/ });
       const offered = (await use.innerText()).match(/^Use (\S+)% in draft$/)[1];
-      assert.notEqual(offered, "70", "The demo's suggestion differs from the zone's 70%");
-      assert.equal(await capacity.inputValue(), "70", "A suggestion must not change the field");
+      const saved = await capacity.inputValue();
+      assert.notEqual(offered, saved, "The demo's suggestion differs from the zone's own");
       assert.equal(await discard.count(), 0, "A suggestion must not create a draft");
       await use.click();
       assert.equal(await capacity.inputValue(), offered, "The draft holds the suggested value");
-      // Draft only: the controller keeps its saved value until the change is reviewed and applied.
-      await page
-        .locator('[id="hint-number.crop_steering_f1_zone_1_field_capacity"]')
-        .getByText("Was 70 %", { exact: true })
-        .waitFor();
+      // Draft only: the controller keeps its saved value until the change is reviewed and saved.
+      await context.getByText(`Was ${saved} %`, { exact: true }).waitFor();
       assert.equal(await use.isDisabled(), true);
-      assert.equal(await draftBar.locator(".draft-count").innerText(), "1", "One change in draft");
-      await draftBar.getByRole("button", { name: "Review and apply", exact: true }).click();
-      await page.getByRole("button", { name: /^Apply 1 change/ }).waitFor();
+      await saveBand(page)
+        .getByText("One change to Zone 1, not saved yet", { exact: true })
+        .waitFor();
+      await save.click();
+      const review = page.getByRole("dialog");
+      await review.getByText("Zone 1 · Full saturation (most it holds)", { exact: true }).waitFor();
       assert.match(
-        await page.getByRole("dialog").locator(".review-row").innerText(),
-        new RegExp(`Zone 1 · Full saturation \\(most it holds\\)[\\s\\S]*70 %[\\s\\S]*${offered} %`),
+        await review.innerText(),
+        new RegExp(`${saved} %[\\s\\S]*${offered} %`),
+        "the review says what it was and what it will be",
       );
-      await page.getByRole("button", { name: "Back to editing", exact: true }).click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await confirm(page, "Cancel");
       await discard.click();
-      assert.equal(await capacity.inputValue(), "70");
+      assert.equal(await capacity.inputValue(), saved);
       await axe("field capacity suggestion");
     },
   );
@@ -382,135 +339,105 @@ try {
     "Runtime estimates show all-plant zone litres and per-plant water separately",
     async () => {
       await fresh("water");
-      const water = page.getByRole("region", { name: "Zone 1 water delivery" });
-      // A labelled section is exposed as a region by the accessibility tree.
-      await water.getByLabel("Try a valve-open runtime · seconds").fill("120");
-      assert.match(await water.locator(".wd-effective").innerText(), /133\.3 mL \/ plant/);
-      assert.match(await water.locator(".wd-effective").innerText(), /4\.8(?:0)? L \/ zone/);
-      await water.getByLabel("Try a valve-open runtime · seconds").fill("60");
-      assert.match(await water.locator(".wd-effective").innerText(), /66\.7 mL \/ plant/);
-      assert.match(await water.locator(".wd-effective").innerText(), /2\.4(?:0)? L \/ zone/);
-      assert.match(await water.innerText(), /Total substrate capacity/);
-      assert.match(await water.innerText(), /216/);
+      const water = page.getByRole("region", { name: "What a shot gives", exact: true });
+      const says = async (name) =>
+        water
+          .locator(".shot-try dl > div")
+          .filter({ has: page.getByText(name, { exact: true }) })
+          .locator("dd")
+          .innerText();
+      const seconds = water.getByLabel("Valve open for", { exact: true });
+      await seconds.fill("120");
+      assert.equal(await says("Each plant"), "133 mL");
+      assert.equal(await says("The zone"), "4.8 L");
+      await seconds.fill("60");
+      assert.equal(await says("Each plant"), "67 mL");
+      assert.equal(await says("The zone"), "2.4 L");
+      assert.match(await water.innerText(), /Growing medium\s+216 L/);
       // Today's water, shared across the zone's 36 plants, beside the zone's total.
-      const row = page.locator(".wu-table tbody tr").filter({ hasText: "Zone 1" });
-      assert.match(await row.innerText(), /5\.3(?:0)? L/);
-      assert.match(await row.innerText(), /147 mL per plant, 36 plants/);
+      const row = page.locator(".water-table tbody tr").filter({ hasText: "Zone 1" });
+      await row.waitFor();
+      const cell = async (label) =>
+        Number.parseFloat(await row.locator(`[data-label="${label}"]`).innerText());
+      const [zone, plant] = [await cell("Today"), await cell("A plant today")];
+      assert.ok(Math.abs(zone / 36 - plant) < 0.006, `${zone} L is ${plant} L a plant`);
+      assert.match(await row.innerText(), /36 plants/);
     },
   );
   await check(
     "Register, compare and archive runs with bounded dates and room isolation",
     async () => {
       await fresh("compare");
-      // The page's own title is for a screen reader now: the section header names the page.
-      await page
-        .getByRole("heading", { name: "Compare runs", exact: true })
-        .waitFor({ state: "attached" });
-      await page.getByRole("img", { name: /Recorded VWC and EC/ }).waitFor();
+      await page.getByRole("heading", { name: "Compare runs", exact: true, level: 1 }).waitFor();
+      const drawn = page.locator('[data-comparison-series="current-vwc"]');
+      await drawn.first().waitFor();
+      const loaded = () =>
+        page.getByText("Loading recorded history…").waitFor({ state: "detached" });
+      const run = (name) => page.locator(".run-list > li").filter({ hasText: name });
       const dateAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+      const form = page.getByRole("dialog");
       async function register(name, start, end = "") {
-        await page.getByRole("button", { name: "Add run", exact: true }).click();
-        await page.getByLabel("Run name", { exact: true }).fill(name);
-        await page.getByLabel("Run start date", { exact: true }).fill(start);
-        await page.getByLabel("Run end date", { exact: true }).fill(end);
-        await page.getByRole("button", { name: "Save run record", exact: true }).click();
-        await page.locator(".comparison-run-list article").filter({ hasText: name }).waitFor();
+        await page.getByRole("button", { name: "Add a run", exact: true }).click();
+        await form.getByLabel("Name", { exact: true }).fill(name);
+        await form.getByLabel("Started", { exact: true }).fill(start);
+        await form.getByLabel(/^Ended/).fill(end);
+        await confirm(page, "Save run");
+        await run(name).waitFor();
       }
-      await page.getByRole("button", { name: "Add run", exact: true }).click();
-      await page.getByLabel("Run name", { exact: true }).fill("Unsaved run draft");
-      await page
-        .locator("nav.app-rail")
-        .getByRole("button", { name: "Overview", exact: true })
-        .click();
-      await page.getByRole("heading", { name: "Discard unsaved workspace changes?" }).waitFor();
-      await page.getByRole("button", { name: "Keep editing", exact: true }).click();
-      assert.equal(
-        await page.getByLabel("Run name", { exact: true }).inputValue(),
-        "Unsaved run draft",
-      );
-      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      // Cancelled, nothing is kept of it.
+      await page.getByRole("button", { name: "Add a run", exact: true }).click();
+      await form.getByLabel("Name", { exact: true }).fill("Never saved");
+      await confirm(page, "Cancel");
+      assert.equal(await run("Never saved").count(), 0);
       await register("Previous room run", dateAgo(80), dateAgo(50));
       await register("Current room run", dateAgo(16));
       await page
         .getByLabel("Previous run", { exact: true })
         .selectOption({ label: "Previous room run" });
-      const previous = page.locator(".comparison-chart path").filter({ hasText: "Previous VWC" });
+      const previous = page.locator('[data-comparison-series="previous-vwc"]').first();
       await previous.waitFor();
       assert.ok((await previous.getAttribute("d"))?.length > 10, "Previous retained curve");
+      const covering = page.getByLabel("Covering", { exact: true });
       for (const period of ["day", "week", "month", "run"]) {
-        await page.getByLabel("Comparison history range", { exact: true }).selectOption(period);
-        await page
-          .getByText("Loading selected-zone Recorder history…", { exact: true })
-          .waitFor({ state: "hidden" });
-        await page.getByRole("img", { name: /Recorded VWC and EC/ }).waitFor();
-        assert.ok((await page.locator(".comparison-chart path").count()) >= 4);
+        await covering.selectOption(period);
+        await loaded();
+        // Moisture and EC, each on its own chart: this run, the one before it and the targets.
+        for (const metric of ["vwc", "ec"])
+          for (const series of ["current", "target"])
+            await page
+              .locator(`[data-comparison-series="${series}-${metric}"]`)
+              .first()
+              .waitFor({ state: "attached" }); // a level line has no height to be seen by
       }
-      await page.getByLabel("Comparison history range", { exact: true }).selectOption("week");
-      await page.getByLabel("Target reference", { exact: true }).selectOption("saved");
-      await page
-        .getByText("Loading selected-zone Recorder history…", { exact: true })
-        .waitFor({ state: "hidden" });
+      await covering.selectOption("week");
+      await page.getByLabel("Targets drawn", { exact: true }).selectOption("saved");
+      await loaded();
       assert.ok(
-        (await page.locator('[data-comparison-series=\"target-floor\"]').count()) > 0,
+        (await page.locator('[data-comparison-series="target-floor"]').count()) > 0,
         "Daily P3 reference is rendered",
       );
       assert.ok(
-        (await page.locator('[data-comparison-series=\"target-vwc\"]').count()) > 0,
+        (await page.locator('[data-comparison-series="target-vwc"]').count()) > 0,
         "Full daily VWC reference is rendered",
       );
       await noOverflow();
       await axe("run comparison");
-      await page.evaluate(() => {
-        document.activeElement?.blur();
-        window.scrollTo(0, 0);
-      });
-      await lightShot(page, page, {
-        path: fileURLToPath(new URL("../../img/run-comparison.png", import.meta.url)),
-        fullPage: true,
-      });
       const downloaded = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Export metadata", exact: true }).click();
+      await page.getByRole("button", { name: "Export", exact: true }).click();
       const metadata = JSON.parse(await readFile(await (await downloaded).path(), "utf8"));
       assert.equal(metadata.room_id, "room:");
       assert.equal(metadata.runs.length, 5); // Three sample records plus this workflow's two.
-      assert.ok(metadata.runs.every((run) => run.zones.length === 3 && run.captured_at));
-      const past = page
-        .locator(".comparison-run-list article")
-        .filter({ hasText: "Previous room run" });
-      await past.getByRole("button", { name: "Archive", exact: true }).click();
-      await past.waitFor({ state: "hidden" });
-      await page.getByLabel("Include archived run records").check();
-      await page
-        .locator(".comparison-run-list article")
-        .filter({ hasText: "Previous room run" })
-        .getByRole("button", { name: "Restore", exact: true })
-        .click();
-      // Flower 1 (room:f1_), picked from the desktop's rooms column.
-      await page
-        .getByRole("navigation", { name: "Rooms" })
-        .getByRole("button", { name: /Flower 1/ })
-        .click();
-      await page
-        .locator('nav.rooms-column .room-card[aria-current="page"]')
-        .filter({ hasText: "Flower 1" })
-        .waitFor();
-      await page.waitForFunction(
-        () => document.querySelectorAll(".comparison-run-list article").length >= 2,
-      );
-      assert.equal(
-        await page
-          .locator(".comparison-run-list article")
-          .filter({ hasText: "Previous room run" })
-          .count(),
-        0,
-      );
-      assert.equal(
-        await page
-          .locator(".comparison-run-list article")
-          .filter({ hasText: "Current room run" })
-          .count(),
-        0,
-      );
+      assert.ok(metadata.runs.every((item) => item.zones.length === 3 && item.captured_at));
+      const past = run("Previous room run");
+      await past.getByRole("button", { name: /^Archive/ }).click();
+      await past.waitFor({ state: "detached" });
+      await page.getByLabel("Show archived runs", { exact: true }).check();
+      await past.getByRole("button", { name: /^Restore/ }).click();
+      await past.getByRole("button", { name: /^Archive/ }).waitFor();
+      await chooseRoom(page, "Flower 1");
+      await page.waitForFunction(() => document.querySelectorAll(".run-list > li").length >= 2);
+      assert.equal(await run("Previous room run").count(), 0);
+      assert.equal(await run("Current room run").count(), 0);
       await page.setViewportSize({ width: 390, height: 844 });
       await noOverflow();
       await axe("mobile run comparison");
@@ -521,8 +448,11 @@ try {
   await check("Mobile phase editing stays usable without page overflow", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await fresh("strategy");
-    await openCard("P3");
     await field("p3_emergency_vwc_threshold").fill("40");
+    // What isn't saved yet stays in reach, over the tabs at the foot of the screen.
+    const band = await saveBand(page).boundingBox();
+    const tabs = await page.locator("nav.phone-tabs").boundingBox();
+    assert.ok(band.y > 0 && band.y + band.height <= tabs.y + 1, JSON.stringify({ band, tabs }));
     await noOverflow();
     await axe("mobile setpoints");
     await page.screenshot({ path: out + "visual-mobile-setpoints.png", fullPage: true });

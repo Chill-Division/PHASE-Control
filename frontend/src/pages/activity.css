@@ -1,0 +1,41 @@
+/* Activity: the controller's records, a card a day. */
+.activity-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.activity-tools .search-field {
+  max-width: none;
+}
+.activity-rows > li {
+  grid-template-columns: 82px 96px minmax(0, 1fr) auto;
+}
+.activity-rows time {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.activity-rows span:not(.pill) {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.activity-rows p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .activity-tools > select {
+    flex: 1 1 140px;
+  }
+  .activity-tools > .btn {
+    flex: 1 1 100%;
+  }
+  .activity-rows > li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .activity-rows p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

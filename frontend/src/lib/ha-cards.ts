@@ -20,7 +20,7 @@ export const CARD_KINDS: { id: CardKind; label: string; about: string }[] = [
     id: "next",
     label: "Next up",
     about:
-      "Each room's next event, a shot or a phase change, whichever comes first, and when. A predicted time is marked ≈.",
+      "Each room’s next event, a shot or a phase change, whichever comes first, and when. A predicted time is marked ≈.",
   },
   {
     id: "refill",
@@ -32,7 +32,7 @@ export const CARD_KINDS: { id: CardKind; label: string; about: string }[] = [
     id: "glance",
     label: "Room at a glance",
     about:
-      "Each zone's phase, VWC, EC and water today, then the room's next event and what needs you.",
+      "Each zone’s phase, VWC, EC and water today, then the room’s next event and what needs you.",
   },
   {
     id: "needs",
@@ -42,41 +42,42 @@ export const CARD_KINDS: { id: CardKind; label: string; about: string }[] = [
   },
   {
     id: "water",
-    label: "Today's water",
+    label: "Today’s water",
     about: "The water each room has had this grow-day, and in how many shots.",
   },
 ];
 
 export const CARD_LOOKS: { id: CardLook; label: string }[] = [
-  { id: "plain", label: "Home Assistant's own" },
-  { id: "dark", label: "PHASE Control, dark" },
   { id: "light", label: "PHASE Control, light" },
+  { id: "dark", label: "PHASE Control, dark" },
+  { id: "plain", label: "Home Assistant’s own" },
 ];
 
-/** PHASE Control's blue (the brand guide's Dark and Light), the phases' colours and the notices' as
- * the dashboard draws them in each theme (styles.css). */
+/** PHASE Control's blue (the brand guide's Dark and Light), then the guide's chart colours for the
+ * phases, which must be told apart by their dots, and its support colours for the notices. On a dark
+ * dashboard what is good turns white, as it does in this one. */
 const COLOURS = {
   dark: {
     accent: "#03A9F4",
-    P0: "#e0a04a",
-    P1: "#45c29b",
-    P2: "#7aa5ec",
-    P3: "#9b98e3",
-    critical: "#f28b82",
-    warning: "#ff9800",
-    info: "#9aa5b1",
-    ok: "#81c995",
+    P0: "#D9773A",
+    P1: "#5B8FD6",
+    P2: "#4FA873",
+    P3: "#A874E4",
+    critical: "#F4978E",
+    warning: "#D9773A",
+    info: "#B9B9B4",
+    ok: "#FFFFFF",
   },
   light: {
     accent: "#007EAE",
-    P0: "#a15c07",
-    P1: "#0f7b5f",
-    P2: "#2459a8",
-    P3: "#3b3a7a",
-    critical: "#b3261e",
-    warning: "#e65100",
-    info: "#5b6672",
-    ok: "#2e7d32",
+    P0: "#C05600",
+    P1: "#3B6FB6",
+    P2: "#2F7D4F",
+    P3: "#9E3B84",
+    critical: "#B42318",
+    warning: "#B4541A",
+    info: "#64645F",
+    ok: "#2F6B45",
   },
 } as const;
 type Colours = (typeof COLOURS)[keyof typeof COLOURS];

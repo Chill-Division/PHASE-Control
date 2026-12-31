@@ -1,390 +1,236 @@
-/* The shell: a rail of sections on a tablet or a desktop, the rooms as a second column on a desktop
-   (as chips above the page on a tablet or a phone), and tabs at the foot of a phone. */
+/* The bar across the top, the rooms under it, and tabs at the foot of a phone. */
 .app-frame {
   min-height: 100vh;
-  display: flex;
   background: var(--canvas);
 }
-/* Each column runs the page's full height, its contents held at the top of the window. */
-.app-rail {
-  width: 76px;
-  flex: none;
-  align-self: stretch;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  z-index: 30;
-}
-.app-rail-inner {
+.app-bar {
   position: sticky;
   top: 0;
-  height: 100vh;
-  height: 100dvh;
-  box-sizing: border-box;
-  padding: 18px 8px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
+  z-index: 30;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
 }
-.rail-brand {
-  display: flex;
-  justify-content: center;
-  padding-bottom: 14px;
+.dark .app-bar {
+  background: color-mix(in srgb, var(--background) 92%, transparent);
 }
-.rail-brand .brand-mark {
+.app-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100% - 40px, 1120px);
+  min-height: 68px;
+  margin-inline: auto;
+}
+.ha-menu {
+  margin: 0 -4px 0 -10px;
+}
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--ink);
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
   width: 40px;
   height: 40px;
   border-radius: 11px;
-}
-.brand-mark {
   background: var(--primary);
   color: var(--primary-foreground);
-  display: grid;
-  place-items: center;
 }
-.rail-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 9px 2px 8px;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
+.app-brand strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.app-brand small {
+  display: block;
   color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.2;
-  text-align: center;
+  font-size: var(--text-label);
+  font-weight: 550;
+  line-height: 1.25;
 }
-.rail-item:hover {
-  background: var(--well);
+.app-maker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
 }
-.rail-item[aria-current="page"] {
-  color: var(--tone-info-ink);
-  background: var(--tone-info-bg);
-  font-weight: 600;
+/* The logo is black or white, never a colour. */
+.app-maker svg {
+  display: block;
+  color: #000000;
 }
-.rail-ha {
-  border: 1px solid var(--border);
+.dark .app-maker svg {
+  color: #ffffff;
 }
-.rail-icon,
-.phone-tab-icon {
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.app-nav > button {
   position: relative;
-  display: inline-flex;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
 }
-.rail-badge {
+/* The name at its bold width, so the bar doesn't shift as the section changes. */
+.app-nav > button::after {
+  content: attr(data-name);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 650;
+  visibility: hidden;
+}
+.app-nav > button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.app-nav > button[aria-current="page"] {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-weight: 650;
+}
+.draft-count {
   position: absolute;
-  top: -6px;
-  right: -10px;
+  top: -5px;
+  right: -3px;
   min-width: 20px;
   height: 20px;
-  box-sizing: border-box;
   padding: 0 5px;
-  border-radius: 10px;
   border: 2px solid var(--surface);
-  background: #e9b949;
-  color: #16202a;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 700;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-label);
   font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
   text-align: center;
 }
-.rail-spacer {
-  flex: 1;
+.btn.theme-toggle {
+  width: 40px;
+  height: 40px;
+  border-color: var(--line-strong);
 }
 
-.rooms-column {
-  width: 284px;
-  flex: none;
-  align-self: stretch;
-  background: color-mix(in srgb, var(--surface) 55%, var(--canvas));
-  border-right: 1px solid var(--border);
-}
-.rooms-column-inner {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100dvh;
-  box-sizing: border-box;
-  padding: 24px 14px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-}
-.rooms-column-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 0 8px 10px;
-}
-.rooms-column-head h2 {
-  font-size: 15px;
-}
-.rooms-column-head span {
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
-.room-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  text-align: left;
-}
-.room-card[aria-current="page"] {
-  background: var(--tone-info-bg);
-  border-color: var(--tone-info-line);
-}
-.room-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.room-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.room-card-head strong {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.room-card-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--tone-paused-ink);
-  white-space: nowrap;
-}
-.room-card-mode[data-held] {
-  color: var(--tone-warning-ink);
-}
-.room-card-mode i {
-  width: 7px;
-  height: 7px;
-  border-radius: 4px;
-}
-.room-card-line {
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--muted-foreground);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.rooms-column[data-offline] .room-card {
-  opacity: 0.7;
-}
-.room-card[data-tone="stopped"] .room-card-line,
-.room-chip[data-tone="stopped"] {
-  color: var(--tone-critical-ink);
-}
-.room-card[data-tone="warning"] .room-card-line,
-.room-card[data-tone="stale"] .room-card-line {
-  color: var(--tone-warning-ink);
-}
-.rooms-column-foot {
-  margin-top: auto;
-  padding: 0 8px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--muted-foreground);
-}
-.mini-dial-none {
-  display: inline-block;
-  border-radius: 50%;
-  border: 2px dashed var(--border);
-  box-sizing: border-box;
-  flex: none;
-}
-
-.room-chips {
-  display: flex;
-  flex-direction: row;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 0 4px;
-  scrollbar-width: none;
-}
-.room-chip {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  box-sizing: border-box;
-  padding: 0 12px 0 8px;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.room-chip[aria-current="page"] {
-  background: var(--tone-info-bg);
-  border-color: var(--tone-info-line);
-}
-.room-chip > i {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--good);
-}
-.room-chip[data-tone="stopped"] > i {
-  background: var(--destructive);
-}
-.room-chip[data-tone="warning"] > i,
-.room-chip[data-tone="stale"] > i {
-  background: var(--warning);
-}
-.room-chip[data-tone="off"] > i {
-  background: var(--muted-foreground);
-}
-
-.app-page {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-/* The phone's top row (PhoneTop): on a tablet and a computer only its rooms show, where they always
-   were, and the rail has Home Assistant's menu. */
-.phone-top {
-  display: contents;
-}
-.phone-ha,
-.phone-brand {
-  display: none;
-}
-.app-page > .phone-top > .room-chips {
-  padding: 12px 24px 0;
-}
 #main-content {
-  flex: 1;
   outline: none;
-  padding: 24px 32px 40px;
 }
 .main-inner {
-  max-width: 1320px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
+  width: min(100% - 40px, 1120px);
+  margin-inline: auto;
+  padding: 24px 0 56px;
 }
 
-.section-header {
+.room-bar {
   display: flex;
   align-items: center;
+  gap: 8px 16px;
+  min-height: 44px;
+}
+.room-chips {
+  display: flex;
   flex-wrap: wrap;
-  gap: 12px 16px;
+  gap: 8px;
+  min-width: 0;
 }
-.section-title {
-  font-size: 28px;
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.section-header-gap {
-  flex: 1;
-}
-.segmented {
+.room-chip {
   display: inline-flex;
-  padding: 4px;
-  gap: 4px;
-  border-radius: 14px;
-  background: var(--well);
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.segmented > button {
   flex: none;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  font-weight: 500;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 16px 8px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
 }
-.segmented > button[aria-current="page"],
-.segmented > button[aria-pressed="true"],
-.segmented > button[aria-checked="true"] {
-  background: var(--surface);
-  color: var(--foreground);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgb(22 32 42 / 12%);
+.room-chip:hover {
+  border-color: var(--ink);
+}
+.room-chip small {
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 450;
+}
+.room-chip > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chart-context);
+}
+.room-chip[data-tone="watering"] > i {
+  background: var(--primary);
+}
+.room-chip[data-tone="stopped"] > i,
+.room-chip[data-tone="stale"] > i {
+  background: var(--destructive);
+}
+.room-chip[data-tone="warning"] > i {
+  background: var(--warning);
+}
+.room-chip[aria-current="page"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.room-chip[aria-current="page"] small {
+  color: color-mix(in srgb, var(--on-ink) 76%, var(--ink));
+}
+/* On ink, the band's shades of the same colours. */
+.room-chip[aria-current="page"][data-tone="watering"] > i {
+  background: var(--band-fill);
+}
+.room-chip[aria-current="page"][data-tone="stopped"] > i,
+.room-chip[aria-current="page"][data-tone="stale"] > i {
+  background: var(--band-danger);
+}
+.room-chip[aria-current="page"][data-tone="warning"] > i {
+  background: var(--band-warning);
+}
+.room-chips[data-offline] .room-chip > i {
+  background: var(--chart-context);
 }
 .page-utilities {
   display: flex;
   align-items: center;
   gap: 2px;
+  margin: 0 -12px 0 auto;
 }
 .live-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 4px;
-  font-size: 12px;
+  margin-right: 6px;
   color: var(--muted-foreground);
+  font-size: 13.5px;
   white-space: nowrap;
 }
-.live-status i {
-  width: 7px;
-  height: 7px;
-  border-radius: 4px;
-  background: var(--muted-foreground);
-}
-.live-status[data-connection="live"] i {
-  background: var(--good);
-}
-.live-status[data-connection="demo"] i {
-  background: var(--warning);
-}
 .live-status[data-connection="offline"] {
-  color: var(--tone-critical-ink);
-}
-.live-status[data-connection="offline"] i {
-  background: var(--destructive);
-}
-.icon-button {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 22px;
-  background: transparent;
-  color: var(--muted-foreground);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.icon-button:hover:not(:disabled) {
-  background: var(--well);
-  color: var(--foreground);
-}
-.icon-button:disabled {
-  opacity: 0.5;
+  color: var(--destructive);
+  font-weight: 600;
 }
 
 .phone-tabs {
@@ -395,7 +241,7 @@
   flex-wrap: wrap;
   gap: 4px 16px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .running-versions > div {
   display: flex;
@@ -406,111 +252,133 @@
 }
 .running-versions dd {
   margin: 0;
+  color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* A desktop with one room has no rooms column; a tablet has the chips instead. */
-@media (max-width: 1279px) {
-  .rooms-column {
-    display: none;
+/* A tablet: the sections on a row of their own. */
+@media (max-width: 1060px) {
+  .app-bar-inner {
+    flex-wrap: wrap;
+    gap: 0 14px;
+    padding-top: 12px;
+  }
+  .theme-toggle {
+    margin-left: auto;
+  }
+  .app-nav {
+    order: 9;
+    width: calc(100% + 40px);
+    margin: 8px -20px 0;
+    padding: 0 20px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
-@media (min-width: 1280px) {
-  .app-page > .phone-top > .room-chips {
-    display: none;
-  }
-}
-/* A phone: no rail, the tabs at the foot, the page full width. */
+/* A phone: the bar scrolls away with the page, and the sections are tabs at the foot. */
 @media (max-width: 767px) {
-  .app-rail {
+  .app-bar {
+    position: static;
+  }
+  .app-bar-inner {
+    flex-wrap: nowrap;
+    gap: 11px;
+    width: calc(100% - 32px);
+    min-height: 64px;
+    padding-top: 0;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .brand-mark svg {
+    width: 22px;
+    height: 22px;
+  }
+  .app-brand {
+    gap: 9px;
+  }
+  .app-brand strong {
+    font-size: 16px;
+  }
+  .app-maker {
+    gap: 9px;
+    padding-left: 11px;
+  }
+  .app-maker svg {
+    height: 34px;
+  }
+  .app-nav,
+  .theme-toggle {
     display: none;
   }
-  /* Home Assistant's menu at the top left, as Home Assistant has it on a phone, then the rooms. */
-  .phone-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px 0;
+  .main-inner {
+    gap: 14px;
+    width: calc(100% - 32px);
+    padding: 14px 0 116px;
   }
-  .app-page > .phone-top > .room-chips {
-    flex: 1;
-    min-width: 0;
-    padding: 0;
+  /* The rooms on one line, however many. The connection and the records are under More. */
+  .room-bar {
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .phone-ha {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 22px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--foreground);
+  .room-bar:not([data-rooms]) {
+    display: none;
   }
-  .phone-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--foreground);
+  .room-chips {
+    flex-wrap: nowrap;
+    gap: 6px;
   }
-  .phone-brand .brand-mark {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+  .room-chip:not([aria-current="page"]) small {
+    display: none;
   }
-  #main-content {
-    padding: 14px 16px 100px;
-  }
-  .section-title {
-    font-size: 22px;
-  }
-  /* The live status, refresh and recent activity are under More on a phone. */
-  .section-header .page-utilities,
-  .section-header-gap {
+  .room-bar > .page-utilities {
     display: none;
   }
   .phone-tabs {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
-    left: 0;
     right: 0;
     bottom: 0;
-    height: 72px;
-    padding: 6px 4px calc(10px + env(safe-area-inset-bottom));
-    box-sizing: content-box;
-    background: var(--surface);
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 7px 6px calc(11px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
-    z-index: 40;
+    background: var(--surface);
   }
   .phone-tab {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--muted-foreground);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--text-label);
+    font-weight: 560;
   }
   .phone-tab-icon {
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 30px;
-    border-radius: 15px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 31px;
+    border-radius: 999px;
+  }
+  .phone-tab .draft-count {
+    top: -4px;
+    right: 2px;
   }
   .phone-tab[aria-current="page"] {
-    color: var(--tone-info-ink);
-    font-weight: 600;
+    color: var(--primary-strong);
+    font-weight: 650;
   }
   .phone-tab[aria-current="page"] .phone-tab-icon {
-    background: var(--tone-info-bg);
+    background: var(--primary-soft);
   }
 }

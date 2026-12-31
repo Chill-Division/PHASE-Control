@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetShare, drybackTrend } from "./dryback";
+import { drybackTrend } from "./dryback";
 
 const now = Date.parse("2026-09-25T03:00:00Z");
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
@@ -53,15 +53,5 @@ describe("drybackTrend", () => {
     expect(drybackTrend([], null, 40, now).rate).toBeNull();
     expect(drybackTrend([], null, 40, now).reason).toMatch(/No moisture history/);
     expect(Object.is(drybackTrend(drying(60, 40, 0), null, null, now).rate, 0)).toBe(true);
-  });
-});
-
-describe("budgetShare", () => {
-  it("is the share of the daily limit, and null without a usable limit", () => {
-    expect(budgetShare(59.4, 120)).toBeCloseTo(49.5, 6);
-    expect(budgetShare(130, 120)).toBeCloseTo(108.33, 2);
-    expect(budgetShare(10, null)).toBeNull();
-    expect(budgetShare(null, 120)).toBeNull();
-    expect(budgetShare(10, 0)).toBeNull();
   });
 });

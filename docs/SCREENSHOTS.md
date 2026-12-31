@@ -1,63 +1,73 @@
-# Current workspace screenshots
+# Screenshots
 
-Captured in October 2026 from the compiled application with isolated demo data, in the light theme the dashboard opens in, on a laptop and on a phone. These are current UI examples, not photographs or live facility readings.
+The dashboard on its demo data, in the light theme it opens in, on a laptop and on a phone. These are examples of the interface, not photographs or live readings.
 
 ## Overview
 
-![The Overview: the room's day as a clock, what comes next, and a card for each zone with its own day](../img/operator-dashboard.png)
+![The Overview: what the room is doing now, four numbers, and each zone's day from lights-on to lights-on](../img/operator-dashboard.png)
 
-## Feed: the tank and pump
+## A zone's own page
 
-![The tank's level, its level over the last 24 hours, the pump, and the controller's refills](../img/tank-status.png)
-
-## Insights: water use per zone
-
-![Today, this week, this grow and an estimate for the whole grow, with litres per grow week](../img/water-use.png)
-
-## Feed: Reservoir
-
-![Nutrient batches: a refill's steps (the doses go in while it fills), the reservoir level and its minimum, automatic refills and the feed stage in use](../img/reservoir.png)
-
-## Feed: Stock tanks
-
-![Nutrient stock tanks with their levels, low marks and batches left](../img/stock-tanks.png)
-
-## Irrigation strategy: Schedule and combined VWC/EC curve
-
-![Zone planning and steering controls](../img/grow-plan.png)
-
-## Irrigation strategy: Today, with the recorded zone and the projected day
-
-![Targets, recorded VWC/EC and the projected P0-P3 day on one graph](../img/plan-graph.png)
-
-## Recorded sensor history beside the setpoints
-
-![24 h / 72 h / 7 d probe history with setpoint lines, peaks and troughs](../img/sensor-history.png)
-
-## Irrigation strategy: Today beside its graph
-
-![Saved and draft targets with the review bar](../img/manual-setpoints.png)
+![A zone's day: its moisture against its targets and yesterday, then its EC, each on its own scale](../img/zone-day.png)
 
 ## Room switched off
 
-![The Overview with the room set to Room off: readings shown, no irrigation and no alerts](../img/room-off.png)
+![The Overview with the room off: readings shown, no irrigation and no alerts](../img/room-off.png)
+
+## Strategy: Today
+
+![Today's targets: the day they make in orange, over what the probe has read and yesterday](../img/plan-graph.png)
+
+With two changes not saved yet, the day as saved stays in grey to compare, and the band at the foot of the screen says what they are.
+
+![Two changes to a zone's targets: the new day over the saved one, with Discard and Save at the foot](../img/manual-setpoints.png)
+
+Under the targets is what the zone's probe has read, over 24 hours, 72 hours or 7 days.
+
+![A zone's moisture and EC over 72 hours, with its targets drawn over them](../img/sensor-history.png)
+
+## Strategy: Schedule
+
+![The Schedule: each zone's steering between vegetative and generative, a bar for each week](../img/grow-plan.png)
+
+![The library: schedules saved to use again](../img/recipe-library.png)
+
+## Insights: Water
+
+![Litres since the grow started, a plant today and for the whole grow, then each zone's weeks](../img/water-use.png)
 
 ## Insights: Compare runs
 
-![Compare VWC and EC over the same grow age](../img/run-comparison.png)
+![A run's moisture and EC against an earlier one, by the day each had reached](../img/run-comparison.png)
 
-## User-authored strategy library
+## Feed: Reservoir
 
-![Save and reuse your own strategies as local drafts](../img/recipe-library.png)
+![The reservoir: how full it is, when it refills itself and the next batch, step by step](../img/reservoir.png)
+
+| Its level | Its stock tanks |
+| --- | --- |
+| ![The reservoir's level over the last day and where it is going](../img/tank-status.png) | ![Each stock tank: what a batch takes, what is left and for how many batches](../img/stock-tanks.png) |
+
+## Feed: Recipes
+
+![The recipe in use, the feed schedule and a recipe's nutrients in the order they are dosed](../img/feed-recipes.png)
 
 ## Settings: Rooms & hardware
 
-![Rooms & hardware](../img/rooms-setup.png)
+![How water reaches each zone, the room's plumbing, and the list to work down before it waters](../img/rooms-setup.png)
 
 ## On a phone
 
-| The Overview | Feed: Reservoir | Irrigation strategy: Today |
+| The Overview | Strategy: Today | Feed: Reservoir |
 | --- | --- | --- |
-| ![The Overview on a phone](../img/mobile-overview.png) | ![The Reservoir on a phone: a batch's steps, the doses inside Fill and mix](../img/mobile-reservoir.png) | ![Today's targets on a phone](../img/mobile-plan.png) |
+| ![The Overview on a phone](../img/mobile-overview.png) | ![Today's targets on a phone](../img/mobile-plan.png) | ![The reservoir on a phone](../img/mobile-reservoir.png) |
 
-Reproduce these captures by building the frontend and running the browser checks in `frontend/scripts/` (`verify-workspace.mjs`, `verify-steering-visuals.mjs`, `verify-dashboard.mjs`, `verify-tank-status.mjs` and `verify-recipe-library.mjs`); each writes its screenshots into `img/`, in the light theme, even where its own checks run dark (`light-shot.mjs`). The demo keeps the real time of day: take them in the early afternoon, when the day is under way, or set the browser's clock there with `TZ` (for example `TZ=Asia/Dubai` at 10:30 UTC). The README links these images at their address on `Chill-Division/PHASE-Control`, so HACS, which shows the README, shows them too.
+## Taking them again
+
+```sh
+npm run build --prefix frontend
+node frontend/scripts/screenshots.mjs            # all of them
+node frontend/scripts/screenshots.mjs reservoir  # some of them, by name
+```
+
+The script runs the built dashboard on its demo at one moment of one day, so the pictures come out the same whenever it is run. The README links these images at their address on `Chill-Division/PHASE-Control`, so HACS, which shows the README, shows them too.

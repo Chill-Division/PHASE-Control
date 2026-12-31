@@ -1,443 +1,206 @@
-/* Irrigation strategy › Today: which targets are in charge, whose targets these are, the day they
-   draw beside the phase cards that set them, and the bar that holds a draft until it is applied. */
-.strategy-page {
-  display: flex;
-  flex-direction: column;
+/* Irrigation strategy, Today: the zone's day as its targets make it, every target under it in the order
+   the day runs, and the band that holds a change until it is applied. */
+.strategy-top {
+  display: grid;
   gap: 16px;
+}
+.strategy-top > *,
+.target-chips {
+  min-width: 0;
 }
 .strategy-toolbar {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px 12px;
-}
-.target-chips {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.target-chip {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.target-chip:hover {
-  border-color: var(--tone-info-line);
-}
-.target-chip[aria-pressed="true"] {
-  background: var(--tone-info-bg);
-  border-color: var(--tone-info-line);
-}
-.target-chip > i {
-  width: 9px;
-  height: 9px;
-  border-radius: 5px;
-  flex: none;
-}
-.target-chip > i.target-chip-room {
-  background: var(--muted-foreground);
+  justify-content: space-between;
+  gap: 12px 24px;
 }
 .chip-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  place-items: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: #e9b949;
-  color: #16202a;
-  font-size: 12px;
+  margin-right: -6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--text-label);
   font-weight: 700;
-}
-.strategy-toolbar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.strategy-modes {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-}
-.strategy-modes-gap {
-  flex: 1;
-}
-/* The room's switches stay together: on a line too short for them beside the steering mode they
-   wrap as one group, to the right, not one of them on a line of its own. */
-.strategy-room-switches {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  margin-left: auto;
-}
-.steering-choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 6px 0 14px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-.steering-choice label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--tone-paused-ink);
-  white-space: nowrap;
-}
-.steering-choice select {
-  height: 34px;
-  border: 0;
-  background: transparent;
-  font-weight: 600;
-  padding-left: 4px;
-}
-.strategy-modes .room-power {
-  min-height: 44px;
-}
-
-.strategy-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 20px;
-  align-items: start;
-}
-.strategy-main,
-.strategy-side {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
 }
 .strategy-curve {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.strategy-curve .planning-curve,
-.strategy-curve .panel {
-  margin: 0;
-  border: 0;
-  padding: 0;
-}
-.strategy-curve .setpoint-preview-note {
-  margin: 0;
-}
-.strategy-auto {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.strategy-side .scale-legend {
-  margin: 0;
-  border-radius: 12px;
-}
-
-/* A phase card: closed, its phase and two of its values; open, every setting in it. */
-.phase-card {
-  --phase-color: var(--muted-foreground);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.phase-card[data-phase="P0"] {
-  --phase-color: var(--phase-p0);
-}
-.phase-card[data-phase="P1"] {
-  --phase-color: var(--phase-p1);
-}
-.phase-card[data-phase="P2"] {
-  --phase-color: var(--phase-p2);
-}
-.phase-card[data-phase="P3"] {
-  --phase-color: var(--phase-p3);
-}
-.phase-card.is-open {
-  border: 2px solid var(--phase-color);
-}
-.phase-card.scheduled-targets {
-  --phase-color: var(--schedule);
-}
-.phase-card-head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--foreground);
-  text-align: left;
-}
-.phase-card-head:hover {
-  background: color-mix(in srgb, var(--phase-color) 5%, var(--surface));
-}
-.phase-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 26px;
-  flex: none;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #ffffff;
-  background: var(--phase-color);
-}
-.dark .phase-badge {
-  color: #0f1419;
-}
-.phase-card-title {
-  flex: 1;
+  display: grid;
+  gap: 8px;
   min-width: 0;
+  padding: 24px 24px 20px;
+}
+.strategy-curve > * {
+  min-width: 0;
+}
+/* A phase: when it runs and what it does, then its targets across the row. */
+.target-group {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 16px 32px;
+  padding: 24px;
+  border-top: 1px solid var(--border);
+}
+.target-group-head .label {
+  margin-bottom: 8px;
+}
+.target-group-head h3 {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
 }
-.phase-card-title strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.phase-card-title small {
-  font-size: 12px;
-  line-height: 1.4;
+.target-group-head h3 > span {
   color: var(--muted-foreground);
 }
-.phase-card-chevron {
-  flex: none;
+.target-group[data-now] .target-group-head h3 > span {
+  color: var(--primary-strong);
+}
+.target-group-head p {
+  margin-top: 6px;
   color: var(--muted-foreground);
-  transition: transform 0.15s;
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
-.phase-card.is-open .phase-card-chevron {
-  transform: rotate(90deg);
+.target-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 0 20px;
+  margin-bottom: -20px;
 }
-.phase-card .setting-fields {
-  padding: 0 16px 8px;
+/* Its name, its box and what is said about it: each on the line its neighbours keep, however long a
+   name runs, so the boxes sit level. */
+.setting-field.target-field {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 0 20px;
+  border: 0;
 }
-.phase-card .setting-field {
-  grid-template-columns: minmax(0, 1fr) 132px;
-  gap: 6px 12px;
-  padding: 12px 0;
-  border-bottom: 0;
-  border-top: 1px solid var(--hairline);
+.target-field .setting-name {
+  display: block;
+  align-self: end;
+  line-height: 1.35;
 }
-.phase-card .setting-field label {
-  font-size: 13px;
-  font-weight: 600;
+.target-field .setting-name label {
+  display: inline;
+  font-size: var(--text-sm);
+  line-height: 1.35;
 }
-.phase-card .setting-field > div > p {
-  margin: 3px 0 0;
-  font-size: 12px;
+.target-field .setting-help-trigger {
+  margin: 0 0 0 1px;
+  vertical-align: -5px;
+}
+.target-field .setting-name .badge {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.target-field .setting-context {
+  display: grid;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
-.phase-card .setting-input {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 6px;
-}
-.phase-card .setting-input > p {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-.phase-card .setting-input > p:empty {
-  display: none;
-}
-.phase-card .setting-input input {
-  height: 38px;
-  font-size: 15px;
+.target-field .setting-was,
+.steering-chips .setting-was {
+  color: var(--primary-strong);
+  font-size: var(--text-xs);
   font-weight: 600;
 }
-.setting-field > .setting-context > p.scale-words,
-.scale-words {
-  color: var(--tone-paused-ink);
+.target-field .field-error {
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
-/* The schedule's values today: read only, one line each. */
-.scheduled-targets .setting-field {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-.scheduled-targets .setting-field > span {
-  font-size: 13px;
-}
-.scheduled-targets .setting-field > strong {
-  display: inline-flex;
-  align-items: center;
+.setting-advisory {
+  display: flex;
+  align-items: flex-start;
   gap: 6px;
-  font-size: 15px;
+  color: var(--warning-ink);
+}
+.setting-advisory svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.steering-choice {
+  align-items: center;
+}
+.steering-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+/* The schedule's values today: read only. */
+.scheduled-targets strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 19px;
   font-variant-numeric: tabular-nums;
 }
-.scheduled-targets .setting-field > .scale-words {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 12px;
+.scheduled-targets strong small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 450;
 }
-.phase-badge[data-schedule] {
-  background: var(--schedule);
+.scheduled-targets .setting-name {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
 }
-
-/* The draft: dark, pinned to the foot of the window, with what it holds and the way to apply it. */
-.strategy-page .draft-bar {
-  position: sticky;
-  bottom: 16px;
-  display: flex;
-  align-items: center;
+.scheduled-targets .scale-words {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.strategy-foot {
+  display: grid;
   gap: 14px;
-  padding: 12px 14px 12px 18px;
-  border: 0;
-  border-radius: 16px;
-  background: #16202a;
-  color: #ffffff;
-  box-shadow: 0 10px 30px rgb(22 32 42 / 25%);
-  z-index: 20;
+  padding: 18px 24px;
 }
-.dark .strategy-page .draft-bar {
-  background: #e6eaee;
-  color: #16202a;
+.strategy-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
 }
-.draft-count {
+.strategy-toggles label {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
-  border-radius: 13px;
-  background: #e9b949;
-  color: #16202a;
-  font-size: 13px;
-  font-weight: 700;
-}
-.draft-bar-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-}
-.draft-bar-text strong {
-  display: inline;
-  font-size: 14px;
+  gap: 10px;
+  color: var(--ink);
   font-weight: 600;
+  cursor: pointer;
 }
-.strategy-page .draft-bar .draft-bar-text span {
-  color: inherit;
-  opacity: 0.8;
-  font-size: 14px;
-}
-.draft-bar-discard,
-.draft-bar-review {
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.draft-bar-discard {
-  border: 1px solid rgb(255 255 255 / 30%);
-  background: transparent;
-  color: inherit;
-}
-.dark .draft-bar-discard {
-  border-color: rgb(22 32 42 / 30%);
-}
-.draft-bar-review {
-  border: 0;
-  background: #ffffff;
-  color: #16202a;
-  font-weight: 600;
-}
-.dark .draft-bar-review {
-  background: #16202a;
-  color: #ffffff;
-}
-.draft-bar-review:disabled {
-  opacity: 0.5;
-}
-
-@media (max-width: 1279px) {
-  .strategy-columns {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-}
-@media (max-width: 1023px) {
-  .strategy-columns {
+@media (max-width: 900px) {
+  .target-group {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 767px) {
-  .strategy-page {
-    gap: 12px;
-  }
-  .target-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    flex-basis: 100%;
-  }
-  .target-chip {
-    flex: none;
-  }
-  .strategy-toolbar-actions {
+  .strategy-toolbar .btn-row {
     width: 100%;
   }
-  .strategy-toolbar-actions > button {
-    flex: 1;
-  }
-  .strategy-modes-gap {
-    display: none;
-  }
-  .strategy-room-switches {
-    justify-content: flex-start;
-    margin-left: 0;
-  }
-  .strategy-page .draft-bar {
-    bottom: 96px;
-    gap: 10px;
-    padding: 8px 8px 8px 14px;
-  }
-  .strategy-page .draft-bar .draft-bar-text span {
-    display: none;
-  }
-  .draft-bar-discard {
-    padding: 0 12px;
-  }
-  .draft-bar-review {
-    padding: 0 14px;
-  }
-}
-/* One column: the day, then the phase cards that set it, then what the probes recorded. */
-@media (max-width: 1023px) {
-  .strategy-columns {
-    display: flex;
-    flex-direction: column;
-  }
-  .strategy-main {
-    display: contents;
-  }
   .strategy-curve {
-    order: 1;
+    padding: 18px 16px 16px;
   }
-  .strategy-side {
-    order: 2;
+  .target-group {
+    padding: 20px 16px;
   }
-  .strategy-main > :not(.strategy-curve) {
-    order: 3;
+  .target-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+    margin-bottom: -18px;
+  }
+  .setting-field.target-field {
+    padding-bottom: 18px;
+  }
+  .strategy-foot {
+    padding: 16px;
   }
 }

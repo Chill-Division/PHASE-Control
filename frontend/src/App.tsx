@@ -22,16 +22,10 @@ import { WhatsNewOnUpdate } from "@/components/whats-new";
 import { Tour } from "@/components/tour";
 import { tourSteps } from "@/lib/tour";
 import { type Page } from "@/components/dashboard";
-import {
-  PhoneTabs,
-  Rail,
-  PhoneTop,
-  RoomsColumn,
-  SectionHeader,
-  Utilities,
-  type SectionId,
-} from "@/components/shell";
+import { AppBar, PhoneTabs, RoomBar, Utilities, type SectionId } from "@/components/shell";
+import { PageHead, PageNavContext } from "@/components/page-head";
 import { Overview } from "@/pages/overview";
+import { ZonePage } from "@/pages/zone";
 import { Strategy, type Drafts } from "@/pages/strategy";
 import { ActivityPage } from "@/pages/activity";
 import { Settings } from "@/pages/settings";
@@ -42,7 +36,6 @@ import { Setup } from "@/pages/setup";
 import { Insights } from "@/pages/insights";
 import { Water } from "@/pages/water";
 import { Comparison } from "@/pages/comparison";
-import { StockTanks } from "@/pages/stock";
 import { Reservoir } from "@/pages/reservoir";
 import { More } from "@/pages/more";
 
@@ -73,7 +66,6 @@ const sections = [
     tabs: [
       { id: "reservoir", label: "Reservoir" },
       { id: "recipes", label: "Recipes" },
-      { id: "stock", label: "Stock tanks" },
     ],
   },
   {
@@ -93,19 +85,53 @@ const sections = [
 }[];
 type Section = (typeof sections)[number];
 const SHARED_DRAFT: readonly Page[] = ["reservoir", "recipes"];
+/** Pages no tab opens: a zone's own, from the Overview, and a phone's More. */
+const UNLISTED: readonly Page[] = ["zone", "more"];
+/** The pages whose heading never changes. The others say something about the room in theirs. */
+const HEADS: Partial<Record<Page, { title: string; text?: string }>> = {
+  water: {
+    title: "Water",
+    text: "Litres for all the plants in a zone. A grow-day runs from lights-on to lights-on.",
+  },
+  compare: {
+    title: "Compare runs",
+    text: "One grow against an earlier one, lined up by the day each had reached.",
+  },
+  activity: {
+    title: "Activity",
+    text: "What the controller has recorded in this room, newest first.",
+  },
+  settings: { title: "General", text: "Grouped by who each one changes things for." },
+  cards: {
+    title: "Cards",
+    text: "Put PHASE Control on any Home Assistant dashboard, a card at a time.",
+  },
+  more: { title: "Everything else" },
+};
 const sectionOf = (page: Page): Section =>
   sections.find((section) => section.tabs.some((tab) => tab.id === page)) ?? sections[0];
+/** Pages that have moved: an old link or bookmark still opens where they went. */
+const MOVED: Record<string, Page> = { stock: "reservoir" };
 function readPage(): Page {
-  const hash = window.location.hash.replace(/^#\/?/, "").split("?")[0];
-  return hash === "more" || sections.some((section) => section.tabs.some((tab) => tab.id === hash))
+  const named = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+  const hash = MOVED[named] ?? named;
+  return UNLISTED.includes(hash as Page) ||
+    sections.some((section) => section.tabs.some((tab) => tab.id === hash))
     ? (hash as Page)
     : "overview";
 }
+/** The zone a link to a zone's page names: #/zone?zone=2. */
+function readZone(): number | undefined {
+  const id = Number(new URLSearchParams(window.location.hash.split("?")[1]).get("zone"));
+  return Number.isInteger(id) && id > 0 ? id : undefined;
+}
+const address = (page: Page, zone?: number) =>
+  `#/${page}${page === "zone" && zone !== undefined ? `?zone=${zone}` : ""}`;
 export default function App() {
   const controller = useController();
   const [page, setPage] = useState<Page>(readPage);
   const [drafts, setDrafts] = useState<Drafts>({});
-  const [zoneId, setZoneId] = useState<number | undefined>();
+  const [zoneId, setZoneId] = useState<number | undefined>(readZone);
   const [workspaceDirty, setWorkspaceDirty] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -123,13 +149,13 @@ export default function App() {
     else action();
   }
   function navigate(next: Page, nextZone?: number) {
-    if (next === page && nextZone === undefined) return;
+    if (next === page && (nextZone === undefined || nextZone === zoneId)) return;
     // Feed's Reservoir and Recipes are one draft, saved together: moving between them keeps it.
     const sameDraft = SHARED_DRAFT.includes(page) && SHARED_DRAFT.includes(next);
     (sameDraft ? (action: () => void) => action() : confirmNavigation)(() => {
       setPage(next);
       setZoneId(nextZone);
-      window.history.pushState(null, "", `#/${next}`);
+      window.history.pushState(null, "", address(next, nextZone));
       window.scrollTo({ top: 0 });
     });
   }
@@ -144,7 +170,10 @@ export default function App() {
   useEffect(() => {
     const hashChange = () => {
       const next = readPage();
-      if (next === pageRef.current) return;
+      if (next === pageRef.current) {
+        if (next === "zone") setZoneId(readZone());
+        return;
+      }
       const sameDraft = SHARED_DRAFT.includes(pageRef.current) && SHARED_DRAFT.includes(next);
       if (dirtyRef.current && !sameDraft) {
         window.history.replaceState(null, "", `#/${pageRef.current}`);
@@ -154,7 +183,7 @@ export default function App() {
         });
       } else {
         setPage(next);
-        setZoneId(undefined);
+        setZoneId(readZone());
       }
     };
     window.addEventListener("hashchange", hashChange);
@@ -173,21 +202,23 @@ export default function App() {
     };
   }, []);
   const section = sectionOf(page);
-  // A room without a reservoir has no Reservoir tab: Feed opens on its stock tanks.
+  // A room without a reservoir has no recipes to feed from: Feed is one page, which says how to map a
+  // reservoir and keeps the stock tanks.
   const reservoirMapped = RESERVOIR_KEYS.some(
     (key) => descriptor(controller.states, controller.room.room)?.attributes?.[key],
   );
   const tabsOf = (item: Section) =>
-    item.tabs.filter(
-      (tab) => !SHARED_DRAFT.includes(tab.id) || reservoirMapped || SHARED_DRAFT.includes(page),
-    );
+    item.tabs.filter((tab) => tab.id !== "recipes" || reservoirMapped || page === "recipes");
   const tab = section.tabs.find((item) => item.id === page);
+  const zoneName = controller.room.zones.find((zone) => zone.id === zoneId)?.name;
   const pageLabel =
     page === "more"
       ? "More"
-      : section.tabs.length > 1 && tab
-        ? `${section.label} › ${tab.label}`
-        : section.label;
+      : page === "zone"
+        ? (zoneName ?? "Zone")
+        : section.tabs.length > 1 && tab
+          ? `${section.label} › ${tab.label}`
+          : section.label;
   useEffect(() => {
     document.title = `${pageLabel} · ${controller.room.room.name} · PHASE Control`;
   }, [pageLabel, controller.room.room.name]);
@@ -206,7 +237,7 @@ export default function App() {
   const haMenu = haShell.available ? haShell.toggle : null;
   const openSection = (id: SectionId) => {
     const target = sections.find((item) => item.id === id) ?? sections[0];
-    if (target.id === section.id && page !== "more") return;
+    if (target.id === section.id && !UNLISTED.includes(page)) return;
     navigate(tabsOf(target)[0].id);
   };
   const utilities = (
@@ -229,134 +260,135 @@ export default function App() {
       >
         Skip to content
       </a>
-      <Rail section={section.id} open={openSection} drafts={draftCount} haMenu={haMenu} />
-      {controller.rooms.length > 1 && <RoomsColumn controller={controller} choose={chooseRoom} />}
-      <div className="app-page">
-        <PhoneTop controller={controller} choose={chooseRoom} haMenu={haMenu} />
-        <main id="main-content" tabIndex={-1}>
-          <div className="main-inner">
-            {page !== "overview" && (
-              <SectionHeader
-                title={page === "more" ? "More" : section.label}
-                tabs={page === "more" ? [] : tabsOf(section)}
-                current={page}
-                choose={(id) => navigate(id as Page)}
-                utilities={utilities}
-              />
-            )}
-            {controller.demo && (
-              <div className="demo-banner">
-                <span>
-                  <strong>Demo data</strong> · Explore sample readings and try settings safely.
-                  Changes stay in memory.
-                </span>
-                <span>No live equipment connected</span>
+      <AppBar
+        controller={controller}
+        section={page === "more" ? null : section.id}
+        open={openSection}
+        drafts={draftCount}
+        haMenu={haMenu}
+        dark={theme.dark}
+        setDark={(dark) => theme.setPreference(dark ? "dark" : "light")}
+      />
+      <main id="main-content" tabIndex={-1}>
+        <div className="main-inner">
+          <RoomBar controller={controller} choose={chooseRoom} utilities={utilities} />
+          {controller.demo && (
+            <div className="demo-banner">
+              <span>
+                <strong>Demo data</strong> · Explore sample readings and try settings safely.
+                Changes stay in memory.
+              </span>
+              <span>No live equipment connected</span>
+            </div>
+          )}
+          {(controller.connection === "offline" || controller.error || refreshError) && (
+            <div className="connection-banner" role="alert">
+              <div>
+                <strong>
+                  {controller.connection === "offline"
+                    ? "Can’t reach Home Assistant"
+                    : "Connection needs attention"}
+                </strong>
+                <p>
+                  {refreshError ||
+                    controller.error ||
+                    "Live updates are unavailable. Connect Home Assistant to continue."}
+                  {controller.lastUpdated && controller.connection === "offline"
+                    ? " Displayed values are the last received readings."
+                    : ""}
+                </p>
               </div>
-            )}
-            {(controller.connection === "offline" || controller.error || refreshError) && (
-              <div className="connection-banner" role="alert">
-                <div>
-                  <strong>
-                    {controller.connection === "offline"
-                      ? "Can’t reach Home Assistant"
-                      : "Connection needs attention"}
-                  </strong>
-                  <p>
-                    {refreshError ||
-                      controller.error ||
-                      "Live updates are unavailable. Connect Home Assistant to continue."}
-                    {controller.lastUpdated && controller.connection === "offline"
-                      ? " Displayed values are the last received readings."
-                      : ""}
-                  </p>
-                </div>
-                {page !== "settings" && (
-                  <Button variant="outline" onClick={() => navigate("settings")}>
-                    Connection settings <ArrowUpRight size={16} />
-                  </Button>
-                )}
-              </div>
-            )}
-            <StatusLines
+              {page !== "settings" && (
+                <Button variant="outline" onClick={() => navigate("settings")}>
+                  Connection settings <ArrowUpRight size={16} />
+                </Button>
+              )}
+            </div>
+          )}
+          <StatusLines
+            controller={controller}
+            problemsOnly
+            skip={page === "overview" ? controller.roomId : null}
+          />
+          {page !== "overview" && <RoomOffBanner controller={controller} />}
+          {HEADS[page] && <PageHead title={HEADS[page].title}>{HEADS[page].text}</PageHead>}
+          {page === "overview" && (
+            <Overview key={controller.roomId} controller={controller} navigate={navigate} />
+          )}
+          {page === "zone" && (
+            <ZonePage
+              key={controller.roomId}
               controller={controller}
-              problemsOnly
-              skip={page === "overview" ? controller.roomId : null}
+              zoneId={zoneId}
+              navigate={navigate}
             />
-            <RoomOffBanner controller={controller} switchable={page !== "overview"} />
-            {page === "overview" && (
-              <Overview
-                key={controller.roomId}
-                controller={controller}
-                navigate={navigate}
-                utilities={utilities}
-              />
-            )}
-            {page === "more" && (
-              <More controller={controller} navigate={navigate} startTour={() => setTour(0)} />
-            )}
-            {page === "strategy" && (
-              <Strategy
-                key={controller.roomId}
-                controller={controller}
-                drafts={drafts}
-                setDrafts={setDrafts}
-                selectedZone={zoneId}
-              />
-            )}
-            {page === "grow-plan" && (
-              <GrowPlanner
-                key={controller.roomId}
-                controller={controller}
-                onDirtyChange={setWorkspaceDirty}
-              />
-            )}
-            {page === "compare" && (
-              <Comparison
-                key={controller.roomId}
-                controller={controller}
-                onDirtyChange={setWorkspaceDirty}
-              />
-            )}
-            {page === "insights" && (
-              <Insights key={controller.roomId} controller={controller} navigate={navigate} />
-            )}
-            {page === "water" && <Water key={controller.roomId} controller={controller} />}
-            {page === "setup" && (
-              <Setup
-                key={controller.roomId}
-                controller={controller}
-                onDirtyChange={setWorkspaceDirty}
-              />
-            )}
-            {page === "activity" && (
-              <ActivityPage key={controller.roomId} controller={controller} />
-            )}
-            {(page === "reservoir" || page === "recipes") && (
-              <Reservoir
-                key={controller.roomId}
-                controller={controller}
-                navigate={navigate}
-                onDirtyChange={setWorkspaceDirty}
-                view={page}
-              />
-            )}
-            {page === "stock" && (
-              <StockTanks key={controller.roomId} controller={controller} navigate={navigate} />
-            )}
-            {page === "settings" && (
-              <Settings
-                controller={controller}
-                theme={theme.preference}
-                setTheme={theme.setPreference}
-                themeSource={theme.source}
-                embedded={haShell.available}
-              />
-            )}
-            {page === "cards" && <Cards controller={controller} dark={theme.dark} />}
-            {page === "help" && <Help controller={controller} startTour={() => setTour(0)} />}
-          </div>
-        </main>
-      </div>
+          )}
+          {page === "more" && (
+            <More
+              controller={controller}
+              navigate={navigate}
+              startTour={() => setTour(0)}
+              dark={theme.dark}
+              setDark={(on) => theme.setPreference(on ? "dark" : "light")}
+            />
+          )}
+          {page === "strategy" && (
+            <Strategy
+              key={controller.roomId}
+              controller={controller}
+              drafts={drafts}
+              setDrafts={setDrafts}
+              selectedZone={zoneId}
+            />
+          )}
+          {page === "grow-plan" && (
+            <GrowPlanner
+              key={controller.roomId}
+              controller={controller}
+              onDirtyChange={setWorkspaceDirty}
+            />
+          )}
+          {page === "compare" && (
+            <Comparison
+              key={controller.roomId}
+              controller={controller}
+              onDirtyChange={setWorkspaceDirty}
+            />
+          )}
+          {page === "insights" && (
+            <Insights key={controller.roomId} controller={controller} navigate={navigate} />
+          )}
+          {page === "water" && <Water key={controller.roomId} controller={controller} />}
+          {page === "setup" && (
+            <Setup
+              key={controller.roomId}
+              controller={controller}
+              onDirtyChange={setWorkspaceDirty}
+            />
+          )}
+          {page === "activity" && <ActivityPage key={controller.roomId} controller={controller} />}
+          {(page === "reservoir" || page === "recipes") && (
+            <Reservoir
+              key={controller.roomId}
+              controller={controller}
+              navigate={navigate}
+              onDirtyChange={setWorkspaceDirty}
+              view={page}
+            />
+          )}
+          {page === "settings" && (
+            <Settings
+              controller={controller}
+              theme={theme.preference}
+              setTheme={theme.setPreference}
+              themeSource={theme.source}
+              embedded={haShell.available}
+            />
+          )}
+          {page === "cards" && <Cards controller={controller} dark={theme.dark} />}
+          {page === "help" && <Help controller={controller} startTour={() => setTour(0)} />}
+        </div>
+      </main>
       <PhoneTabs
         section={section.id}
         more={page === "more"}
@@ -411,5 +443,15 @@ export default function App() {
       </Dialog>
     </div>
   );
-  return <WaterViewProvider controller={controller}>{shell}</WaterViewProvider>;
+  const nav = {
+    section: page === "more" ? "" : section.label,
+    tabs: UNLISTED.includes(page) ? [] : tabsOf(section),
+    current: page,
+    choose: (id: string) => navigate(id as Page),
+  };
+  return (
+    <PageNavContext.Provider value={nav}>
+      <WaterViewProvider controller={controller}>{shell}</WaterViewProvider>
+    </PageNavContext.Provider>
+  );
 }

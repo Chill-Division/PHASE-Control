@@ -96,7 +96,7 @@ export class ControllerStore {
           }
           this.publish();
         },
-        // ?whats-new=2.22.0: the demo as an installation updated from 2.22.0, ?whats-new=unknown
+        // ?whats-new=1.12.0: the demo as an installation updated from 1.12.0, ?whats-new=unknown
         // from one running before What's new existed. Otherwise it has nothing new to show.
         typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("whats-new")
@@ -502,7 +502,7 @@ export class ControllerStore {
         : await this.client!.operator<T>(action, payload);
       if (generation !== this.generation || roomId !== this.roomId)
         throw new Error(
-          "Room or connection changed; response is unconfirmed. Reload before retrying.",
+          "The room or the connection changed before this was answered. Reload before trying again.",
         );
       if (action.startsWith("runs_")) {
         const document = result as RunsDocument;

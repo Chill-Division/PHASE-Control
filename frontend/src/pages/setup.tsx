@@ -1,14 +1,5 @@
-import { useLayoutEffect, useEffect, useId, useState } from "react";
-import {
-  Check,
-  Plus,
-  Search,
-  Settings2,
-  Trash2,
-  RotateCcw,
-  ExternalLink,
-  RefreshCw,
-} from "lucide-react";
+import { useLayoutEffect, useEffect, useState } from "react";
+import { Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,13 +11,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Heading, Empty } from "@/components/dashboard";
-import { WateringPower } from "@/components/room-controls";
+import { Empty } from "@/components/dashboard";
+import { DraftBand } from "@/components/draft-band";
+import { MappingPicker } from "@/components/mapping-picker";
+import { PageHead } from "@/components/page-head";
+import { PlumbingDiagram, SHARED_VALVE } from "@/components/plumbing-diagram";
+import { WateringSwitch } from "@/components/room-controls";
 import { RoomTests } from "@/components/room-tests";
-import { Pill } from "@/components/mini-visuals";
+import { SetupGroup } from "@/components/setup-group";
 import { SizingField, SubstratePresetPicker } from "@/components/zone-sizing";
 import type { Controller } from "@/lib/types";
-import { reviewValue, sizingError, stateText } from "@/lib/units";
+import { reviewValue, sizingError } from "@/lib/units";
 import {
   PLUMBING_HINTS,
   PLUMBING_LABELS,
@@ -41,163 +36,20 @@ import {
 import { errorText } from "@/lib/utils";
 import { BATCH_SWITCH_KEYS, DOSER_KEYS } from "@/lib/feed";
 import { changesSwitches, setupChanges } from "@/lib/setup-changes";
+import { mappingWords, plumbingTitle, reservoirWords, zoneGap, zoneWords } from "@/lib/setup-words";
 import { engineFlag } from "@/lib/room-mode";
 import type { SetupCandidate, SetupDocument, SetupRoom, SetupZone } from "@/lib/operator-types";
-import { PlumbingDiagram, SHARED_VALVE } from "@/components/plumbing-diagram";
+import "./setup.css";
 
-// Owner, 2026-10-22: a probe can give three EC readings, and they differ a lot. The EC targets are
-// pore-water EC (the Athena Handbook's Substrate EC), and so is what the controller compares the
-// feed with: a bulk EC reads lower, so it would shrink shots and never dilute.
-const EC_HINT = "Pore-water EC (pwEC), not bulk EC or a raw conductivity.";
+// A probe can give three EC readings, and they differ a lot. The EC targets are pore-water EC (the
+// Athena Handbook's Substrate EC), and so is what the controller compares the feed with: a bulk EC
+// reads lower, so it would shrink shots and never dilute.
+const EC_HINT = "Pore-water EC (pwEC), not bulk EC.";
 const EC_CHOOSING =
   "Pore-water EC (pwEC) is what the EC targets are written in, and an estimated pwEC is fine. " +
-  "Bulk EC and a raw conductivity read lower, and lower still as the substrate dries. If that is " +
+  "Bulk EC and a raw conductivity read lower, and lower still as the substrate dries. If that’s " +
   "all a probe gives, leave EC unmapped.";
 
-function MappingPicker({
-  label,
-  values,
-  candidates,
-  multiple = false,
-  onChange,
-  disabled = false,
-  hint,
-  choosing,
-}: {
-  label: string;
-  values: string[];
-  candidates: SetupCandidate[];
-  multiple?: boolean;
-  onChange: (values: string[]) => void;
-  disabled?: boolean;
-  /** Which kind of reading to map, where that matters, in a line under the label. */
-  hint?: string;
-  /** The same in full, where the entity is chosen. */
-  choosing?: string;
-}) {
-  const [open, setOpen] = useState(false),
-    [search, setSearch] = useState("");
-  const hintId = useId();
-  const filtered = candidates.filter((c) =>
-    (c.name + " " + c.entity_id + " " + c.unit).toLowerCase().includes(search.toLowerCase()),
-  );
-  const selected = values.filter(Boolean);
-  // A mapped entity Home Assistant reports no state for is mapped, but not usable.
-  const silent = selected.filter((id) =>
-    ["unavailable", "unknown"].includes(
-      candidates.find((c) => c.entity_id === id)?.state.toLowerCase() ?? "",
-    ),
-  ).length;
-  return (
-    <div className="mapping-picker">
-      <div className="mapping-head">
-        <span className="mapping-label">{label}</span>
-        {!selected.length ? (
-          <Pill tone="neutral">Not mapped</Pill>
-        ) : silent ? (
-          <Pill tone="warn">
-            {selected.length === 1 ? "Unavailable" : `${silent} of ${selected.length} unavailable`}
-          </Pill>
-        ) : (
-          <Pill tone="on">{selected.length === 1 ? "Mapped" : `${selected.length} mapped`}</Pill>
-        )}
-      </div>
-      {hint && (
-        <small className="mapping-hint" id={hintId}>
-          {hint}
-        </small>
-      )}
-      <Button
-        type="button"
-        variant="outline"
-        className="mapping-button"
-        aria-label={"Map " + label}
-        aria-describedby={hint ? hintId : undefined}
-        disabled={disabled}
-        onClick={() => {
-          setSearch("");
-          setOpen(true);
-        }}
-      >
-        <span>
-          {selected.length
-            ? selected
-                .map((id) => candidates.find((c) => c.entity_id === id)?.name || id)
-                .join(", ")
-            : "Choose " + (multiple ? "sensors" : "entity")}
-        </span>
-        <Search size={16} />
-      </Button>
-      {!!selected.length && <small className="muted mapping-id">{selected.join(", ")}</small>}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="mapping-dialog">
-          <DialogHeader>
-            <DialogTitle>Map {label}</DialogTitle>
-            <DialogDescription>
-              {choosing && `${choosing} `}
-              {multiple
-                ? "Choose one or more probes. The integration combines their readings."
-                : "Choose the entity already configured in Home Assistant."}{" "}
-              Availability and units are shown before selection.
-            </DialogDescription>
-          </DialogHeader>
-          <Input
-            autoFocus
-            placeholder="Search name or entity ID…"
-            aria-label={"Search " + label + " entities"}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <div className="mapping-results" role="group" aria-label={label + " candidates"}>
-            {filtered.slice(0, 200).map((c) => (
-              <button
-                type="button"
-                key={c.entity_id}
-                className={"mapping-result" + (selected.includes(c.entity_id) ? " selected" : "")}
-                aria-pressed={selected.includes(c.entity_id)}
-                onClick={() => {
-                  const next = multiple
-                    ? selected.includes(c.entity_id)
-                      ? selected.filter((id) => id !== c.entity_id)
-                      : [...selected, c.entity_id]
-                    : [c.entity_id];
-                  onChange(next);
-                  if (!multiple) setOpen(false);
-                }}
-              >
-                <span className="mapping-check">
-                  {selected.includes(c.entity_id) && <Check size={16} />}
-                </span>
-                <span>
-                  <strong>{c.name}</strong>
-                  <small>{c.entity_id}</small>
-                </span>
-                <span className="mapping-reading">
-                  {stateText(c.state)}
-                  <small>{c.unit || c.domain}</small>
-                </span>
-              </button>
-            ))}
-            {!filtered.length && (
-              <p className="muted">
-                No matching entities. Check the device integration or broaden your search.
-              </p>
-            )}
-          </div>
-          {filtered.length > 200 && (
-            <p className="muted small">Showing the first 200 matches. Search to narrow the list.</p>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onChange([])}>
-              Clear mapping
-            </Button>
-            <Button onClick={() => setOpen(false)}>Done</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
 function newZone(id: number): SetupZone {
   return {
     id,
@@ -214,16 +66,21 @@ function newZone(id: number): SetupZone {
 }
 const hardwareFields = [
   ["pump_switch", "Room pump", "switch"],
-  ["main_line_switch", "Mainline valve", "switch"],
+  ["main_line_switch", "Main-line valve", "switch"],
 ] as const;
-/** The reservoir and dosers a room's nutrient batches use (Feed → Reservoir); the controller app
- * switches these. */
+/** The reservoir and dosers a room's nutrient batches use; the controller app switches these. */
 const reservoirFields: [string, string, string][] = [
-  ["reservoir_distance_sensor", "Reservoir level sensor (distance)", "distance"],
+  ["reservoir_distance_sensor", "Reservoir level sensor", "distance"],
   ["fresh_water_switch", "Fresh-water solenoid", "switch"],
   ["recirc_switch", "Recirculation solenoid", "switch"],
-  ...DOSER_KEYS.map((key, i): [string, string, string] => [key, `Doser ${i + 1} power`, "switch"]),
+  ...DOSER_KEYS.map((key, i): [string, string, string] => [key, `Doser ${i + 1}`, "switch"]),
 ];
+const SIZES = [
+  "plant_count",
+  "substrate_volume",
+  "drippers_per_plant",
+  "dripper_flow_rate",
+] as const;
 export function Setup({
   controller,
   onDirtyChange,
@@ -259,7 +116,7 @@ export function Setup({
     try {
       const result = await controller.operator<SetupDocument>("setup_read");
       if (result.api_version !== 1 || !Array.isArray(result.rooms))
-        throw new Error("Update PHASE Control to use room management.");
+        throw new Error("Update the PHASE Control integration to set rooms up here.");
       setData(result);
       const room =
         result.rooms.find((r) => r.entry_id === (selectId || draft?.entry_id)) ||
@@ -301,14 +158,6 @@ export function Setup({
     if (draft)
       setDraft({ ...draft, zones: draft.zones.map((z) => (z.id === id ? { ...z, ...patch } : z)) });
   }
-  /** The rooms in the order the dashboard lists them (Settings › Room order), archived ones after. */
-  function inOrder(rooms: SetupRoom[]) {
-    const place = (room: SetupRoom) => {
-      const at = controller.rooms.findIndex((listed) => listed.prefix === room.prefix);
-      return at < 0 ? Infinity : at;
-    };
-    return [...rooms].sort((a, b) => place(a) - place(b) || 0);
-  }
   function candidates(kind: string) {
     return (data?.candidates || [])
       .filter((c) => (kind === "switch" ? c.domain === "switch" : c.domain === "sensor"))
@@ -340,7 +189,7 @@ export function Setup({
     ? ""
     : draft?.plumbing || (isNew ? "" : original?.plumbing_inferred || "");
   const plumbingConfirmed = !asksPlumbing || isNew || !!draft?.plumbing;
-  // One valve waters every zone (owner, 2026-10-22): it is mapped once, on every zone.
+  // One valve waters every zone: it is mapped once, on every zone.
   const shared = oneValve(plumbing);
   const zoneValves = new Set(activeZones.map((z) => z.valve));
   const sharedValve = shared && zoneValves.size === 1 ? [...zoneValves][0] : "";
@@ -414,9 +263,8 @@ export function Setup({
       plumbing: asksPlumbing && plumbing ? plumbing : original.plumbing,
     });
   // Home Assistant's check as it answered when the room was read, kept to what still reads on now
-  // and in plain words: switching watering off clears it here at once (a grow, 2026-10-19: "must
-  // read OFF … it is ON: turn it off, then submit again" stayed beside "Watering off"). What reads
-  // neither on nor off keeps the integration's words, which say what to check.
+  // and in plain words, so switching watering off clears it here at once. What reads neither on nor
+  // off keeps the integration's words, which say what to check.
   const blockers = (draft?.safety.blockers ?? []).flatMap((text) => {
     const entity = /^(\S+) must read OFF/.exec(text)?.[1];
     const state = entity ? controller.states[entity] : undefined;
@@ -429,55 +277,46 @@ export function Setup({
       room
         ? room.prefix === draft?.prefix
           ? "Watering is on."
-          : `Watering is on in ${room.name}, which shares this room's hardware.`
+          : `Watering is on in ${room.name}, which shares this room’s hardware.`
         : `${typeof name === "string" && name ? `${name} (${entity})` : entity} is on.`,
     ];
   });
   // The room as it will be saved: what a new room's review shows, and an existing room's on request.
   const wholeRoom = (
-    <>
-      {isNew && <h3>{draft?.room_name}</h3>}
-      <p>
-        {activeZones.length} active zones · {archivedZones.length} archived zones
-      </p>
+    <ul className="rows setup-whole">
       {asksPlumbing && isPlumbingLayout(plumbing) && (
-        <div className="workspace-message">
-          <strong>Plumbing: {PLUMBING_LABELS[plumbing]}</strong>
-          <p className="mapping-id">
+        <li>
+          <strong>{PLUMBING_LABELS[plumbing]}</strong>
+          <code>
             {[draft?.hardware.pump_switch, draft?.hardware.main_line_switch]
               .filter(Boolean)
-              .join(" → ") || "No pump or main-line valve. Each zone is its one switch."}
-          </p>
-        </div>
+              .join(", ") || "Each zone is its one switch"}
+          </code>
+        </li>
       )}
       {reservoirFields.some(([key]) => draft?.hardware[key]) && (
-        <div className="workspace-message">
-          <strong>Reservoir & dosers</strong>
-          <p className="mapping-id">
+        <li>
+          <strong>{reservoirWords(draft!.hardware)}</strong>
+          <code>
             {reservoirFields
               .filter(([key]) => draft?.hardware[key])
-              .map(([key, label]) => `${label}: ${draft?.hardware[key]}`)
-              .join(" · ")}
-          </p>
-        </div>
+              .map(([key]) => draft?.hardware[key])
+              .join(", ")}
+          </code>
+        </li>
       )}
       {activeZones.map((z) => (
-        <div className="workspace-message" key={z.id}>
-          <strong>
-            {z.name} · ID {z.id}
-          </strong>
-          <p className="mapping-id">{z.valve}</p>
-          <p>
-            {z.vwc_sensors.length} VWC probes · {z.ec_sensors.length} EC probes
-          </p>
-          <p>
-            {z.plant_count} plants × {reviewValue(z.substrate_volume ?? NaN, "substrate_volume")} ·{" "}
-            {z.drippers_per_plant} drippers per plant ×{" "}
-            {reviewValue(z.dripper_flow_rate ?? NaN, "dripper_flow_rate")}
-          </p>
-        </div>
+        <li key={z.id}>
+          <strong>{z.name}</strong>
+          <span>
+            {z.plant_count} plants × {reviewValue(z.substrate_volume ?? NaN, "substrate_volume")},{" "}
+            {z.drippers_per_plant} × {reviewValue(z.dripper_flow_rate ?? NaN, "dripper_flow_rate")}{" "}
+            each
+          </span>
+          <code>{[z.valve, ...z.vwc_sensors, ...z.ec_sensors].filter(Boolean).join(", ")}</code>
+        </li>
       ))}
-    </>
+    </ul>
   );
   async function save() {
     if (!draft || !review) return;
@@ -507,8 +346,8 @@ export function Setup({
       await controller.refresh();
       setNotice(
         review === "remove"
-          ? "Room archived. Its identifiers and stored configuration are retained."
-          : "Configuration saved in Home Assistant. Controller discovery and acknowledgement may follow on its next refresh. Keep watering off until verified.",
+          ? "Archived. Home Assistant keeps everything about it, so it can come back."
+          : "Saved in Home Assistant. The controller picks it up within a minute. If you switched watering off to save it, check the room below before switching it back on.",
       );
     } catch (e) {
       setError(errorText(e));
@@ -525,129 +364,135 @@ export function Setup({
   const confirmedRevision = Number(heartbeat?.attributes.setup_revision);
   const mappingConfirmed =
     !isNew && draft && Number.isFinite(confirmedRevision) && confirmedRevision >= draft.revision;
+  // Rooms the bar at the top doesn't list: archived, or not published by Home Assistant yet.
+  const others = (data?.rooms ?? []).filter(
+    (room) =>
+      room.entry_id !== draft?.entry_id &&
+      (!room.active || !controller.rooms.some((listed) => listed.prefix === room.prefix)),
+  );
+  const unmapped = [
+    ...hardwareFields
+      .filter(([key]) => plumbingUses(plumbing, key) && !draft?.hardware[key])
+      .map(([key]) => (key === "pump_switch" ? "The pump" : "The main line")),
+    ...(shared && !sharedValve ? ["The valve"] : []),
+    ...(shared ? [] : activeZones.filter((z) => !z.valve).map((z) => `${z.name}’s valve`)),
+  ];
+  const zoneChanged = (zone: SetupZone) =>
+    !isNew &&
+    JSON.stringify(zone) !== JSON.stringify(original?.zones.find((z) => z.id === zone.id));
+  const zoneWrong = (zone: SetupZone) =>
+    !Number.isInteger(zone.plant_count) ||
+    zone.plant_count < 1 ||
+    !!sizingError(zone.substrate_volume ?? NaN, "substrate_volume") ||
+    !(Number(zone.drippers_per_plant) >= 1) ||
+    !!sizingError(zone.dripper_flow_rate ?? NaN, "dripper_flow_rate");
+  const reservoirChanged = reservoirFields.some(
+    ([key]) => (draft?.hardware[key] || "") !== (original?.hardware[key] || ""),
+  );
+  const changed = <span className="pill">Changed</span>;
+  // Watering is what stands in the way, and this room's own: the button for that comes first.
+  const wateringOn = switching && blockers.some((text) => text === "Watering is on.");
   return (
-    <>
-      <Heading
-        title="Rooms & hardware"
-        action={
-          <Button
-            disabled={!data?.capabilities.create || dirty || busy || !connected}
-            onClick={addRoom}
-          >
-            <Plus size={16} />
-            Add room
-          </Button>
-        }
-      />
-      {error && (
-        <div className="workspace-message error" role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="workspace-message" role="status">
-          {notice}
-        </div>
-      )}
-      {!data ? (
-        <>
-          <section className="panel workspace-card">
+    <div className="page setup-page">
+      <div className="setup-top">
+        <PageHead title={isNew ? "A new room" : "Rooms & hardware"}>
+          {isNew
+            ? "Name it, say how it’s plumbed, then pick each part from what’s already in Home Assistant."
+            : `What ${draft?.room_name || "each room"} is plumbed with, and which switch and probe is which.`}
+        </PageHead>
+        {error && (
+          <p className="callout" data-tone="critical" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && !dirty && (
+          <p className="callout" role="status">
+            {notice}
+          </p>
+        )}
+        {!data ? (
+          <section className="card">
             <Empty
-              title={busy ? "Reading setup" : "Setup service unavailable"}
-              detail="Connect as a Home Assistant administrator and install the current integration. Older installations need an update before room management is available."
+              title={busy ? "Reading the set-up" : "Set-up isn’t available"}
+              detail={
+                busy
+                  ? "It’s read from Home Assistant."
+                  : "It needs a Home Assistant administrator and the current PHASE Control integration."
+              }
               action={
-                <Button disabled={busy || !connected} onClick={() => void load()}>
-                  <RefreshCw size={16} />
-                  Retry setup
+                busy ? undefined : (
+                  <Button disabled={!connected} onClick={() => void load()}>
+                    <RefreshCw aria-hidden="true" /> Try again
+                  </Button>
+                )
+              }
+            />
+          </section>
+        ) : !draft ? (
+          <section className="card">
+            <Empty
+              title="Set up your first room"
+              detail="Say how it’s plumbed, then pick its pump, valves and probes from what’s already in Home Assistant."
+              action={
+                <Button disabled={!data.capabilities.create || !connected} onClick={addRoom}>
+                  <Plus aria-hidden="true" /> Add a room
                 </Button>
               }
             />
           </section>
-        </>
-      ) : (
-        <>
-          <section className="panel workspace-card workspace-section-heading">
-            <div className="setup-room-select">
-              <Label htmlFor="setup-room">Room configuration</Label>
-              <select
-                id="setup-room"
-                disabled={busy || dirty}
-                value={isNew ? "new" : draft?.entry_id || ""}
-                onChange={(e) => selectRoom(data.rooms.find((r) => r.entry_id === e.target.value))}
-              >
-                {isNew && <option value="new">New room</option>}
-                {!data.rooms.length && !isNew && <option value="">No rooms configured</option>}
-                {inOrder(data.rooms).map((r) => (
-                  <option key={r.entry_id} value={r.entry_id}>
-                    {r.room_name}
-                    {!r.active ? " (archived)" : ""}
-                  </option>
-                ))}
-              </select>
-              {dirty && <small className="muted">Save or discard before switching rooms.</small>}
-            </div>
-            <div className="workspace-actions">
-              <Button
-                variant="outline"
-                disabled={!dirty || busy}
-                onClick={() => {
-                  if (isNew) selectRoom(data.rooms[0]);
-                  else selectRoom(original || undefined);
-                }}
-              >
-                Discard draft
-              </Button>
-              <Button variant="outline" disabled={dirty || busy} onClick={() => void load()}>
-                <RefreshCw size={16} />
-                Reload
-              </Button>
-              <Button
-                disabled={!draft || !dirty || !!errors.length || busy || !connected}
-                onClick={() => setReview("save")}
-              >
-                Review configuration
-              </Button>
-            </div>
-          </section>
-          {!draft ? (
-            <Empty
-              title="Create your first room"
-              detail="Add a room and map devices that already exist in Home Assistant."
-              action={<Button onClick={addRoom}>Add room</Button>}
-            />
-          ) : (
-            <>
-              {!draft.active && (
-                <div className="workspace-message">
-                  This room is archived. Existing entities and history are retained.{" "}
+        ) : (
+          <>
+            {!draft.active && (
+              <div className="callout setup-archived" data-tone="info">
+                <p>
+                  <strong>{draft.room_name} is archived.</strong> Its entities and history are kept.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setDraft({ ...draft, active: true })}
+                >
+                  <RotateCcw aria-hidden="true" /> Restore room
+                </Button>
+              </div>
+            )}
+            <section className="card flush" aria-labelledby="setup-plumbing-title">
+              <div className="setup-plumbing">
+                <div className="chart-head">
+                  <div>
+                    <h2 id="setup-plumbing-title">{plumbingTitle(plumbing)}</h2>
+                    <p data-mapping={mappingConfirmed ? "confirmed" : "pending"}>
+                      {mappingWords(unmapped, {
+                        confirmed: !!mappingConfirmed,
+                        fresh: isNew,
+                        published: !!engineConfig,
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <PlumbingDiagram draft={draft} plumbing={plumbing} />
+              </div>
+              {!plumbingConfirmed && isPlumbingLayout(plumbing) && (
+                <div className="setup-confirm">
+                  <p>
+                    This room was set up before it could say how it’s plumbed. Its switches look
+                    like <strong>{PLUMBING_LABELS[plumbing].toLowerCase()}</strong>, and the
+                    controller goes by them until you confirm it.
+                  </p>
                   <Button
                     variant="outline"
+                    size="sm"
                     disabled={busy}
-                    onClick={() => setDraft({ ...draft, active: true })}
+                    onClick={() => setDraft({ ...draft, plumbing })}
                   >
-                    <RotateCcw size={15} />
-                    Restore room
+                    That’s right
                   </Button>
                 </div>
               )}
-              <section className="panel workspace-card">
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>Room identity & readiness</h2>
-                    <p className="muted">
-                      Room labels can change. Existing controller identifiers stay stable.
-                    </p>
-                  </div>
-                  {!isNew && (
-                    <Pill dot tone={mappingConfirmed ? "on" : "warn"}>
-                      {mappingConfirmed
-                        ? "Mapping acknowledged"
-                        : "Controller acknowledgement pending"}
-                    </Pill>
-                  )}
-                </div>
-                <div className="workspace-form-grid">
-                  <div>
+              <div className="card-foot setup-shared">
+                <div className="fields">
+                  <div className="field">
                     <Label htmlFor="room-name">Room name</Label>
                     <Input
                       id="room-name"
@@ -657,93 +502,35 @@ export function Setup({
                       placeholder="Flower room"
                     />
                   </div>
-                  <div>
-                    <span className="mapping-label">Configuration</span>
-                    <p>
-                      {isNew
-                        ? "New namespace generated on creation"
-                        : "Revision " + draft.revision + " · " + (draft.prefix || "Default room")}
-                    </p>
-                    <Pill dot tone={engineConfig ? "on" : "warn"}>
-                      {engineConfig ? "Room descriptor discovered" : "Awaiting room descriptor"}
-                    </Pill>
-                  </div>
-                </div>
-                {!isNew && switching && blockers.length > 0 && (
-                  <div className="workspace-message" data-switching>
-                    <p>
-                      This change maps a switch differently, so it saves only with watering off and
-                      every switch it touches off:
-                    </p>
-                    {blockers.map((b) => (
-                      <p key={b}>{b}</p>
-                    ))}
-                    <p className="muted">A sensor, a name or a size can change with watering on.</p>
-                    <WateringPower controller={controller} />
-                  </div>
-                )}
-              </section>
-              <section className="panel workspace-card">
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>Shared room hardware</h2>
-                    <p className="muted">
-                      How the room is plumbed, then the switches that go with it. Click a part to
-                      map it.
-                    </p>
-                  </div>
-                </div>
-                {asksPlumbing && (
-                  <div className="setup-plumbing">
-                    <Label htmlFor="room-plumbing">How is this room plumbed?</Label>
-                    <select
-                      id="room-plumbing"
-                      disabled={busy}
-                      value={isPlumbingLayout(plumbing) ? plumbing : ""}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          plumbing: e.target.value,
-                          hardware: hardwareForLayout(e.target.value, draft.hardware),
-                        })
-                      }
-                    >
-                      {!isPlumbingLayout(plumbing) && <option value="">Choose…</option>}
-                      {(Object.keys(PLUMBING_LAYOUTS) as PlumbingLayout[]).map((name) => (
-                        <option key={name} value={name}>
-                          {PLUMBING_LABELS[name]}
-                        </option>
-                      ))}
-                    </select>
-                    <small className="muted">
-                      {isPlumbingLayout(plumbing)
-                        ? PLUMBING_HINTS[plumbing]
-                        : "If water only comes out while a pump is running, the room has a pump."}{" "}
-                      The switches below have to match this, and a room whose switches stop matching
-                      is held rather than watered with the valve open and no pump.
-                    </small>
-                    {!plumbingConfirmed && isPlumbingLayout(plumbing) && (
-                      <div className="workspace-message">
-                        <p>
-                          This room was set up before it could say how it is plumbed. Its saved
-                          switches imply <strong>{PLUMBING_LABELS[plumbing]}</strong>. Until that is
-                          confirmed, the controller goes on working it out from whichever switches
-                          are mapped.
-                        </p>
-                        <Button
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => setDraft({ ...draft, plumbing })}
-                        >
-                          <Check size={15} />
-                          Confirm this plumbing
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                <PlumbingDiagram draft={draft} plumbing={plumbing} />
-                <div className="workspace-form-grid">
+                  {asksPlumbing && (
+                    <div className="field setup-layout">
+                      <Label htmlFor="room-plumbing">How is this room plumbed?</Label>
+                      <select
+                        id="room-plumbing"
+                        disabled={busy}
+                        value={isPlumbingLayout(plumbing) ? plumbing : ""}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            plumbing: e.target.value,
+                            hardware: hardwareForLayout(e.target.value, draft.hardware),
+                          })
+                        }
+                      >
+                        {!isPlumbingLayout(plumbing) && <option value="">Choose…</option>}
+                        {(Object.keys(PLUMBING_LAYOUTS) as PlumbingLayout[]).map((name) => (
+                          <option key={name} value={name}>
+                            {PLUMBING_LABELS[name]}
+                          </option>
+                        ))}
+                      </select>
+                      <small>
+                        {isPlumbingLayout(plumbing)
+                          ? PLUMBING_HINTS[plumbing]
+                          : "If water only comes out while a pump is running, the room has a pump."}
+                      </small>
+                    </div>
+                  )}
                   {hardwareFields
                     .filter(([key]) => plumbingUses(plumbing, key))
                     .map(([key, label, kind]) => (
@@ -782,19 +569,250 @@ export function Setup({
                     />
                   )}
                 </div>
-              </section>
-              <section className="panel workspace-card" data-setup-reservoir>
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>Reservoir & dosers</h2>
-                    <p className="muted">
-                      For nutrient batches, run from Feed → Reservoir. The level sensor reads the
-                      distance down to the water, and each doser is the switch that powers it. Leave
-                      them empty if the controller app does not mix this room's feed.
-                    </p>
-                  </div>
-                </div>
-                <div className="workspace-form-grid">
+                {asksPlumbing && (
+                  <p className="source">
+                    A room whose switches stop matching how it’s plumbed is held, rather than
+                    watered with a valve open and no pump.
+                    {!isNew && ` Revision ${draft.revision}.`}
+                  </p>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+      {data && draft && (
+        <>
+          {!isNew && draft.active && original && (
+            <RoomTests
+              key={draft.entry_id}
+              controller={controller}
+              shared={oneValve(original.plumbing || original.plumbing_inferred)}
+              zones={original.zones
+                .filter((z) => z.active)
+                .map((z) => ({
+                  id: z.id,
+                  name: z.name,
+                  plants: z.plant_count,
+                  drippers: z.drippers_per_plant ?? NaN,
+                  flowLph: z.dripper_flow_rate ?? NaN,
+                }))}
+              why={
+                !connected
+                  ? "Connect to Home Assistant to run a test."
+                  : draft.prefix !== controller.room.room.prefix
+                    ? `A test runs in the room on show. Pick ${draft.room_name} at the top to test it.`
+                    : dirty
+                      ? "Save or discard your changes first. A test runs on what’s saved."
+                      : null
+              }
+            />
+          )}
+          <section className="sec" aria-labelledby="setup-zones-title">
+            <div className="sec-head">
+              <h2 id="setup-zones-title">Zones</h2>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  busy ||
+                  Math.max(0, ...draft.zones.map((z) => z.id)) >= (data.limits.max_zones || 24)
+                }
+                onClick={() => {
+                  const id = Math.max(0, ...draft.zones.map((z) => z.id)) + 1;
+                  const zone = { ...newZone(id), ...(shared ? { valve: sharedValve } : {}) };
+                  setDraft({ ...draft, zones: [...draft.zones, zone] });
+                }}
+              >
+                <Plus aria-hidden="true" /> Add zone
+              </Button>
+              <p>
+                {shared
+                  ? "One valve waters every zone at once. Each still has its own probes and sizing."
+                  : "Each has its own valve, probes and sizing. Open one to change it."}
+              </p>
+            </div>
+            <div className="card flush">
+              {activeZones.map((zone) => {
+                const gap = zoneGap(zone, shared);
+                const altered = zoneChanged(zone);
+                return (
+                  <SetupGroup
+                    key={zone.id}
+                    id={`zone-${zone.id}`}
+                    name={zone.name || `Zone ${zone.id}`}
+                    says={zoneWords(zone)}
+                    open={isNew || altered || zoneWrong(zone)}
+                    pill={
+                      gap ? (
+                        <span className="pill" data-tone={gap.fault ? "fault" : "warn"}>
+                          {gap.text}
+                        </span>
+                      ) : altered ? (
+                        changed
+                      ) : undefined
+                    }
+                  >
+                    <div className="fields">
+                      <div className="field">
+                        <Label htmlFor={`zone-${zone.id}-name`}>Name</Label>
+                        <Input
+                          id={`zone-${zone.id}-name`}
+                          aria-label={"Zone " + zone.id + " name"}
+                          value={zone.name}
+                          disabled={busy}
+                          onChange={(e) => editZone(zone.id, { name: e.target.value })}
+                        />
+                      </div>
+                      {!shared && (
+                        <MappingPicker
+                          label={zone.name + " valve"}
+                          name="Valve"
+                          values={[zone.valve]}
+                          candidates={candidates("switch")}
+                          disabled={busy}
+                          onChange={(v) => editZone(zone.id, { valve: v[0] || "" })}
+                        />
+                      )}
+                      <MappingPicker
+                        label={zone.name + " VWC probes"}
+                        name="Moisture probes"
+                        values={zone.vwc_sensors}
+                        multiple
+                        candidates={candidates("vwc")}
+                        disabled={busy}
+                        onChange={(v) => editZone(zone.id, { vwc_sensors: v })}
+                      />
+                      <MappingPicker
+                        label={zone.name + " EC probes"}
+                        name="EC probes"
+                        values={zone.ec_sensors}
+                        multiple
+                        hint={EC_HINT}
+                        choosing={EC_CHOOSING}
+                        candidates={candidates("ec")}
+                        disabled={busy}
+                        onChange={(v) => editZone(zone.id, { ec_sensors: v })}
+                      />
+                      <SubstratePresetPicker
+                        key={draft.entry_id + ":" + zone.id}
+                        id={"zone-" + zone.id + "-substrate-preset"}
+                        volumeFieldId={"zone-" + zone.id + "-substrate_volume"}
+                        litres={zone.substrate_volume ?? NaN}
+                        disabled={busy}
+                        onPick={(litres) => editZone(zone.id, { substrate_volume: litres })}
+                      />
+                      {SIZES.map((key) =>
+                        key === "substrate_volume" || key === "dripper_flow_rate" ? (
+                          <SizingField
+                            key={key}
+                            id={"zone-" + zone.id + "-" + key}
+                            sizingKey={key}
+                            value={zone[key] ?? NaN}
+                            disabled={busy}
+                            onChange={(metric) => editZone(zone.id, { [key]: metric })}
+                          />
+                        ) : (
+                          <div key={key} className="field">
+                            <Label htmlFor={"zone-" + zone.id + "-" + key}>
+                              {key === "plant_count" ? "Plants" : "Drippers"}
+                            </Label>
+                            <div className="unit-input">
+                              <Input
+                                id={"zone-" + zone.id + "-" + key}
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={key === "plant_count" ? 1000 : 20}
+                                step={1}
+                                disabled={busy}
+                                value={Number.isFinite(zone[key]) ? zone[key] : ""}
+                                onChange={(e) =>
+                                  editZone(zone.id, {
+                                    [key]: e.target.value === "" ? NaN : Number(e.target.value),
+                                  })
+                                }
+                              />
+                              {key === "drippers_per_plant" && <span>a plant</span>}
+                            </div>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                    <div className="setup-zone-foot">
+                      <p className="source">
+                        {!zone.vwc_sensors.length &&
+                          "With no moisture probe, this zone is still watered while the room is Steering. It gets the shots of a zone whose probe works, or else one maintenance-sized shot every 90 minutes, day and night. "}
+                        {!zone.ec_sensors.length &&
+                          "With no EC probe, this zone is steered by moisture alone. "}
+                        Zone {zone.id} in Home Assistant, whatever it’s called.
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Remove ${zone.name || `zone ${zone.id}`}`}
+                        onClick={() => editZone(zone.id, { active: false })}
+                      >
+                        <Trash2 aria-hidden="true" /> Remove zone
+                      </Button>
+                    </div>
+                  </SetupGroup>
+                );
+              })}
+              {!activeZones.length && <p className="setup-none">No zones. Add one to water it.</p>}
+              {archivedZones.length > 0 && (
+                <SetupGroup
+                  id="archived-zones"
+                  name="Removed"
+                  says={`${archivedZones.length} ${archivedZones.length === 1 ? "zone" : "zones"}, kept with ${archivedZones.length === 1 ? "its" : "their"} history`}
+                >
+                  <ul className="rows setup-removed">
+                    {archivedZones.map((z) => (
+                      <li key={z.id}>
+                        <strong>{z.name}</strong>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            editZone(z.id, {
+                              active: true,
+                              ...(shared ? { valve: sharedValve } : {}),
+                            })
+                          }
+                        >
+                          <RotateCcw aria-hidden="true" /> Restore zone
+                          <span className="sr-only"> {z.name}</span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </SetupGroup>
+              )}
+            </div>
+          </section>
+          <section className="sec" aria-labelledby="setup-reservoir-title" data-setup-reservoir>
+            <div className="sec-head">
+              <h2 id="setup-reservoir-title">Reservoir and dosers</h2>
+              <p>
+                For a tank the controller fills and doses by itself. Leave it empty if you mix this
+                room’s feed another way.
+              </p>
+            </div>
+            <div className="card flush">
+              <SetupGroup
+                id="reservoir"
+                name="Mapped"
+                says={reservoirWords(draft.hardware)}
+                open={!isNew && reservoirChanged}
+                pill={!isNew && reservoirChanged ? changed : undefined}
+              >
+                <p className="setup-lead">
+                  The level sensor reads the distance down to the water, and each doser is the
+                  switch that powers it. What they do is set on Feed.
+                </p>
+                <div className="fields">
                   {reservoirFields.map(([key, label, kind]) => (
                     <MappingPicker
                       key={key}
@@ -813,236 +831,142 @@ export function Setup({
                     />
                   ))}
                 </div>
-              </section>
-              <section className="panel workspace-card">
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>Zones & sensor mapping</h2>
-                    <p className="muted">
-                      {shared
-                        ? "One valve waters every zone at once. Each zone has its own probes and delivery sizing."
-                        : "Each zone has its own valve, probes and delivery sizing."}{" "}
-                      Archived IDs are never renumbered.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    disabled={
-                      busy ||
-                      Math.max(0, ...draft.zones.map((z) => z.id)) >= (data.limits.max_zones || 24)
-                    }
-                    onClick={() => {
-                      const id = Math.max(0, ...draft.zones.map((z) => z.id)) + 1;
-                      const zone = { ...newZone(id), ...(shared ? { valve: sharedValve } : {}) };
-                      setDraft({ ...draft, zones: [...draft.zones, zone] });
-                    }}
-                  >
-                    <Plus size={16} />
-                    Add zone
-                  </Button>
-                </div>
-                <div className="setup-zones">
-                  {activeZones.map((zone) => (
-                    <section className="setup-zone" key={zone.id}>
-                      <div className="workspace-section-heading">
-                        <div>
-                          <span className="eyebrow">Zone ID {zone.id}</span>
-                          <Input
-                            aria-label={"Zone " + zone.id + " name"}
-                            value={zone.name}
-                            disabled={busy}
-                            onChange={(e) => editZone(zone.id, { name: e.target.value })}
-                          />
-                        </div>
-                        <Button
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => editZone(zone.id, { active: false })}
-                        >
-                          <Trash2 size={15} />
-                          Remove zone
-                        </Button>
-                      </div>
-                      <div className="workspace-form-grid">
-                        {!shared && (
-                          <MappingPicker
-                            label={zone.name + " valve"}
-                            values={[zone.valve]}
-                            candidates={candidates("switch")}
-                            disabled={busy}
-                            onChange={(v) => editZone(zone.id, { valve: v[0] || "" })}
-                          />
-                        )}
-                        <MappingPicker
-                          label={zone.name + " VWC probes"}
-                          values={zone.vwc_sensors}
-                          multiple
-                          candidates={candidates("vwc")}
-                          disabled={busy}
-                          onChange={(v) => editZone(zone.id, { vwc_sensors: v })}
-                        />
-                        <MappingPicker
-                          label={zone.name + " EC probes"}
-                          values={zone.ec_sensors}
-                          multiple
-                          hint={EC_HINT}
-                          choosing={EC_CHOOSING}
-                          candidates={candidates("ec")}
-                          disabled={busy}
-                          onChange={(v) => editZone(zone.id, { ec_sensors: v })}
-                        />
-                      </div>
-                      <div className="workspace-form-grid sizing-grid">
-                        {(
-                          [
-                            "plant_count",
-                            "substrate_volume",
-                            "drippers_per_plant",
-                            "dripper_flow_rate",
-                          ] as const
-                        ).map((key) =>
-                          key === "substrate_volume" || key === "dripper_flow_rate" ? (
-                            <SizingField
-                              key={key}
-                              id={"zone-" + zone.id + "-" + key}
-                              sizingKey={key}
-                              value={zone[key] ?? NaN}
-                              disabled={busy}
-                              onChange={(metric) => editZone(zone.id, { [key]: metric })}
-                            />
-                          ) : (
-                            <div key={key}>
-                              <Label htmlFor={"zone-" + zone.id + "-" + key}>
-                                {key === "plant_count" ? "Plants" : "Drippers per plant"}
-                              </Label>
-                              <Input
-                                id={"zone-" + zone.id + "-" + key}
-                                type="number"
-                                min={1}
-                                max={key === "plant_count" ? 1000 : 20}
-                                step={1}
-                                disabled={busy}
-                                value={Number.isFinite(zone[key]) ? zone[key] : ""}
-                                onChange={(e) =>
-                                  editZone(zone.id, {
-                                    [key]: e.target.value === "" ? NaN : Number(e.target.value),
-                                  })
-                                }
-                              />
-                            </div>
-                          ),
-                        )}
-                      </div>
-                      <div className="workspace-form-grid sizing-helpers">
-                        <SubstratePresetPicker
-                          key={draft.entry_id + ":" + zone.id}
-                          id={"zone-" + zone.id + "-substrate-preset"}
-                          volumeFieldId={"zone-" + zone.id + "-substrate_volume"}
-                          litres={zone.substrate_volume ?? NaN}
-                          disabled={busy}
-                          onPick={(litres) => editZone(zone.id, { substrate_volume: litres })}
-                        />
-                      </div>
-                      {(!zone.vwc_sensors.length || !zone.ec_sensors.length) && (
-                        <p className="small muted">
-                          {!zone.vwc_sensors.length &&
-                            "With no moisture probe, this zone is still watered while the room is Steering. It gets the shots of a zone whose probe works, or else one maintenance-sized shot every 90 minutes, day and night. "}
-                          {!zone.ec_sensors.length &&
-                            "With no EC probe, this zone is steered by moisture alone. "}
-                          No sensor is picked for you.
+              </SetupGroup>
+            </div>
+          </section>
+          {!isNew && (
+            <section className="sec" aria-labelledby="setup-rooms-title">
+              <div className="sec-head">
+                <h2 id="setup-rooms-title">Rooms</h2>
+              </div>
+              <div className="card flush">
+                <ul className="rows setting-rows setup-rooms">
+                  <li className="setting-row">
+                    <div>
+                      <strong>Add a room</strong>
+                      <p>Its pump, valves and probes have to be in Home Assistant already.</p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!data.capabilities.create || dirty || busy || !connected}
+                      onClick={addRoom}
+                    >
+                      <Plus aria-hidden="true" /> Add a room
+                    </Button>
+                  </li>
+                  {others.map((room) => (
+                    <li className="setting-row" key={room.entry_id}>
+                      <div>
+                        <strong>{room.room_name}</strong>
+                        <p>
+                          {room.active
+                            ? "Set up, and not published by Home Assistant yet."
+                            : "Archived."}
                         </p>
-                      )}
-                    </section>
-                  ))}
-                </div>
-                {!!archivedZones.length && (
-                  <details className="archived-zones">
-                    <summary>
-                      {archivedZones.length} archived zone{archivedZones.length === 1 ? "" : "s"}
-                    </summary>
-                    {archivedZones.map((z) => (
-                      <div className="workspace-section-heading" key={z.id}>
-                        <span>
-                          {z.name} · ID {z.id}
-                        </span>
-                        <Button
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            editZone(z.id, {
-                              active: true,
-                              ...(shared ? { valve: sharedValve } : {}),
-                            })
-                          }
-                        >
-                          <RotateCcw size={15} />
-                          Restore zone
-                        </Button>
                       </div>
-                    ))}
-                  </details>
-                )}
-              </section>
-              {!!errors.length && (
-                <div className="workspace-message error">
-                  <strong>Before saving</strong>
-                  <ul>
-                    {errors.map((e) => (
-                      <li key={e}>{e}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {!isNew && draft.active && original && (
-                <RoomTests
-                  key={draft.entry_id}
-                  controller={controller}
-                  shared={oneValve(original.plumbing || original.plumbing_inferred)}
-                  zones={original.zones
-                    .filter((z) => z.active)
-                    .map((z) => ({
-                      id: z.id,
-                      name: z.name,
-                      plants: z.plant_count,
-                      drippers: z.drippers_per_plant ?? NaN,
-                      flowLph: z.dripper_flow_rate ?? NaN,
-                    }))}
-                  why={
-                    !connected
-                      ? "Connect to Home Assistant to run a test."
-                      : draft.prefix !== controller.room.room.prefix
-                        ? `A test runs in the room on show. Choose ${draft.room_name} in the rooms list (or its chip) to test it.`
-                        : dirty
-                          ? "Save or discard your changes first. A test runs on the saved configuration."
-                          : null
-                  }
-                />
-              )}
-              {!isNew && draft.active && (
-                <section className="panel workspace-card workspace-section-heading">
-                  <div>
-                    <h2>Remove this room</h2>
-                    <p className="muted">
-                      Archive the room while retaining its identifiers and configuration. Watering
-                      and the hardware must be off.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    disabled={busy || dirty}
-                    onClick={() => {
-                      setConfirmName("");
-                      setReview("remove");
-                    }}
-                  >
-                    <Trash2 size={15} />
-                    Archive room
-                  </Button>
-                </section>
-              )}
-            </>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={dirty || busy}
+                        onClick={() => {
+                          selectRoom(room);
+                          window.scrollTo({ top: 0 });
+                        }}
+                      >
+                        Open<span className="sr-only"> {room.room_name}</span>
+                      </Button>
+                    </li>
+                  ))}
+                  {draft.active && (
+                    <li className="setting-row">
+                      <div>
+                        <strong>Archive {draft.room_name}</strong>
+                        <p>
+                          It stops being a room here, and Home Assistant keeps everything about it.
+                          Its watering and hardware have to be off.
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy || dirty}
+                        onClick={() => {
+                          setError("");
+                          setConfirmName("");
+                          setReview("remove");
+                        }}
+                      >
+                        Archive room…
+                      </Button>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </section>
           )}
         </>
+      )}
+      {dirty && draft && (
+        <DraftBand
+          title={
+            errors.length
+              ? errors.length === 1
+                ? "One thing to sort out before it can be saved"
+                : `${errors.length} things to sort out before it can be saved`
+              : switching && blockers.length
+                ? "This moves a switch, so watering has to be off first"
+                : isNew
+                  ? "This room isn’t saved yet"
+                  : "Not saved yet"
+          }
+          actions={
+            <>
+              <Button
+                variant="on-band"
+                disabled={busy}
+                onClick={() => {
+                  if (isNew)
+                    selectRoom(
+                      data?.rooms.find((r) => r.prefix === controller.room.room.prefix) ??
+                        data?.rooms[0],
+                    );
+                  else selectRoom(original || undefined);
+                }}
+              >
+                Discard
+              </Button>
+              {!errors.length && wateringOn ? (
+                <WateringSwitch controller={controller} variant="light" />
+              ) : (
+                <Button
+                  variant="light"
+                  disabled={
+                    !!errors.length || busy || !connected || (switching && !!blockers.length)
+                  }
+                  onClick={() => {
+                    setError("");
+                    setReview("save");
+                  }}
+                >
+                  Save
+                </Button>
+              )}
+            </>
+          }
+        >
+          {errors.length ? (
+            errors.join(" ")
+          ) : switching && blockers.length ? (
+            <span data-switching>
+              {blockers.join(" ")} A probe, a name or a size can change with watering on.
+            </span>
+          ) : isNew ? (
+            "Saving it switches nothing on."
+          ) : (
+            "The controller goes on with what it has until you save."
+          )}
+        </DraftBand>
       )}
       <Dialog
         open={!!review}
@@ -1050,24 +974,26 @@ export function Setup({
           if (!open && !busy) setReview(null);
         }}
       >
-        <DialogContent className="plan-review-dialog">
+        <DialogContent className="setup-review">
           <DialogHeader>
             <DialogTitle>
               {review === "remove"
-                ? "Archive " + draft?.room_name + "?"
-                : "Review room configuration"}
+                ? `Archive ${draft?.room_name}?`
+                : isNew
+                  ? `Save ${draft?.room_name}?`
+                  : `Save ${changes.length === 1 ? "this change" : `these ${changes.length} changes`} to ${draft?.room_name}?`}
             </DialogTitle>
             <DialogDescription>
               {review === "remove"
-                ? "This removes the room from active control while preserving its identifiers and stored configuration."
+                ? "It leaves the dashboard and the controller stops looking after it. Its history and set-up are kept, so it can be restored."
                 : isNew
-                  ? "Only the selected room configuration is changed. Watering is not switched on and no valve is actuated."
-                  : "Saving reloads this room in Home Assistant for a moment. Watering is not switched on and no valve is actuated."}
+                  ? "Watering isn’t switched on, and no valve opens."
+                  : "Home Assistant reloads the room for a moment. Watering isn’t switched on, and no valve opens."}
             </DialogDescription>
           </DialogHeader>
           {review === "remove" ? (
-            <div>
-              <Label htmlFor="confirm-room-name">Type the room name to confirm</Label>
+            <div className="field">
+              <Label htmlFor="confirm-room-name">Type the room’s name to confirm</Label>
               <Input
                 id="confirm-room-name"
                 value={confirmName}
@@ -1075,41 +1001,28 @@ export function Setup({
               />
             </div>
           ) : isNew ? (
-            <div className="plan-review-zones">{wholeRoom}</div>
+            wholeRoom
           ) : (
-            <div className="plan-review-zones">
-              <h3>{draft?.room_name}</h3>
-              {changes.length ? (
-                <>
-                  <div className="workspace-message">
-                    <strong>
-                      {changes.length} change{changes.length === 1 ? "" : "s"}
-                    </strong>
-                    <ul className="setup-review-changes">
-                      {changes.map((line) => (
-                        <li key={line}>{line.charAt(0).toUpperCase() + line.slice(1)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <p className="muted">Everything else in the room stays as it is.</p>
-                </>
-              ) : (
-                <p>Nothing in the room changes.</p>
-              )}
-              <details className="setup-review-room">
+            <>
+              <ul className="setup-changes">
+                {changes.map((line) => (
+                  <li key={line}>{line.charAt(0).toUpperCase() + line.slice(1)}</li>
+                ))}
+              </ul>
+              <details className="setup-all">
                 <summary>The whole room as it will be saved</summary>
                 {wholeRoom}
               </details>
-            </div>
+            </>
           )}
           {error && (
-            <p className="error-text" role="alert">
+            <p className="field-error" role="alert">
               {error}
             </p>
           )}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setReview(null)}>
-              Back to editing
+              Cancel
             </Button>
             <Button
               variant={review === "remove" ? "destructive" : "default"}
@@ -1118,11 +1031,11 @@ export function Setup({
               }
               onClick={() => void save()}
             >
-              {busy ? "Saving…" : review === "remove" ? "Archive room" : "Save configuration"}
+              {busy ? "Saving…" : review === "remove" ? "Archive room" : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

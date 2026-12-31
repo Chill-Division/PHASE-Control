@@ -5,6 +5,7 @@ import type {
   SteeringProfile,
   ZonePlan,
 } from "./operator-types";
+import { longDate } from "./dates";
 import { DRYBACK_UNIT, settingWords } from "./setting-words";
 
 // The Schedule names and explains each target in the same words as Today.
@@ -30,9 +31,6 @@ const planKeys = [
 ];
 export const parameterLabels: Record<string, string> = Object.fromEntries(
   planKeys.map((key) => [key, settingWords(key)?.label ?? key]),
-);
-export const parameterHelp: Record<string, string> = Object.fromEntries(
-  planKeys.map((key) => [key, settingWords(key)?.help ?? ""]),
 );
 export function localDate(date = new Date()): string {
   return (
@@ -101,6 +99,54 @@ export function rangeBlock(zone: ZonePlan, start: number, end: number) {
     block: blockForDay(zone, start),
     mixed: zone.schedule.some((s) => s.start_day > start && s.start_day <= end),
   };
+}
+/** Where a room's schedule stands today, in a line: how generative it runs, and when that changes
+ * next. Zones can differ, so either figure may be a range. */
+export function growStory(room: string, plan: GrowPlan, date = localDate()): string {
+  const rows = plan.zones
+    .filter((zone) => validDate(zone.start_date) && zone.schedule.length)
+    .map((zone) => ({ zone, day: growDay(zone.start_date, date) }));
+  if (!rows.length) return `${room} has nothing scheduled yet`;
+  const range = (values: number[]) => {
+    const low = Math.min(...values),
+      high = Math.max(...values);
+    return low === high ? `${low}%` : `${low}-${high}%`;
+  };
+  if (rows.every(({ day }) => day < 1)) {
+    const first = rows.reduce((a, b) => (b.day > a.day ? b : a)).zone;
+    return `${room} starts on ${longDate(first.start_date)}, at ${range(
+      rows.flatMap(({ zone }) => blockForDay(zone, 1)?.bias ?? []),
+    )} generative`;
+  }
+  const running = rows.flatMap(({ zone, day }) => {
+    const block = blockForDay(zone, day);
+    const next =
+      block &&
+      zone.schedule
+        .filter((other) => other.start_day > day && other.bias !== block.bias)
+        .sort((a, b) => a.start_day - b.start_day)[0];
+    return block
+      ? [{ day, block, next, last: Math.max(...zone.schedule.map((b) => b.end_day)) }]
+      : [];
+  });
+  if (!running.length)
+    return rows.every(({ zone, day }) => zone.schedule.every((block) => block.end_day < day))
+      ? `${room}’s schedule has run its course`
+      : `${room} has no balance set for today`;
+  const now = range(running.map(({ block }) => block.bias));
+  const week = (day: number) => Math.ceil(day / 7);
+  const soonest = Math.min(
+    ...running.map(({ next, day }) => (next ? next.start_day - day : Infinity)),
+  );
+  if (soonest === Infinity)
+    return `${room} is ${now} generative from here to the end of week ${week(running[0].last)}`;
+  const changing = running.filter(({ next, day }) => next && next.start_day - day === soonest);
+  const start = changing[0].next!.start_day;
+  return `${room} is ${now} generative ${
+    week(start) === week(changing[0].day) ? "today" : "this week"
+  }, then ${range(changing.map(({ next }) => next!.bias))} from ${
+    start % 7 === 1 ? `week ${week(start)}` : `day ${start}`
+  }`;
 }
 /** A steering balance typed into the grid: a whole number of percent generative, 0–100. */
 export function parseBalance(text: string): { value: number } | { error: string } {

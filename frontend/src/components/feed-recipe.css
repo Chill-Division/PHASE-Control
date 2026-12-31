@@ -1,0 +1,118 @@
+/* A feed recipe: its strength, then a row for each doser in the order they go in. */
+.feed-recipe {
+  margin: 0;
+}
+.feed-recipe[data-in-use] {
+  border-color: var(--ink);
+}
+.feed-recipe-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+  padding: 20px 24px;
+}
+.feed-recipe-head .setting-name {
+  min-height: 21px;
+}
+.feed-doses {
+  border-top: 1px solid var(--border);
+}
+.feed-doses > li {
+  grid-template-columns: 152px minmax(0, 1.4fr) minmax(0, 1fr) 92px auto;
+  gap: 16px;
+  padding-block: 10px;
+}
+.feed-doses > li[data-dragging] {
+  background: var(--primary-soft);
+}
+.feed-dose-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.feed-dose-order .pill {
+  display: block;
+  margin-top: 2px;
+}
+.feed-grip {
+  display: inline-flex;
+  margin-left: -8px;
+  padding: 6px 0;
+  color: var(--muted-foreground);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+[data-dragging] .feed-grip {
+  cursor: grabbing;
+}
+.feed-turn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--chart-context);
+  border-radius: 50%;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.feed-turn[data-unused] {
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+.feed-doses input:not([type="checkbox"], [type="radio"]) {
+  width: 100%;
+}
+.feed-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.feed-amount small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.feed-move {
+  display: inline-flex;
+}
+.feed-recipe-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.feed-recipe-foot p {
+  flex: 1 1 300px;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+@media (max-width: 900px) {
+  .feed-recipe-head {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .feed-recipe-head {
+    padding: 18px 16px;
+  }
+  .feed-doses > li {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding-block: 14px;
+  }
+  .feed-doses .feed-move {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .feed-amount {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    gap: 10px;
+    text-align: left;
+  }
+}

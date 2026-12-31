@@ -1,0 +1,41 @@
+.setting-rows > li.setting-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 32px;
+  padding: 18px 24px;
+}
+.setting-row label,
+.setting-row strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.setting-row p:not(.field-error) {
+  max-width: 66ch;
+  color: var(--muted-foreground);
+  font-size: 14.5px;
+}
+.setting-row select {
+  width: 236px;
+}
+.setting-row .segmented {
+  justify-content: flex-end;
+}
+@media (max-width: 767px) {
+  .setting-rows > li.setting-row {
+    padding: 16px;
+  }
+  /* Chips and boxes go under what they set; a switch keeps its place beside it. */
+  .setting-rows > li.setting-row:not(:has(> .switch)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setting-row .segmented {
+    justify-content: flex-start;
+  }
+  .setting-row select {
+    width: 100%;
+  }
+  .setting-row > .btn {
+    justify-self: start;
+  }
+}

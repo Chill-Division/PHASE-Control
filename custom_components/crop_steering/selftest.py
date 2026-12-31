@@ -1,5 +1,5 @@
 """A zone's buttons, pressed from the dashboard: a test (Settings, Rooms & hardware, Tests) and
-relearning the zone's peak (Irrigation strategy, Auto setpoints).
+relearning the zone's peak (Strategy → Today, Auto setpoints).
 
 test_shot presses a zone's Test Shot button (button.py), which the controller app reads by entity id
 and answers with a 10-second shot in that zone, through every check a shot passes but a held grow

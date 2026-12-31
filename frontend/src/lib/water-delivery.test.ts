@@ -192,7 +192,8 @@ it("every demo zone has explicit usable runtime and P1 budget inputs", () => {
       const parameters = waterParameters(c, zone.id);
       expect(estimatePercent(parameters, parameters.p1_initial_shot_size).effective).not.toBeNull();
       expect(p1WaterBudget(parameters)).not.toBeNull();
-      expect(dailyWater(zone, parameters.plant_count).mlPerPlant).toBeGreaterThan(0);
+      // Nothing yet, in the first hour or two after lights-on.
+      expect(dailyWater(zone, parameters.plant_count).mlPerPlant).toBeGreaterThanOrEqual(0);
     }
   }
 });

@@ -1,4 +1,4 @@
-"""A zone's test shot, asked for from Settings → Rooms & hardware → Tests (or the zone's Test Shot button
+"""A zone's test shot, asked for from Settings → Rooms & hardware (or the zone's Test Shot button
 in Home Assistant): the controller waters the zone for 10 seconds at its next pass, through every check a
 shot passes but a held grow plan's. Its water counts toward the zone's day; it is not one of the day's
 shots (a ramp shot, say), and Auto setpoints learns nothing from it.

@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarRange, Check, ChevronRight, Download, TriangleAlert, Upload } from "lucide-react";
+import { CalendarRange, Check, Download, TriangleAlert, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Empty, ReviewDialog, number, type ReviewItem } from "@/components/dashboard";
-import { TargetsBanner } from "@/components/targets-banner";
-import { zoneColor } from "@/lib/room-mode";
+import {
+  Empty,
+  ReviewDialog,
+  number,
+  time as clock,
+  type ReviewItem,
+} from "@/components/dashboard";
+import { DraftBand } from "@/components/draft-band";
+import { PageHead } from "@/components/page-head";
+import { ScheduleCallout, scheduleDays } from "@/components/targets-banner";
 import { oneValveRoom } from "@/lib/model";
 import { drybackWords } from "@/lib/dryback-words";
 import { duration } from "@/lib/day-timeline";
@@ -15,19 +22,14 @@ import { plantText } from "@/lib/water-view";
 import type { Controller, Setting } from "@/lib/types";
 import { PlanningCurve } from "@/components/planning-curve";
 import { buildSetpointPreview, validateSetpoint } from "@/lib/setpoint-preview";
-import { smoothRecorded, type PlanningPhaseId } from "@/lib/planning-curve";
+import { buildPlanningCurve, smoothRecorded, type PlanningPhaseId } from "@/lib/planning-curve";
+import { PHASE_LONG } from "@/lib/phases";
 import {
   FieldSuggestionLine,
   SensorContextCard,
   useSensorContext,
 } from "@/components/sensor-context";
-import {
-  AutoBadge,
-  AutoSetpointsControl,
-  AutoZoneChip,
-  EcShotSizingControl,
-  EcStackingControl,
-} from "@/components/room-controls";
+import { AutoBadge, RoomSwitches } from "@/components/room-controls";
 import { SettingHelp } from "@/components/setting-help";
 import { AUTO_OWNED_WORDS, autoOwnedKeys, managedBy } from "@/lib/auto-setpoints";
 import { SCHEDULE_LEAVES, scheduleStatus } from "@/lib/schedule-words";
@@ -39,7 +41,7 @@ import {
   targetsFileName,
   type LoadedTargets,
 } from "@/lib/targets-file";
-import { errorText } from "@/lib/utils";
+import { errorText, typeset } from "@/lib/utils";
 import { levelWarning } from "@/lib/level-order";
 import {
   fieldHint,
@@ -57,7 +59,6 @@ import {
   settingWords,
 } from "@/lib/setting-words";
 import { ScaleLegend, ScaleMark } from "@/components/scale-mark";
-import "./setpoint-preview.css";
 import "./strategy.css";
 
 function download(text: string, name: string) {
@@ -101,8 +102,8 @@ export function Strategy({
   );
   const [review, setReview] = useState(false);
   const [saved, setSaved] = useState(false);
-  // The phase card open on the right; null: all closed.
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  // Every setting's own words and what the probe says about it, under its box.
+  const [explain, setExplain] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const [roomPreviewZone, setRoomPreviewZone] = useState(controller.room.zones[0]?.id);
   // What the last targets file loaded into the draft, or why it could not be read.
@@ -171,14 +172,17 @@ export function Strategy({
       }
     : null;
   const groups = [...new Set(visibleFields.map(fieldGroup))];
-  // The card open by default: the zone's phase now, else the first.
-  const group =
-    openGroup !== null && groups.includes(openGroup)
-      ? openGroup
-      : openGroup === null && groups.length
-        ? (groups.find((item) => zone && item.startsWith(zone.phase)) ?? groups[0])
-        : null;
-  const phase = group?.match(/^P[0-3]/)?.[0];
+  // When each phase runs, as the plan graph lays the day out.
+  const lightsOn = preview.draft.lightsOn;
+  const layout = buildPlanningCurve(preview.draft.parameters, lightsOn, preview.draft.lightsOff);
+  const hour = (value: number) =>
+    clock(new Date(2000, 0, 1, 0, Math.round((lightsOn + value) * 60)).getTime());
+  const windowOf = (id: string) => {
+    const phase = layout.phases.find((item) => item.id === id);
+    return phase && layout.photoperiod > 0 && phase.end > phase.start
+      ? `${hour(phase.start)} to ${hour(phase.end)}`
+      : null;
+  };
   const invalid = validateSetpoint;
   const canEdit = !planEngaged && ["live", "demo"].includes(controller.connection);
   // Recorded probe behaviour for the zone being previewed. The chart lines and the hints
@@ -363,6 +367,27 @@ export function Strategy({
     }
     return `${number(value)}% of ${words.scaleOf}.`;
   };
+  /** What a value works out to, in a few words under its box: "133 mL a plant, 2 min". The whole
+   * sentence comes with "Explain every setting". */
+  const shortWords = (param: string, value: number | null): string | null => {
+    const words = settingWords(param);
+    if (value === null) return null;
+    if (param === "p0_maximum_wait_time" && Number.isFinite(lightsOn))
+      return `after lights on, so ${hour(value / 60)}`;
+    if (param === "p1_additional_runoff") {
+      const total = water && value > 0 ? estimatePercent(water, value)?.requested : null;
+      return total ? `${plantText(total.mlPerPlant)} a plant in all` : null;
+    }
+    if (words?.scaleOf === "each plant’s substrate") {
+      const given = water && estimatePercent(water, value);
+      const shot = given?.effective ?? given?.requested;
+      return shot
+        ? `${param === "p1_shot_size_increment" ? "another " : ""}${plantText(shot.mlPerPlant)} a plant, ${duration(shot.seconds * 1000)}`
+        : null;
+    }
+    if (param.endsWith("dryback_target")) return scaleWords(param, value);
+    return null;
+  };
   // Beside a shot size, the size it goes in at while pore EC scales it (ec-sizing.ts), from what the
   // controller publishes for the zone shown: in a room on one valve the first, whose EC is the room's.
   const ecWords = (param: string, value: number | null): string | null => {
@@ -383,667 +408,587 @@ export function Strategy({
       value !== null && scale ? size(value * scale) : null,
     );
   };
-  const summary = (items: Setting[]) =>
-    items
-      .slice(0, 2)
-      .map((setting) => {
-        const value = drafts[setting.entityId]?.value ?? setting.value;
-        return `${setting.short ?? setting.label} ${value === null || value === "" ? "-" : number(Number(value))}${setting.unit === "%" ? "%" : setting.unit ? ` ${setting.unit}` : ""}`;
-      })
-      .join(" · ");
-  const firstDraft = Object.values(drafts)[0];
-  return (
-    <div className="strategy-page">
-      <TargetsBanner
-        controller={controller}
-        status={scheduleState}
-        open={
-          planEngaged || scheduleState === "armed"
-            ? { label: "Open schedule", href: "#/grow-plan" }
-            : undefined
-        }
-      />
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json,.json"
-        className="sr-only"
-        aria-label="Import targets"
-        onChange={(e) => void importFile(e.target.files?.[0])}
-      />
-      {fileError && (
-        <div className="workspace-message error" role="alert">
-          {fileError}
+  const countOf = (name: string) => Object.values(drafts).filter((d) => d.zone === name).length;
+  const roomDrafts = countOf("Room settings");
+  /** A draft in words, for the band: "Peak VWC target from 64 to 66%". */
+  const draftWords = Object.entries(drafts).map(([id, draft]) => {
+    const setting = allSettings.find((item) => item.entityId === id);
+    const unit = setting?.unit ? (setting.unit === "%" ? "%" : ` ${setting.unit}`) : "";
+    const from = typeof draft.original === "number" ? number(draft.original) : draft.original;
+    return `${setting?.short ?? draft.label} from ${from ?? "nothing"} to ${draft.value || "nothing"}${unit}`;
+  });
+  const draftZones = [...new Set(Object.values(drafts).map((draft) => draft.zone))];
+  const where =
+    draftZones.length === 1
+      ? draftZones[0] === "Room settings"
+        ? "the whole room"
+        : shared
+          ? "every zone"
+          : draftZones[0]
+      : `${draftZones.length} places`;
+  /** A setting: its name, its box, what the value works out to, and what is wrong with it. */
+  const field = (setting: Setting) => {
+    const draft = drafts[setting.entityId];
+    const error = draft ? invalid(setting, draft.value) : "";
+    const stale = draft && draft.original !== setting.value;
+    const param = setpointParam(setting.entityId, controller.room.room.prefix);
+    const metric = param ? setpointMetric(param) : null;
+    const typed = !draft
+      ? setting.value
+      : draft.value.trim() && Number.isFinite(Number(draft.value))
+        ? Number(draft.value)
+        : null;
+    const hint =
+      param && metric
+        ? fieldHint(param, typed, sensor[metric].stats, sensor.hours, sensorZone?.auto?.learnedPeak)
+        : null;
+    // A dryback target only for the steering mode in use: the other mode's is not tonight's.
+    const inUse = !param?.endsWith("dryback_target") || param.slice(0, 3) === activeMode;
+    const order = param && levels && inUse ? levelWarning(param, levels) : null;
+    // Auto setpoints' plan for tonight, beside the dryback target it could not reach: the steering
+    // mode in use only.
+    const autoNote =
+      param?.endsWith("dryback_target") &&
+      param.slice(0, 3) === activeMode &&
+      zone?.auto?.state === "tracking"
+        ? zone.auto.drybackNote
+        : null;
+    const suggested = hint?.suggestion ? suggestedDraft(hint.suggestion.value, setting) : null;
+    const auto = managedBy(supervisors, setting.entityId);
+    const words = param ? settingWords(param) : undefined;
+    // The daily water limit is the zone's, for all its plants: per plant too.
+    const plants =
+      param === "max_daily_volume"
+        ? (allSettings.find(
+            (other) => other.zoneId === setting.zoneId && other.entityId.endsWith("_plant_count"),
+          )?.value ?? null)
+        : null;
+    const perPlant = plants && plants > 0 && typed !== null ? typed / plants : null;
+    const said = param ? (explain ? scaleWords(param, typed) : shortWords(param, typed)) : null;
+    const ecSaid = param ? ecWords(param, typed) : null;
+    // What Auto setpoints sets is its to answer for: nothing to advise about a box that can't be typed in.
+    const warnings = auto ? [] : [hint?.warning, order].filter((item): item is string => !!item);
+    const id = setting.entityId;
+    return (
+      <div className={`setting-field target-field${draft ? " is-draft" : ""}`} key={id}>
+        <div className="setting-name">
+          <Label htmlFor={`setting-${id}`}>{setting.label}</Label>
+          {param && (
+            <SettingHelp
+              label={setting.label}
+              param={param}
+              detail={words?.detail}
+              limits={limitsText(param, setting)}
+            />
+          )}
+          {auto && <AutoBadge />}
         </div>
-      )}
-      {loaded && (
-        <div className="workspace-message targets-loaded" role="status">
-          <p>
-            <strong>
-              {Object.keys(loaded.result.drafts).length
-                ? `Loaded ${Object.keys(loaded.result.drafts).length} ${
-                    Object.keys(loaded.result.drafts).length === 1 ? "change" : "changes"
-                  } from ${loaded.from}.`
-                : `Nothing to change. ${loaded.from} match this room’s.`}
-            </strong>{" "}
-            {Object.keys(loaded.result.drafts).length > 0 &&
-              "They’re in your draft. Nothing changes until you review and apply them."}
-          </p>
-          {loaded.result.left.length > 0 && (
-            <p>Left as this room has them: {loaded.result.left.join(", ")}.</p>
-          )}
-          {loaded.result.rounded.length > 0 && (
-            <p>Rounded to this room’s steps: {loaded.result.rounded.join(". ")}.</p>
-          )}
-          {loaded.result.skipped.length > 0 && <p>Skipped: {loaded.result.skipped.join(". ")}.</p>}
-          {loaded.result.auto.length > 0 && (
-            <p data-auto-left>
-              Left to Auto setpoints, which sets them in this room: {loaded.result.auto.join(", ")}.
+        <div className="unit-input setting-input">
+          <Input
+            id={`setting-${id}`}
+            type="number"
+            inputMode="decimal"
+            min={setting.min}
+            max={setting.max}
+            step={setting.step}
+            value={draft?.value ?? setting.value ?? ""}
+            placeholder={setting.value === null ? "Unavailable" : undefined}
+            aria-invalid={Boolean(error)}
+            aria-describedby={`context-${id}`}
+            disabled={planEngaged || !connected || auto}
+            onChange={(event) => edit(setting, event.target.value)}
+          />
+          <span>
+            {setting.unit}
+            {words?.scale && <ScaleMark scale={words.scale} of={words.scaleOf} />}
+          </span>
+        </div>
+        <div className="setting-context" id={`context-${id}`}>
+          {error ? (
+            <p className="field-error">{error}</p>
+          ) : draft ? (
+            <p className="setting-was">
+              {auto
+                ? "Auto setpoints sets this now, so this change won’t be saved. Discard it."
+                : stale
+                  ? `Controller now reports ${number(setting.value)}. Check it before you save.`
+                  : `Was ${number(setting.value)} ${setting.unit}`}
+            </p>
+          ) : null}
+          {explain && (
+            <p>
+              {words?.tag && (
+                <span className="setting-tag" data-tag={words.tag}>
+                  {TAG_TEXT[words.tag]}
+                </span>
+              )}{" "}
+              {setting.description ||
+                `Set from ${setting.min} to ${setting.max}${setting.unit ? ` ${setting.unit}` : ""}.`}
             </p>
           )}
-          {loaded.result.missingZones.length > 0 && (
-            <p>Not in this room: {loaded.result.missingZones.join(", ")}.</p>
+          {said && (
+            <p className="scale-words" data-scale-words={words?.scale}>
+              {typeset(said)}
+            </p>
           )}
+          {ecSaid && <p data-ec-sizing>{typeset(ecSaid)}</p>}
+          {perPlant !== null && (
+            <p data-per-plant>
+              {number(perPlant, 2)} L per plant each grow-day, across {plants} plants.
+            </p>
+          )}
+          {auto && (
+            <p data-auto-owned title={AUTO_OWNED_WORDS}>
+              {explain ? AUTO_OWNED_WORDS : "Set by Auto setpoints"}
+            </p>
+          )}
+          {autoNote && <p data-auto-dryback>Auto setpoints: {typeset(autoNote)}.</p>}
+          {explain && hint?.text && (
+            <p className="setting-sensor-hint">
+              {setting.zoneId === undefined ? `${sensor.zoneName} probe · ` : ""}
+              {typeset(hint.text)}
+            </p>
+          )}
+          {explain && hint?.suggestion && (
+            <FieldSuggestionLine
+              suggestion={hint.suggestion}
+              zoneName={setting.zoneId === undefined ? sensor.zoneName : undefined}
+              draftValue={suggested}
+              unit={setting.unit}
+              action="in draft"
+              disabled={!canEdit || auto || typed === suggested}
+              onUse={(value) => edit(setting, String(value))}
+            />
+          )}
+          {warnings.map((warning) => (
+            <p className="setting-advisory" key={warning}>
+              <TriangleAlert aria-hidden="true" />
+              <span>
+                {typeset(warning[0].toUpperCase() + warning.slice(1))}. Advisory only. You can still
+                save this value.
+              </span>
+            </p>
+          ))}
         </div>
-      )}
-      {shared && (
-        <p className="muted small" data-one-valve>
-          One valve waters every zone, so they share one set of targets. A change here is made on
-          every zone.
-        </p>
-      )}
-      <div className="strategy-toolbar">
-        <div className="target-chips" role="group" aria-label="Targets of">
-          {(shared ? controller.room.zones.slice(0, 1) : controller.room.zones).map((z, index) => {
-            const count = Object.values(drafts).filter((d) => d.zone === z.name).length;
-            return (
+      </div>
+    );
+  };
+  const drawnFor = controller.room.zones.find((z) => z.id === previewZoneId)?.name ?? "The zone";
+  const autos = zone ? [zone] : controller.room.zones;
+  return (
+    <div className="page strategy-page">
+      <div className="strategy-top">
+        <PageHead title={planEngaged ? "The schedule’s targets today" : "Today’s targets"}>
+          {planEngaged
+            ? `${controller.room.room.name} follows its schedule${scheduleDays(controller) ? `, ${scheduleDays(controller)}` : ""}. These are read only here. Edit them in the Schedule.`
+            : `${controller.room.room.name} runs on these every day, until you change them or arm a schedule.`}
+        </PageHead>
+        <ScheduleCallout controller={controller} status={scheduleState} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          aria-label="Import targets"
+          onChange={(e) => void importFile(e.target.files?.[0])}
+        />
+        {fileError && (
+          <div className="callout" data-tone="critical" role="alert">
+            {fileError}
+          </div>
+        )}
+        {loaded && (
+          <div className="callout targets-loaded" role="status">
+            <p>
+              <strong>
+                {Object.keys(loaded.result.drafts).length
+                  ? `Loaded ${Object.keys(loaded.result.drafts).length} ${
+                      Object.keys(loaded.result.drafts).length === 1 ? "change" : "changes"
+                    } from ${loaded.from}.`
+                  : `Nothing to change. ${loaded.from} match this room’s.`}
+              </strong>{" "}
+              {Object.keys(loaded.result.drafts).length > 0 &&
+                "They’re in your draft. Nothing changes until you save them."}
+            </p>
+            {loaded.result.left.length > 0 && (
+              <p>Left as this room has them: {loaded.result.left.join(", ")}.</p>
+            )}
+            {loaded.result.rounded.length > 0 && (
+              <p>Rounded to this room’s steps: {loaded.result.rounded.join(". ")}.</p>
+            )}
+            {loaded.result.skipped.length > 0 && (
+              <p>Skipped: {loaded.result.skipped.join(". ")}.</p>
+            )}
+            {loaded.result.auto.length > 0 && (
+              <p data-auto-left>
+                Left to Auto setpoints, which sets them in this room:{" "}
+                {loaded.result.auto.join(", ")}.
+              </p>
+            )}
+            {loaded.result.missingZones.length > 0 && (
+              <p>Not in this room: {loaded.result.missingZones.join(", ")}.</p>
+            )}
+          </div>
+        )}
+        {saved && (
+          <div className="success-banner" role="status">
+            <Check size={18} aria-hidden="true" />
+            Saved. The controller has read them back.
+          </div>
+        )}
+        {shared && (
+          <p className="muted" data-one-valve>
+            One valve waters every zone, so they share one set of targets. A change here is made on
+            every zone.
+          </p>
+        )}
+        <div className="strategy-toolbar">
+          <div className="chips chip-row target-chips" role="group" aria-label="Targets of">
+            {(shared ? controller.room.zones.slice(0, 1) : controller.room.zones).map((z) => (
               <button
                 key={z.id}
                 type="button"
-                className="target-chip"
+                className="chip"
                 aria-pressed={zoneId === String(z.id)}
-                onClick={() => {
-                  setZoneId(String(z.id));
-                  setOpenGroup(null);
-                }}
+                onClick={() => setZoneId(String(z.id))}
               >
-                <i style={{ background: zoneColor(index) }} aria-hidden="true" />
                 {shared ? "Every zone" : z.name}
-                {count > 0 && (
-                  <b className="chip-count" aria-label={`${count} unsaved`}>
-                    {count}
+                {countOf(z.name) > 0 && (
+                  <b className="chip-count" aria-label={`${countOf(z.name)} unsaved`}>
+                    {countOf(z.name)}
                   </b>
                 )}
               </button>
-            );
-          })}
-          <button
-            type="button"
-            className="target-chip"
-            aria-pressed={zoneId === "room"}
-            onClick={() => {
-              setZoneId("room");
-              setOpenGroup(null);
-            }}
-          >
-            <i className="target-chip-room" aria-hidden="true" />
-            Whole room
-            {Object.values(drafts).filter((d) => d.zone === "Room settings").length > 0 && (
-              <b className="chip-count">
-                {Object.values(drafts).filter((d) => d.zone === "Room settings").length}
-              </b>
-            )}
-          </button>
-        </div>
-        <div className="strategy-toolbar-actions">
-          <Button
-            variant="outline"
-            onClick={exportFile}
-            disabled={planEngaged || !allSettings.length}
-            title={
-              planEngaged
-                ? "While a schedule runs the room follows it. Export the schedule instead"
-                : "Save these targets to a file, both steering modes, for another room or a tester"
-            }
-          >
-            <Download size={16} /> Export targets
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => fileRef.current?.click()}
-            disabled={!canEdit || drafted > 0}
-            title={
-              drafted
-                ? "Review or discard your draft first"
-                : "Load a targets file into the draft, to review before anything changes"
-            }
-          >
-            <Upload size={16} /> Import
-          </Button>
-        </div>
-      </div>
-      <div className="strategy-modes">
-        {!planEngaged &&
-          choices.map((choice) => (
-            <div className="steering-choice" key={choice.entityId}>
-              <Label htmlFor={`choice-${choice.entityId}`}>
-                {/* One valve for every zone: the first zone's mode is every zone's. */}
-                {shared
-                  ? choice.label.replace(/^.+? steering mode$/, "Every zone's steering mode")
-                  : choice.label}
-                {drafts[choice.entityId] && <span className="draft-dot" />}
-              </Label>
-              <select
-                id={`choice-${choice.entityId}`}
-                value={drafts[choice.entityId]?.value ?? choice.value ?? ""}
-                disabled={!connected}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setSaved(false);
-                  setDrafts((current) => {
-                    const next = { ...current };
-                    if (value === (current[choice.entityId]?.original ?? choice.value))
-                      delete next[choice.entityId];
-                    else
-                      next[choice.entityId] = {
-                        value,
-                        original: current[choice.entityId]?.original ?? choice.value,
-                        label: choice.label,
-                        zone: zone?.name || "Room settings",
-                      };
-                    return next;
-                  });
-                }}
-              >
-                <option value="" disabled>
-                  Select a mode
-                </option>
-                {choice.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-              <SettingHelp
-                label={choice.label}
-                param={choice.entityId.replace(/^select\.crop_steering_/, "")}
-                detail={{
-                  what: "Vegetative or Generative. It picks which of their two values this zone's P3 dryback target and its substrate EC targets for P0 to P2 use. With Auto setpoints on, it also sets how early its maintenance shots may stop (3 hours before lights-off at the earliest when vegetative, from the middle of the day when generative).",
-                  when: "From the controller's next check after you apply it.",
-                  affects:
-                    "Only those. Its peak target, maintenance trigger, shot sizes and timing stay as they are. Change those too if the new steering calls for it. Nothing changes until you review and apply.",
-                }}
-              />
-              {drafts[choice.entityId] && (
-                <span className="small muted">Now {choice.value || "unavailable"}</span>
-              )}
-            </div>
-          ))}
-        {zone && activeMode && !planEngaged && (
-          <label className="setpoint-mode-visibility">
-            <input
-              type="checkbox"
-              checked={showInactive}
-              onChange={(event) => setShowInactive(event.target.checked)}
-            />
-            Show both modes
-          </label>
-        )}
-        <span className="strategy-modes-gap" />
-        <div className="strategy-room-switches">
-          <AutoSetpointsControl controller={controller} />
-          <EcStackingControl controller={controller} />
-          <EcShotSizingControl controller={controller} />
-        </div>
-      </div>
-      {saved && (
-        <div className="success-banner" role="status">
-          <Check size={18} />
-          Changes applied and verified by controller readback.
-        </div>
-      )}
-      <div className="strategy-columns setpoint-workspace">
-        <div className="strategy-main">
-          <section
-            className="card strategy-curve setpoint-preview"
-            aria-label="Setpoint planning preview"
-          >
-            <div className="card-head">
-              <h2>
-                {controller.room.zones.find((z) => z.id === previewZoneId)?.name ?? "No zone"}’s day
-              </h2>
-              <span>
-                {preview.readOnly
-                  ? "The schedule’s targets today · read only"
-                  : `${preview.draft.mode ?? "Mode unavailable"} · drag a line, or type in the phase cards`}
-              </span>
-            </div>
-            {zoneId === "room" && (
-              <div className="setpoint-preview-zone">
-                <Label htmlFor="setpoint-preview-zone">Drawn for</Label>
-                <select
-                  id="setpoint-preview-zone"
-                  value={previewZoneId ?? ""}
-                  onChange={(event) => setRoomPreviewZone(Number(event.target.value))}
-                >
-                  {controller.room.zones.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-                <p>
-                  Each zone has its own copy of these settings, apart from the lights, the longest
-                  shot and the pump and main line times. The controller and this graph use the
-                  zone’s own. A room value counts only for a zone without one.
-                </p>
-              </div>
-            )}
-            <PlanningCurve
-              recorded={recorded}
-              retention={sensorZone?.auto?.gain}
-              parameters={preview.draft.parameters}
-              lightsOn={preview.draft.lightsOn}
-              lightsOff={preview.draft.lightsOff}
-              baseline={preview.readOnly ? undefined : preview.saved}
-              bounds={preview.bounds}
-              showEditors={false}
-              selectedPhase={phase as PlanningPhaseId | undefined}
-              locked={locked}
-              description={
-                preview.readOnly
-                  ? "Today’s active scheduled targets. Open Schedule to edit the dated strategy."
-                  : "Drag a target or adjust the controls beside this graph. Nothing is written until you review and apply."
-              }
-              onChange={
-                canEdit
-                  ? (key, value) => {
-                      const setting = preview.fields[key];
-                      if (setting && !locked.includes(key)) edit(setting, String(value));
-                    }
-                  : undefined
-              }
-            />
-            <p className="setpoint-preview-note">
-              Your targets run across the whole day. The dark lines are what this zone’s probe
-              recorded, today and on earlier days. P3 is drawn from lights-off. It can start up to 3
-              hours sooner, when the drying rate the controller measures needs the time to reach the
-              P3 dryback target by lights-on. With EC stacking on, the maintenance trigger can also
-              sit 1 point higher or lower in P2.
-            </p>
-            {preview.notes.map((note) => (
-              <p className="setpoint-preview-note" key={note}>
-                {note}
-              </p>
             ))}
-            {preview.issues.length > 0 && (
-              <div className="workspace-message" role="status">
-                {preview.issues.map((issue) => (
-                  <p key={issue}>{issue}</p>
-                ))}
-              </div>
-            )}
-          </section>
-          <SensorContextCard
-            context={sensor}
-            lines={sensorLines}
-            disabledNote={
-              planEngaged
-                ? "The active schedule owns today’s targets, so nothing can be typed here. Recorded history loads while Home Assistant is connected."
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={zoneId === "room"}
+              onClick={() => setZoneId("room")}
+            >
+              Whole room
+              {roomDrafts > 0 && (
+                <b className="chip-count" aria-label={`${roomDrafts} unsaved`}>
+                  {roomDrafts}
+                </b>
+              )}
+            </button>
+          </div>
+          <div className="btn-row">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportFile}
+              disabled={planEngaged || !allSettings.length}
+              title={
+                planEngaged
+                  ? "While a schedule runs the room follows it. Export the schedule instead"
+                  : "Save these targets to a file, both steering modes, for another room or a tester"
+              }
+            >
+              <Download aria-hidden="true" /> Export
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fileRef.current?.click()}
+              disabled={!canEdit || drafted > 0}
+              title={
+                drafted
+                  ? "Save or discard your changes first"
+                  : "Load a targets file into the draft, to review before anything changes"
+              }
+            >
+              <Upload aria-hidden="true" /> Import
+            </Button>
+          </div>
+        </div>
+      </div>
+      <section className="card flush strategy-plan" aria-label="Setpoint planning preview">
+        <div className="strategy-curve">
+          <PlanningCurve
+            name={drawnFor}
+            recorded={recorded}
+            retention={sensorZone?.auto?.gain}
+            parameters={preview.draft.parameters}
+            lightsOn={preview.draft.lightsOn}
+            lightsOff={preview.draft.lightsOff}
+            baseline={preview.readOnly ? undefined : preview.saved}
+            bounds={preview.bounds}
+            selectedPhase={
+              /^P[0-3]$/.test(sensorZone?.phase ?? "")
+                ? (sensorZone!.phase as PlanningPhaseId)
                 : undefined
             }
+            locked={locked}
+            description={
+              preview.readOnly
+                ? "Today’s active scheduled targets."
+                : "Drag a ring, or type a number under the chart. Nothing changes until you save it."
+            }
+            onChange={
+              canEdit
+                ? (key, value) => {
+                    const setting = preview.fields[key];
+                    if (setting && !locked.includes(key)) edit(setting, String(value));
+                  }
+                : undefined
+            }
+            side={
+              zoneId === "room" && controller.room.zones.length > 1 ? (
+                <label className="zone-compare">
+                  <span>Drawn for</span>
+                  <select
+                    id="setpoint-preview-zone"
+                    value={previewZoneId ?? ""}
+                    onChange={(event) => setRoomPreviewZone(Number(event.target.value))}
+                  >
+                    {controller.room.zones.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : undefined
+            }
           />
-          {(zone ? [zone] : controller.room.zones).some((item) => item.auto) && (
-            <section className="card strategy-auto" aria-label="Auto setpoints">
-              <div className="card-head">
-                <h2>Auto setpoints</h2>
-              </div>
-              {(zone ? [zone] : controller.room.zones).map(
-                (item) =>
-                  item.auto && (
-                    <AutoZoneChip
-                      key={item.id}
-                      status={item.auto}
-                      name={zone ? undefined : item.name}
-                      relearn={{ controller, zoneId: item.id, zoneName: item.name }}
-                    />
-                  ),
-              )}
-            </section>
+          <p className="source">
+            Source: {drawnFor}’s probes, and the plan its targets make. P3 is drawn from lights off.
+            It can start up to 3 hours sooner when the dryback needs the time.
+            {controller.demo ? " Demo data." : ""}
+          </p>
+          {preview.notes.map((note) => (
+            <p className="source" key={note}>
+              {typeset(note)}
+            </p>
+          ))}
+          {preview.issues.length > 0 && (
+            <div className="callout" data-tone="warning" role="status">
+              {preview.issues.map((issue) => (
+                <p key={issue}>{typeset(issue)}</p>
+              ))}
+            </div>
           )}
         </div>
-        <div className="strategy-side setpoint-controls">
-          <ScaleLegend />
-          {planEngaged ? (
-            <section className="phase-card is-open scheduled-targets">
-              <div className="phase-card-head">
-                <span className="phase-badge" data-schedule="">
-                  <CalendarRange size={15} aria-hidden="true" />
-                </span>
-                <span className="phase-card-title">
-                  <strong>The schedule’s targets today</strong>
-                  <small>Read only. Edit them in the Schedule.</small>
-                </span>
-              </div>
-              <div className="setting-fields">
-                {Object.entries(preview.draft.parameters).map(([key, value]) => {
-                  // Only what the schedule sets. The hardware and the rest keep Today's values.
-                  if (!preview.scheduled.includes(key)) return null;
-                  const field =
-                    allSettings.find(
-                      (item) => item.zoneId === previewZoneId && item.entityId.endsWith(`_${key}`),
-                    ) ??
-                    allSettings.find(
-                      (item) => item.zoneId === undefined && item.entityId.endsWith(`_${key}`),
-                    );
-                  const ecPhase = key.match(/^ec_target_p([012])$/);
-                  const label =
-                    settingWords(key)?.label ?? field?.label ?? key.replaceAll("_", " ");
-                  const unit =
-                    key === "dryback_target"
-                      ? DRYBACK_UNIT
-                      : ecPhase
-                        ? "mS/cm"
-                        : (field?.unit ?? "");
-                  const words = settingWords(key);
-                  const said = scaleWords(key, value);
-                  return (
-                    <div className="setting-field" key={key}>
-                      <span>{label}</span>
-                      <strong>
-                        {number(value)} {unit}
-                        {words?.scale && <ScaleMark scale={words.scale} of={words.scaleOf} />}
-                      </strong>
-                      {said && <p className="scale-words">{said}</p>}
-                    </div>
+        {planEngaged ? (
+          <div className="target-group scheduled-targets">
+            <div className="target-group-head">
+              <h3>
+                <CalendarRange size={18} aria-hidden="true" /> What the schedule sets
+              </h3>
+              <p>Read only here.</p>
+              {preview.source === "active-plan" && <p>{SCHEDULE_LEAVES}</p>}
+              {preview.source === "unavailable-plan" && (
+                <p>Scheduled targets are unavailable. Reconnect to verify the active schedule.</p>
+              )}
+            </div>
+            <div className="target-fields">
+              {Object.entries(preview.draft.parameters).map(([key, value]) => {
+                // Only what the schedule sets. The hardware and the rest keep Today's values.
+                if (!preview.scheduled.includes(key)) return null;
+                const setting =
+                  allSettings.find(
+                    (item) => item.zoneId === previewZoneId && item.entityId.endsWith(`_${key}`),
+                  ) ??
+                  allSettings.find(
+                    (item) => item.zoneId === undefined && item.entityId.endsWith(`_${key}`),
                   );
-                })}
-                {preview.source === "active-plan" && (
-                  <p className="muted small">{SCHEDULE_LEAVES}</p>
-                )}
-                {preview.source === "unavailable-plan" && (
-                  <p>Scheduled targets are unavailable. Reconnect to verify the active schedule.</p>
-                )}
-              </div>
-            </section>
-          ) : !fields.length && !choices.length ? (
-            <section className="panel">
-              <Empty
-                title="No editable settings available"
-                detail="This controller has not exposed editable number entities for this selection. Sensor readings cannot be edited."
-              />
-            </section>
-          ) : (
-            groups.map((item) => {
+                const words = settingWords(key);
+                const unit =
+                  key === "dryback_target"
+                    ? DRYBACK_UNIT
+                    : /^ec_target_p[012]$/.test(key)
+                      ? "mS/cm"
+                      : (setting?.unit ?? "");
+                const said = shortWords(key, value);
+                return (
+                  <div className="setting-field target-field" key={key}>
+                    <span className="setting-name">
+                      {words?.label ?? setting?.label ?? key.replaceAll("_", " ")}
+                    </span>
+                    <strong>
+                      {number(value)} <small>{unit}</small>
+                      {words?.scale && <ScaleMark scale={words.scale} of={words.scaleOf} />}
+                    </strong>
+                    {said && <p className="scale-words">{typeset(said)}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : !fields.length && !choices.length ? (
+          <Empty
+            title="No editable settings available"
+            detail="This controller has not exposed editable number entities for this selection. Sensor readings cannot be edited."
+          />
+        ) : (
+          <>
+            {choices.map((choice) => {
+              const value = drafts[choice.entityId]?.value ?? choice.value ?? "";
+              const name = shared
+                ? choice.label.replace(/^.+? steering mode$/, "Every zone’s steering mode")
+                : choice.label;
+              return (
+                <div className="target-group steering-choice" key={choice.entityId}>
+                  <div className="target-group-head">
+                    <h3 id={`choice-${choice.entityId}`}>
+                      {/* One valve for every zone: the first zone's mode is every zone's. */}
+                      {name}
+                    </h3>
+                    <p>It picks which of its two dryback and EC targets the zone uses.</p>
+                  </div>
+                  <div className="steering-chips">
+                    <div
+                      className="chips"
+                      role="group"
+                      aria-labelledby={`choice-${choice.entityId}`}
+                    >
+                      {choice.options.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          className="chip"
+                          aria-pressed={option === value}
+                          disabled={!connected}
+                          onClick={() => {
+                            setSaved(false);
+                            setDrafts((current) => {
+                              const next = { ...current };
+                              if (option === (current[choice.entityId]?.original ?? choice.value))
+                                delete next[choice.entityId];
+                              else
+                                next[choice.entityId] = {
+                                  value: option,
+                                  original: current[choice.entityId]?.original ?? choice.value,
+                                  label: choice.label,
+                                  zone: zone?.name || "Room settings",
+                                };
+                              return next;
+                            });
+                          }}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                    <SettingHelp
+                      label={choice.label}
+                      param={choice.entityId.replace(/^select\.crop_steering_/, "")}
+                      detail={{
+                        what: "Vegetative or Generative. It picks which of their two values this zone’s P3 dryback target and its substrate EC targets for P0 to P2 use. With Auto setpoints on, it also sets how early its maintenance shots may stop (3 hours before lights-off at the earliest when vegetative, from the middle of the day when generative).",
+                        when: "From the controller’s next check after you save it.",
+                        affects:
+                          "Only those. Its peak target, maintenance trigger, shot sizes and timing stay as they are. Change those too if the new steering calls for it. Nothing changes until you save.",
+                      }}
+                    />
+                    {drafts[choice.entityId] && (
+                      <span className="setting-was">Was {choice.value || "unavailable"}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {groups.map((item) => {
               const id = item.match(/^P[0-3]/)?.[0];
-              const name = id ? item.replace(/^P[0-3]\s*·\s*/, "") : item;
-              const open = item === group;
-              const inGroup = visibleFields.filter((field) => fieldGroup(field) === item);
-              const changed = inGroup.filter((field) => drafts[field.entityId]).length;
               return (
                 <section
-                  className={`phase-card settings-group${open ? " is-open" : ""}`}
+                  className="target-group settings-group"
                   key={item}
                   data-phase={id}
+                  data-now={(id && zone?.phase === id) || undefined}
                   aria-label={item}
                 >
-                  <button
-                    type="button"
-                    className="phase-card-head"
-                    aria-expanded={open}
-                    onClick={() => setOpenGroup(open ? "" : item)}
-                  >
-                    <span className="phase-badge" data-phase={id}>
-                      {id ?? "•"}
-                    </span>
-                    <span className="phase-card-title">
-                      <strong>{name}</strong>
-                      <small>{open ? (GROUP_HELP[item] ?? "") : summary(inGroup)}</small>
-                    </span>
-                    {changed > 0 && <b className="chip-count">{changed}</b>}
-                    <ChevronRight size={18} aria-hidden="true" className="phase-card-chevron" />
-                  </button>
-                  {open && (
-                    <div className="setting-fields">
-                      {inGroup.map((setting) => {
-                        const draft = drafts[setting.entityId];
-                        const error = draft ? invalid(setting, draft.value) : "";
-                        const stale = draft && draft.original !== setting.value;
-                        const param = setpointParam(setting.entityId, controller.room.room.prefix);
-                        const metric = param ? setpointMetric(param) : null;
-                        const typed = !draft
-                          ? setting.value
-                          : draft.value.trim() && Number.isFinite(Number(draft.value))
-                            ? Number(draft.value)
-                            : null;
-                        const hint =
-                          param && metric
-                            ? fieldHint(
-                                param,
-                                typed,
-                                sensor[metric].stats,
-                                sensor.hours,
-                                sensorZone?.auto?.learnedPeak,
-                              )
-                            : null;
-                        // A dryback target only for the steering mode in use: the other
-                        // mode's is not tonight's.
-                        const inUse =
-                          !param?.endsWith("dryback_target") || param.slice(0, 3) === activeMode;
-                        const order = param && levels && inUse ? levelWarning(param, levels) : null;
-                        // Auto setpoints' plan for tonight, beside the dryback target it could
-                        // not reach: the steering mode in use only.
-                        const autoNote =
-                          param?.endsWith("dryback_target") &&
-                          param.slice(0, 3) === activeMode &&
-                          zone?.auto?.state === "tracking"
-                            ? zone.auto.drybackNote
-                            : null;
-                        const suggested = hint?.suggestion
-                          ? suggestedDraft(hint.suggestion.value, setting)
-                          : null;
-                        const auto = managedBy(supervisors, setting.entityId);
-                        const words = param ? settingWords(param) : undefined;
-                        // The daily water limit is the zone's, for all its plants: per plant too.
-                        const plants =
-                          param === "max_daily_volume"
-                            ? (allSettings.find(
-                                (other) =>
-                                  other.zoneId === setting.zoneId &&
-                                  other.entityId.endsWith("_plant_count"),
-                              )?.value ?? null)
-                            : null;
-                        const perPlant =
-                          plants && plants > 0 && typed !== null ? typed / plants : null;
-                        const tag = words?.tag;
-                        const said = param ? scaleWords(param, typed) : null;
-                        const ecSaid = param ? ecWords(param, typed) : null;
-                        return (
-                          <div
-                            className={`setting-field ${draft ? "is-draft" : ""}`}
-                            key={setting.entityId}
-                          >
-                            <div>
-                              <div className="setting-name">
-                                {tag && (
-                                  <span className="setting-tag" data-tag={tag}>
-                                    {TAG_TEXT[tag]}
-                                  </span>
-                                )}
-                                <Label htmlFor={`setting-${setting.entityId}`}>
-                                  {setting.label}
-                                  {draft && <span className="draft-dot" title="Unsaved draft" />}
-                                  {auto && <AutoBadge />}
-                                </Label>
-                                {param && (
-                                  <SettingHelp
-                                    label={setting.label}
-                                    param={param}
-                                    detail={words?.detail}
-                                    limits={limitsText(param, setting)}
-                                  />
-                                )}
-                              </div>
-                              <p>
-                                {setting.description ||
-                                  `Set from ${setting.min} to ${setting.max}${setting.unit ? ` ${setting.unit}` : ""}.`}
-                              </p>
-                            </div>
-                            <div className="setting-input">
-                              <div>
-                                <Input
-                                  id={`setting-${setting.entityId}`}
-                                  type="number"
-                                  min={setting.min}
-                                  max={setting.max}
-                                  step={setting.step}
-                                  value={draft?.value ?? setting.value ?? ""}
-                                  placeholder={setting.value === null ? "Unavailable" : undefined}
-                                  aria-invalid={Boolean(error)}
-                                  aria-describedby={
-                                    `hint-${setting.entityId}` +
-                                    (hint ||
-                                    auto ||
-                                    order ||
-                                    autoNote ||
-                                    perPlant !== null ||
-                                    said ||
-                                    ecSaid
-                                      ? ` context-${setting.entityId}`
-                                      : "")
-                                  }
-                                  disabled={planEngaged || !connected || auto}
-                                  onChange={(e) => edit(setting, e.target.value)}
-                                />
-                                <span>{setting.unit}</span>
-                              </div>
-                              {words?.scale && <ScaleMark scale={words.scale} of={words.scaleOf} />}
-                              <p
-                                id={`hint-${setting.entityId}`}
-                                className={error ? "field-error" : "small muted"}
-                              >
-                                {error ||
-                                  (draft && auto
-                                    ? "Auto setpoints sets this now, so this change won’t be applied. Discard it."
-                                    : stale
-                                      ? `Controller now reports ${number(setting.value)}. Review before applying.`
-                                      : draft
-                                        ? `Was ${number(setting.value)} ${setting.unit}`
-                                        : "")}
-                              </p>
-                            </div>
-                            {(hint ||
-                              auto ||
-                              order ||
-                              autoNote ||
-                              perPlant !== null ||
-                              said ||
-                              ecSaid) && (
-                              <div className="setting-context" id={`context-${setting.entityId}`}>
-                                {said && (
-                                  <p className="scale-words" data-scale-words={words?.scale}>
-                                    {said}
-                                  </p>
-                                )}
-                                {ecSaid && (
-                                  <p className="setting-sensor-hint" data-ec-sizing>
-                                    {ecSaid}
-                                  </p>
-                                )}
-                                {perPlant !== null && (
-                                  <p className="setting-sensor-hint" data-per-plant>
-                                    {number(perPlant, 2)} L per plant each grow-day, across {plants}{" "}
-                                    plants.
-                                  </p>
-                                )}
-                                {auto && (
-                                  <p className="setting-auto-hint" data-auto-owned>
-                                    {AUTO_OWNED_WORDS}
-                                  </p>
-                                )}
-                                {autoNote && (
-                                  <p className="setting-auto-hint" data-auto-dryback>
-                                    Auto setpoints: {autoNote}.
-                                  </p>
-                                )}
-                                {hint?.text && (
-                                  <p className="setting-sensor-hint">
-                                    {setting.zoneId === undefined
-                                      ? `${sensor.zoneName} probe · `
-                                      : ""}
-                                    {hint.text}
-                                  </p>
-                                )}
-                                {hint?.suggestion && (
-                                  <FieldSuggestionLine
-                                    suggestion={hint.suggestion}
-                                    zoneName={
-                                      setting.zoneId === undefined ? sensor.zoneName : undefined
-                                    }
-                                    draftValue={suggested}
-                                    unit={setting.unit}
-                                    action="in draft"
-                                    disabled={!canEdit || auto || typed === suggested}
-                                    onUse={(value) => edit(setting, String(value))}
-                                  />
-                                )}
-                                {[hint?.warning, order].filter(Boolean).map((warning) => (
-                                  <p className="setting-advisory" key={warning}>
-                                    <TriangleAlert size={13} aria-hidden="true" />
-                                    <span>
-                                      {warning![0].toUpperCase() + warning!.slice(1)}. Advisory
-                                      only. You can still save this value.
-                                    </span>
-                                  </p>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="target-group-head">
+                    {id && windowOf(id) && <span className="label">{windowOf(id)}</span>}
+                    <h3>
+                      {id && <span>{id}</span>} {id ? PHASE_LONG[id] : item}
+                    </h3>
+                    <p>{GROUP_HELP[item] ?? ""}</p>
+                  </div>
+                  <div className="target-fields">
+                    {visibleFields.filter((setting) => fieldGroup(setting) === item).map(field)}
+                  </div>
                 </section>
               );
-            })
-          )}
-        </div>
-      </div>
+            })}
+          </>
+        )}
+        {!planEngaged && fields.length > 0 && (
+          <div className="card-foot strategy-foot">
+            <div className="strategy-toggles">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={explain}
+                  onChange={(event) => setExplain(event.target.checked)}
+                />
+                Explain every setting
+              </label>
+              {zone && activeMode && (
+                <label className="setpoint-mode-visibility">
+                  <input
+                    type="checkbox"
+                    checked={showInactive}
+                    onChange={(event) => setShowInactive(event.target.checked)}
+                  />
+                  Show both modes
+                </label>
+              )}
+            </div>
+            <ScaleLegend />
+            {zoneId === "room" && (
+              <p className="footnote">
+                Each zone has its own copy of these settings, apart from the lights, the longest
+                shot and the pump and main line times. The controller uses the zone’s own. A room
+                value counts only for a zone without one.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+      <RoomSwitches controller={controller} zones={autos} />
+      <SensorContextCard
+        context={sensor}
+        lines={sensorLines}
+        disabledNote={
+          planEngaged
+            ? "The active schedule owns today’s targets, so nothing can be typed here. Recorded history loads while Home Assistant is connected."
+            : undefined
+        }
+      />
       {drafted > 0 && (
-        <div className="draft-bar" role="region" aria-label="Unsaved changes">
-          <span className="draft-count">{drafted}</span>
-          <span className="draft-bar-text">
-            <strong>
-              {drafted === 1 && firstDraft
-                ? `${firstDraft.zone} · ${firstDraft.label}`
-                : `${drafted} unsaved changes`}
-            </strong>
-            <span>
-              {errors.length
-                ? " · fix the invalid values before review"
-                : " · nothing changes until you apply"}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="draft-bar-discard"
-            onClick={() => {
-              setDrafts({});
-              setSaved(false);
-              setLoaded(null);
-            }}
-          >
-            Discard
-          </button>
-          <button
-            type="button"
-            className="draft-bar-review"
-            disabled={Boolean(errors.length) || !items.length || planEngaged || !connected}
-            onClick={() => setReview(true)}
-          >
-            Review and apply
-          </button>
-        </div>
+        <DraftBand
+          title={
+            errors.length
+              ? "Fix the values marked before you save"
+              : `${drafted === 1 ? "One change" : `${drafted} changes`} to ${where}, not saved yet`
+          }
+          actions={
+            <>
+              <Button
+                variant="on-band"
+                onClick={() => {
+                  setDrafts({});
+                  setSaved(false);
+                  setLoaded(null);
+                }}
+              >
+                Discard
+              </Button>
+              <Button
+                variant="light"
+                disabled={Boolean(errors.length) || !items.length || planEngaged || !connected}
+                onClick={() => setReview(true)}
+              >
+                Save
+              </Button>
+            </>
+          }
+        >
+          {draftWords.slice(0, 3).join(", ")}
+          {draftWords.length > 3 ? ` and ${draftWords.length - 3} more` : ""}
+        </DraftBand>
       )}
       <ReviewDialog
         open={review}

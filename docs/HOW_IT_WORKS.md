@@ -3,7 +3,7 @@
 This page explains, in plain words, how PHASE Control decides when to water and how much, so you
 can tell why a zone did what it did without reading any code. It is about the reasoning; the
 [User guide](USER_GUIDE.md) is about using the dashboard, and every setting's **?** on
-**Irrigation strategy → Today** says what that one setting does.
+**Strategy → Today** says what that one setting does.
 
 Where the [Athena Handbook](https://athenaag.com) gives guidance, its page number is given beside it.
 
@@ -15,7 +15,7 @@ Where the [Athena Handbook](https://athenaag.com) gives guidance, its page numbe
 - [Vegetative and generative](#vegetative-and-generative)
 - [Substrate EC](#substrate-ec)
 - [Limits, holds and safety nets](#limits-holds-and-safety-nets)
-- [Reading the grow-day chart](#reading-the-grow-day-chart)
+- [Reading the grow-day charts](#reading-the-grow-day-charts)
 - [Feeding: the reservoir](#feeding-the-reservoir)
 - [Common questions](#common-questions)
 
@@ -164,16 +164,16 @@ it is planned only as deep as it allows.
 
 ## Auto setpoints
 
-![Irrigation strategy → Today: the Auto setpoints line shows what each zone has learned and tonight's plan](../img/manual-setpoints.png)
+![Strategy → Today: a zone's targets, the day they make and what each setting is](../img/manual-setpoints.png)
 
-Auto setpoints is optional, one switch per room (**Auto setpoints on** or **Turn auto off…** on the
-Irrigation strategy). It never fires a shot itself: the engine still waters by the rules above. It keeps
+Auto setpoints is optional, one switch per room (on **Strategy → Today**, under **What the
+controller works out for itself**). It never fires a shot itself: the engine still waters by the rules above. It keeps
 three settings attainable for each zone, from how that zone has actually behaved: the **Peak VWC
 target**, **Full saturation** and the **maintenance trigger**. After a ramp that has stopped climbing,
 it may also raise the zone's **P1 EC target**, just enough for the ramp to hand over to P2 and never
 above the zone's P2 EC target: once moisture has stopped rising, more water at the top only runs
 off. It never touches the rescue level, the dryback target or any timing. While it is on, those
-three can't be typed in or dragged on the Irrigation strategy page, because a value it doesn't set
+three can't be typed in or dragged on the chart, because a value it doesn't set
 would not last (it puts its own back at its next pass), and loading a targets file leaves them to it.
 Turning it off leaves them where it put them, to set by hand.
 
@@ -277,7 +277,7 @@ When a zone's probe reads EC, EC shapes the watering:
 - **P1 waits for EC.** The ramp hands over only once EC is within 15% of the P1 target.
 - **Diluting shots.** In P2, EC more than 20% over target fires a larger shot to bring it down,
   when the feed is weaker than the substrate and there is room for the water. The feed's EC is the
-  **Feed EC** of the feed recipe in use (Feed → Reservoir); without one, the controller counts the
+  **Feed EC** of the feed recipe in use (Feed → Recipes). Without one, the controller counts the
   feed as 3.0 mS/cm, and so dilutes only a substrate above that.
 - **Never locked out.** At the **Maximum substrate EC**, a flush fires in any phase, when the water can
   dilute it. In P0, the only shot is a flush when EC is over 2.5 times the P0 target.
@@ -318,35 +318,43 @@ even when the day's water limit is spent.
 - a hardware fault has latched: set the room to Watching only (watering off), fix it, check
   everything reads off, then set it back to Steering.
 
-## Reading the grow-day chart
+## Reading the grow-day charts
 
-![The Overview: the grow day on its clock, and each zone's day](../img/operator-dashboard.png)
+![The Overview: what the room is doing now, four numbers, and each zone's day](../img/operator-dashboard.png)
 
-The Overview draws the room's grow day as a clock (**Today**): lights-on at the top, one ring a zone,
-its phases in their colours, a notch for each shot, the rest of the day faded as projected with a
-tick for each shot expected, and in the middle the next shot and when the lights next change. Open a
-zone (its name or its small chart) for its own chart, **<zone> today**, which runs from lights-on to
-the next lights-on.
+The Overview has a row for each zone, with its day as a line from lights-on to the next lights-on:
 
-- **The coloured bar** is the phase, in the dashboard's phase colours: P0 dryback amber, P1 ramp
-  green, P2 maintenance blue, P3 overnight indigo. The dark band is lights-off.
-- **The solid blue line** is today's moisture, and **the dashed blue line** a projection: an estimate
-  from the zone's drying rates. **The grey line** is yesterday, or a grey band for a typical day
-  (**Compare with**).
-- **The dashed amber line** is the target for the phase: _Dries back to_ in P0, _Peak target_ in P1,
-  _Maintenance trigger_ in P2 (_Maintenance stopped_ after Auto setpoints' planned stop), _Held at_ in
-  P3.
-- **The ticks** underneath are shots; dashed ones are expected shots. Other marks show a shot blocked
-  or over the day's budget, one held by a gate, and a setting change (◇).
+- **Black** is what the probe read, and **orange** is the forecast, an estimate from the zone's drying
+  rates.
+- **The grey band** runs from the maintenance trigger to the peak target. By day, a zone is where it
+  should be while its line is in the band.
+- **The marks under the line** are shots, paler where they are expected. A red one was due and held for
+  something that needs you.
+- **Along the foot** are the phases, P0 to P3, with the one it is in now in colour.
 
-Point at or tap the chart for any moment. The line above each zone says where it stands, for example:
+Open a zone (its name or its line) for its own page. It draws the same day as three charts, one under
+the other on the same hours: moisture, root-zone EC and the water each shot gave. Each heading says what
+its chart comes to, for example:
 
-> _Zone 1 P3 · 67.1% now · +10.1 pts vs yesterday at 06:50 am · Peak target 84.9% not reached today ·
-> ≈47.8 L so far · P3 dryback 21% of 45% from today's 84.9% peak · next: rescue shot if VWC < 50% (now
-> 67.1%) · P0 at 07:00 am_
+> _It peaked at 59.8% at 1:45 PM, 5 minutes earlier than yesterday_
+>
+> _EC is 3, right on its 3 target_
+>
+> _Seven shots so far, 35.9 L of its 80 L limit_
 
-Here the zone has dried back 21% from today's peak, against a 45% target; the next thing that can
-water it is a rescue shot under 50%, and P0 starts at lights-on.
+On the moisture chart, grey is yesterday, or a typical day (**Compare with**), and a diamond at the foot
+is a setting that changed. The stepped line is what the controller aims for in each phase: _Dries back
+to_ in P0, _Peak target_ in P1, _Maintenance trigger_ in P2 (_Maintenance stopped_ after Auto setpoints'
+planned stop) and _Held at_ in P3. The names in the key switch each line off and on. Point at or tap a
+chart for any moment.
+
+**Right now**, beside the charts, says what the controller waits for next, for example:
+
+> _Next: shot when VWC < 51.6% (now 57.2%), the 14% dryback from the 60% peak · rescue shot if VWC < 35% ·
+> P0 at 10:00 AM_
+
+Here the zone has dried back 3.7% of the 14% planned for the night. It gets a shot once it reaches its
+dryback target, a rescue shot if it ever reads under 35%, and P0 starts at lights-on.
 
 **Today's events** lists the day in order: every shot with its reason (_P1 ramp VWC 71<85_, _P2
 top-up VWC 80<80_), every hold, every phase change, and every setting change with who made it: a

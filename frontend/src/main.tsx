@@ -2,9 +2,9 @@ import { StrictMode, Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
-import App from "./App";
+// First, so a component's own styles come after the shared ones they build on.
 import "./styles.css";
-import "./workspace.css";
+import App from "./App";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

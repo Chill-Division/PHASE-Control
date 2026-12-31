@@ -24,7 +24,7 @@ import "./relearn-peak.css";
 const clock = (iso: string | null | undefined) => {
   const at = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(at)
-    ? ` at ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    ? ` at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
     : "";
 };
 
@@ -90,7 +90,7 @@ export function RelearnLeakCheck({
               setAsk(true);
             }}
           >
-            <RotateCcw size={14} aria-hidden="true" />
+            <RotateCcw aria-hidden="true" />
             Learn again…
           </Button>
           <span className="muted small" data-leak-relearn-last>
@@ -128,12 +128,12 @@ export function RelearnLeakCheck({
               Otherwise those three shots teach the check that the leak is normal.
             </p>
             {error && (
-              <p className="workspace-message error" role="alert">
+              <p className="field-error" role="alert">
                 {error}
               </p>
             )}
             <DialogFooter>
-              <Button variant="ghost" disabled={busy} onClick={close}>
+              <Button variant="outline" disabled={busy} onClick={close}>
                 Cancel
               </Button>
               <Button disabled={busy} onClick={() => void run()}>

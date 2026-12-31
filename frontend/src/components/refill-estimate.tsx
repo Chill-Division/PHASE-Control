@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Controller, Series } from "@/lib/types";
 import { levelReadings, type LevelSource } from "@/lib/tank-telemetry";
-import { inAbout, refillByWords, refillEstimate, type RefillEstimate } from "@/lib/refill-estimate";
+import { refillEstimate, type RefillEstimate } from "@/lib/refill-estimate";
 import { readBatchStatus } from "@/lib/feed-status";
 import { whileVisible } from "@/lib/live";
 
@@ -82,36 +82,4 @@ export function refillNow({ estimate, minimum, current, due, now }: RefillBy): b
   return (
     due || (current !== null && current <= minimum) || (estimate.at !== null && estimate.at <= now)
   );
-}
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const pctWords = (pct: number) => `${pct < 1 ? pct.toFixed(1) : Math.round(pct)}%`;
-
-/** The estimate in words: what it is called, when ("Thu, around 9:00 am") and how it was worked out.
- * Owner, 2026-10-26: a reservoir refilled by hand needs its refill by then ("Estimated refill needed
- * by"); one the controller refills itself is refilled by then ("Estimated refill by"). */
-export function refillByText(by: RefillBy): { label: string; when: string; note: string } {
-  const { estimate, minimum, reminder, remindPct, selfRefilling, current, now } = by;
-  const label = selfRefilling ? "Estimated refill by" : "Estimated refill needed by";
-  const to = minimum > 0 ? `its ${pctWords(minimum)} minimum` : "empty";
-  if (refillNow(by))
-    return {
-      label,
-      when: "Now",
-      note:
-        current !== null && current > minimum
-          ? `Its next shots would take it under ${to}.`
-          : `It is at ${to}.`,
-    };
-  if (estimate.at === null) return { label, when: "Not known yet", note: estimate.reason ?? "" };
-  const rate = `It used ${pctWords(estimate.perDay ?? 0)} of the tank in the last day.`;
-  const remind =
-    reminder?.at && reminder.at !== Infinity && remindPct !== null
-      ? ` The reminder to refill comes at ${pctWords(remindPct)}, ${refillByWords(reminder.at, now)}.`
-      : "";
-  return {
-    label,
-    when: capital(refillByWords(estimate.at, now)),
-    note: `${capital(inAbout(estimate.at - now))}, at ${to}. ${rate}${remind}`,
-  };
 }

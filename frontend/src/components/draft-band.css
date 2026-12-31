@@ -1,0 +1,46 @@
+.draft-band {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 16px 16px 16px 24px;
+  box-shadow: var(--shadow);
+}
+.draft-band-text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.draft-band-text strong {
+  display: block;
+  font-size: 16px;
+}
+.draft-band-text > span {
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  /* Over the tabs at the foot of a phone. */
+  .draft-band {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    padding: 14px 16px;
+  }
+  .draft-band[data-standing] {
+    position: static;
+    box-shadow: none;
+  }
+  .draft-band-text {
+    flex-basis: 100%;
+  }
+  .draft-band-text > span {
+    font-size: var(--text-sm);
+  }
+  .draft-band .btn-row {
+    width: 100%;
+  }
+  .draft-band .btn-row > * {
+    flex: 1;
+  }
+}
