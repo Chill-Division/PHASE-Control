@@ -18,6 +18,7 @@ import { defaultRoomChoice, setDefaultRoomChoice } from "@/lib/default-room";
 import { canRefill } from "@/lib/feed";
 import type { ThemePreference, ThemeSource } from "@/lib/ha-theme";
 import { descriptor } from "@/lib/model";
+import { openToZones, setOpenToZones } from "@/lib/open-to-zones";
 import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
 import { useWaterView, type WaterView } from "@/lib/water-view";
@@ -86,6 +87,7 @@ function ThisDevice({
   themeSource: ThemeSource;
 }) {
   const [openOn, setOpenOn] = useState(defaultRoomChoice);
+  const [zones, setZones] = useState(openToZones);
   return (
     <section className="sec" aria-labelledby="settings-device">
       <div className="sec-head">
@@ -138,6 +140,18 @@ function ThisDevice({
               The room you see first. A link to a room still opens that room.
             </SettingRow>
           )}
+          <SwitchRow
+            id="open-to-zones"
+            name="Open to zones"
+            on={zones}
+            onChange={(on) => {
+              setZones(on);
+              setOpenToZones(on);
+            }}
+          >
+            The Overview puts your zones first, with what the room’s doing in a slim band above
+            them. If something needs you, that still comes before the zones.
+          </SwitchRow>
         </ul>
       </div>
     </section>

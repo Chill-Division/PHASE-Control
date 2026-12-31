@@ -89,6 +89,37 @@
   border-radius: 999px;
   background: var(--band-fill);
 }
+/* One line, with the zones right under it. */
+.band-slim {
+  padding: 14px 24px;
+}
+.band-slim .band-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  grid-column: 1;
+  gap: 0 14px;
+}
+.band-slim h1 {
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+.band-slim > .btn-row {
+  grid-column: 2;
+  margin: 0;
+}
+.band-slim > .btn-row .btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+/* A phone has no room for the small print there, so it is an icon. */
+.band-tune {
+  display: none;
+}
+
 /* The choice behind Change. */
 .mode-options {
   display: grid;
@@ -215,6 +246,28 @@
     gap: 2px 14px;
     margin-top: 14px;
     white-space: normal;
+  }
+  .band-slim {
+    gap: 0 8px;
+    padding: 13px 12px 13px 20px;
+  }
+  .band-slim h1 {
+    font-size: 18px;
+  }
+  .band-slim p {
+    font-size: 14.5px;
+  }
+  .band-slim .band-runs {
+    display: none;
+  }
+  .band-slim .band-tune {
+    display: inline-flex;
+    grid-column: 2;
+    border-color: transparent;
+  }
+  .band-slim > .btn-row {
+    grid-column: 1 / -1;
+    margin-top: 10px;
   }
   .needs-row {
     grid-template-columns: minmax(0, 1fr);

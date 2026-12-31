@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each zone has a page of its own, with a chart each for its moisture, its EC and its shots,
   improving readability.
 - Save is in the same place on every page, at the bottom of the screen.
+- Prefer your zones first? Switch on Open to zones in Settings, on each device you want it for.
 - Stock tanks have moved to Feed → Reservoir, and the feed schedule to Feed → Recipes.
 
 ### 🔧 Technical notes
@@ -59,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   check from a fresh demo. `verify-dashboard.mjs` runs at 12:30 of the demo's day unless `AT` says
   another hour, and `ONLY` runs some of its checks. `scripts/screenshots.mjs` takes the pictures the
   README and the docs show, which the checks used to.
+- Open to zones is kept in the browser (`phase-open-to-zones`), as the theme is.
 - The dashboard is set in Inter, whichever font the Home Assistant theme names.
   `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and extended Latin
   files are in the bundle, which grows by about 120 KB, and its licence with them. `--ha-native-font`
