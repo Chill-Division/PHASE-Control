@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A room that is switched off or Watching only no longer says when its reservoir will refill. Nothing
   draws on it then, and the controller doesn't refill it. `useRefillBy` gives no estimate while
   `roomMode` is off or watching, and `reservoirText` says why.
+- `recharts` and `class-variance-authority` are dropped from `package.json`. Nothing uses them.
 - The dashboard is set in Inter, whichever font the Home Assistant theme names.
   `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and extended Latin
   files are in the bundle, which grows by about 120 KB, and its licence with them. `--ha-native-font`
