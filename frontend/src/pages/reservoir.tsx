@@ -10,7 +10,7 @@ import { FeedSetup } from "@/components/feed-setup";
 import { LevelChart } from "@/components/level-chart";
 import { NextBatch, useNow } from "@/components/next-batch";
 import { PageHead } from "@/components/page-head";
-import { refillNow, useRefillBy } from "@/components/refill-estimate";
+import { refillNow, reservoirStopped, useRefillBy } from "@/components/refill-estimate";
 import { StockTanks } from "@/components/stock-tanks";
 import { fullDate } from "@/lib/dates";
 import {
@@ -131,6 +131,7 @@ export function Reservoir({
     minimum: doc?.plan.min_pct ?? 0,
     remind: tank.source?.remindPct ?? null,
     selfRefilling: refillable && controller.room.autoBatches.enabled === true,
+    stopped: reservoirStopped(controller),
     status,
     left: running ? timeLeft(status!.until, now) : null,
     estimate: by?.estimate ?? null,
