@@ -58,15 +58,12 @@
   stroke: var(--muted-foreground);
 }
 .tank-percent {
-  font:
-    600 22px Roboto,
-    sans-serif;
+  font-size: 22px;
+  font-weight: 600;
   fill: var(--foreground);
 }
 .tank-caption {
-  font:
-    12px Roboto,
-    sans-serif;
+  font-size: 12px;
   fill: var(--muted-foreground);
 }
 /* A halo in the tank's own colour: the waterline passes behind the words at any level. */
