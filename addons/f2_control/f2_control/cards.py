@@ -407,7 +407,7 @@ def needs_you(*, zones, room_active=True, hardware_fault=None, reservoir_hold=No
         items.append({"severity": "warning",
                       "title": f"Stock {'tank' if len(low) == 1 else 'tanks'} running low",
                       "detail": f"{', '.join(tank(t) for t in low)}. Refill, then press Refilled in Feed → "
-                                "Stock tanks."})
+                                "Reservoir."})
     version = version_item(*versions)
     if version:
         items.append({**version, "title": f"{version['title']} (CS-406)"})

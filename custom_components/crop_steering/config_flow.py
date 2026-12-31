@@ -151,7 +151,7 @@ def _hardware_schema(
     hours.
 
     Pot size, drippers and their flow are each zone's, on the dashboard's Rooms & hardware; the
-    targets are on Irrigation strategy → Today. A field capacity and a maximum EC asked here used
+    targets are on Strategy → Today. A field capacity and a maximum EC asked here used
     to seed only the room's values, which every zone's own overrides: nothing the controller
     steered by ever changed.
 
@@ -681,7 +681,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                 "lights hours."
             )
             + " A zone's name, plant count, pot size and drippers are on the dashboard, under "
-            "Settings → Rooms & hardware, and its targets under Irrigation strategy → Today."
+            "Settings → Rooms & hardware, and its targets under Strategy → Today."
         )
         if user_input is None:
             return self.async_show_form(

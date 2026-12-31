@@ -1,4 +1,4 @@
-"""Settings → Rooms & hardware → Tests, in a real Home Assistant with the real controller.
+"""The tests on Settings → Rooms & hardware, in a real Home Assistant with the real controller.
 
 Each zone has a Test Shot button on its own device, named for its room; the dashboard's test shot
 presses it through the integration's test_shot service, and the controller waters that zone for 10

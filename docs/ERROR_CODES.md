@@ -209,7 +209,7 @@ Assistant starts. **Off** sends nothing to a phone.
 - Push the probe firmly into the substrate at mid-depth, a few centimetres from a dripper.
 - Check the dripper on the probe's plant runs, with a catch test if in doubt.
 - Open the zone's moisture history in Home Assistant. A working probe shows a shot within the time between P3 shots. One that shows it hours later needs moving.
-- Until it is fixed, a longer Time between P3 shots, in Irrigation strategy → P3 · Overnight dryback, means fewer rescue shots add up.
+- Until it is fixed, a longer Time between P3 shots (Strategy → Today, under P3) means fewer rescue shots add up.
 
 ## Watering held (CS-2xx)
 
@@ -278,7 +278,7 @@ Assistant starts. **Off** sends nothing to a phone.
 **Suggested fixes**
 
 - Check the PHASE Control integration is loaded (Settings → Devices & services).
-- Set Longest shot (Irrigation strategy → Today, under Safety) to at least 5 seconds.
+- Set Longest shot (Strategy → Today, under Safety) to at least 5 seconds.
 - If Repairs shows CS-605, follow it. Until the setting is back where the controller looks, shots are capped at 900 seconds.
 
 <a id="cs-204"></a>
@@ -344,7 +344,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 - Check the EC probe against a hand-held meter.
 - Check the zone's Maximum EC and Full saturation settings are what you intend.
-- Check the feed recipe's Feed EC (Feed → Reservoir) against a hand-held meter in the mixed feed.
+- Check the feed recipe's Feed EC (Feed → Recipes) against a hand-held meter in the mixed feed.
 
 <a id="cs-207"></a>
 
@@ -498,7 +498,7 @@ Assistant starts. **Off** sends nothing to a phone.
 **Suggested fixes**
 
 - Check the zone's pot size, drippers per plant and dripper flow. A catch test gives the real flow.
-- If they are right, raise Longest shot (Irrigation strategy → Today, under Safety).
+- If they are right, raise Longest shot (Strategy → Today, under Safety).
 
 <a id="cs-307"></a>
 
@@ -652,7 +652,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 - Check the zone's drippers and lines, and do a catch test.
 - Check the probe's position in the cube.
-- If the plants or the probe changed, use the zone's Relearn peak (Irrigation strategy → Auto setpoints). It forgets the old peak, and the zone's next ramp learns the new one.
+- If the plants or the probe changed, use the zone's Relearn peak (Strategy → Today, under Auto setpoints). It forgets the old peak, and the zone's next ramp learns the new one.
 - If a relearn keeps ending before its peak holds, raise Maximum P1 shots.
 
 <a id="cs-405"></a>
@@ -838,7 +838,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **Suggested fixes**
 
-- Open Irrigation strategy → Schedule in the PHASE Control sidebar and read the reason.
+- Open Strategy → Schedule in PHASE Control and read the reason.
 - If it stays in error, fix the cause, then disarm the strategy and arm it again.
 
 <a id="cs-607"></a>
@@ -879,7 +879,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **Suggested fixes**
 
-- Refill the tank, then press Refilled in PHASE Control → Feed → Stock tanks.
+- Refill the tank, then press Refilled in PHASE Control → Feed → Reservoir.
 - Or set the level you read off the tank. The card clears itself once every tank is above its low mark.
 
 ## Reservoir and nutrient batches (CS-7xx)
@@ -905,7 +905,7 @@ Assistant starts. **Off** sends nothing to a phone.
 **Suggested fixes**
 
 - Check how full the reservoir is and which nutrients went in (Feed → Reservoir shows the last batch).
-- Dose what is missing by hand, or empty the reservoir and run a test refill (Settings → Rooms & hardware → Tests).
+- Dose what is missing by hand, or empty the reservoir and run a test refill (Settings → Rooms & hardware).
 - If a switch failed, check that device before the next batch.
 
 <a id="cs-702"></a>
@@ -929,7 +929,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 - Check the water supply and the fresh-water solenoid.
 - Check that the level sensor's reading moves when the water level does.
-- Then run a test refill (Settings → Rooms & hardware → Tests), or refill it by hand.
+- Then run a test refill (Settings → Rooms & hardware), or refill it by hand.
 
 <a id="cs-703"></a>
 
@@ -952,7 +952,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **Suggested fixes**
 
-- Deal with the reason the notification names, then run the test refill again (Settings → Rooms & hardware → Tests).
+- Deal with the reason the notification names, then run the test refill again (Settings → Rooms & hardware).
 - For a reservoir that is too full for a fill, wait for it to run down, or drain it first.
 - For a dose that would run too long, lower the fill litres or the recipe's strength or parts, or check the doser's flow, on Feed → Reservoir and Feed → Recipes.
 - If you have checked that the reservoir has room for the fill, tick Run anyway in the test refill.
@@ -976,7 +976,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **Suggested fixes**
 
-- Refill it with a test refill (Settings → Rooms & hardware → Tests), or fill it by hand.
+- Refill it with a test refill (Settings → Rooms & hardware), or fill it by hand.
 - To refill by itself next time, turn on automatic refills on the Feed → Reservoir page.
 - If the fill adds more than the reservoir holds above its minimum, shorten Fresh-water fill and set Fill litres to the litres it then adds, or lower Minimum level, on the Feed → Reservoir page. Lowering Fill litres alone changes the doses, not how much water the fill adds.
 - A pump that primes itself can go lower. Set Minimum level to 0% to turn this off.

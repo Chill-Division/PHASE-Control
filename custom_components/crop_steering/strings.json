@@ -402,7 +402,7 @@
     "abort": {
       "setup_invalid": "Setup could not be saved: {error}",
       "reserved_room_name": "Default is reserved for the original room. Choose another room name.",
-      "use_dashboard": "Those are set in PHASE Control, in Home Assistant's sidebar: each zone's name, plant count, pot size and drippers under Settings → Rooms & hardware, and its targets under Irrigation strategy → Today. Nothing was changed here."
+      "use_dashboard": "Those are set in PHASE Control, in Home Assistant's sidebar: each zone's name, plant count, pot size and drippers under Settings → Rooms & hardware, and its targets under Strategy → Today. Nothing was changed here."
     },
     "error": {
       "setup_invalid": "Not saved yet: {error}"
@@ -427,7 +427,7 @@
     },
     "strategy_hold": {
       "title": "PHASE Control: irrigation strategy is holding its zones (CS-606)",
-      "description": "The room's irrigation strategy is holding steering. A strategy in error, or one the controller can't use, holds every zone in the room. A zone it runs that isn't scheduled today is held on its own. Until the hold clears, held zones get only emergency and watchdog shots, and a zone with no moisture reading its timer shots. See it in the PHASE Control panel under Irrigation strategy → Schedule. If it stays in error, fix the cause, then disarm the strategy and arm it again.\n\nReason: {reason}\n\nCode CS-606. What it means and what to do: PHASE Control → Help → Error codes."
+      "description": "The room's irrigation strategy is holding steering. A strategy in error, or one the controller can't use, holds every zone in the room. A zone it runs that isn't scheduled today is held on its own. Until the hold clears, held zones get only emergency and watchdog shots, and a zone with no moisture reading its timer shots. See it in the PHASE Control panel under Strategy → Schedule. If it stays in error, fix the cause, then disarm the strategy and arm it again.\n\nReason: {reason}\n\nCode CS-606. What it means and what to do: PHASE Control → Help → Error codes."
     },
     "strategy_degraded": {
       "title": "PHASE Control: irrigation strategy has not moved on to today (CS-607)",
@@ -439,7 +439,7 @@
     },
     "stock_low": {
       "title": "PHASE Control: {count} stock tank(s) running low (CS-608)",
-      "description": "These stock tanks are at or below their low mark:\n\n{tanks}\n\nRefill them, then open PHASE Control → Feed → Stock tanks and press Refilled, or set the level you read off the tank. Each batch the room makes takes its dose from every stock tank. This card clears itself once every tank is above its low mark.\n\nCode CS-608. What it means and what to do: PHASE Control → Help → Error codes."
+      "description": "These stock tanks are at or below their low mark:\n\n{tanks}\n\nRefill them, then open PHASE Control → Feed → Reservoir and press Refilled, or set the level you read off the tank. Each batch the room makes takes its dose from every stock tank. This card clears itself once every tank is above its low mark.\n\nCode CS-608. What it means and what to do: PHASE Control → Help → Error codes."
     }
   },
   "selector": {

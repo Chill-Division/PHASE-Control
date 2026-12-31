@@ -795,7 +795,7 @@ MAX_DOSE_S = 1800.0  # a doser's longest run; a plan asking more is not run
 # A "Mix a Batch Now" press older than this when the controller first sees it is not acted on: it
 # waited while the controller was stopped, and a batch must not start hours after it was asked for.
 BATCH_REQUEST_S = 1800.0
-# A test refill a person ran anyway (Settings → Tests) says so on the feed plan sensor, mix_force_until,
+# A test refill a person ran anyway (Settings → Rooms & hardware) says so on the feed plan sensor, mix_force_until,
 # set this long after the moment just before its press (the integration's feed_api.FORCE_S).
 MIX_FORCE_S = 120.0
 TEST_SHOT_S = 10  # how long a zone's Test Shot waters it
@@ -2858,7 +2858,7 @@ class Controller:
                             "automatic targets paused" if enabled else "this morning's ramp didn't look right",
                             f"{said} Watering carries on with the current targets, and the next morning's "
                             "ramp is judged again. If the plants or the probe changed, the zone's Relearn "
-                            "peak (Irrigation strategy → Auto setpoints) forgets the old peak.",
+                            "peak (Strategy → Today, under Auto setpoints) forgets the old peak.",
                             room=room, zone=zone)
             self._save_state()
         if enabled and not planned:
@@ -3103,7 +3103,7 @@ class Controller:
             "watering held, reservoir too low",
             f"{why[:1].upper()}{why[1:]}, so no zone is watered from it. A pump that runs it dry loses "
             f"its prime. It can't refill by itself now ({cannot}). Refill it with a test refill (Settings "
-            "→ Rooms & hardware → Tests) or by hand. Watering goes on by itself once it reads enough.",
+            "→ Rooms & hardware) or by hand. Watering goes on by itself once it reads enough.",
             room=room,
         )
         return f"reservoir too low: {why} ({cannot})"
@@ -3838,7 +3838,7 @@ class Controller:
                 "A nutrient batch was "
                 + ("asked for" if requested else "due, the reservoir running short,")
                 + f" but could not start ({why}). Nothing was switched on. Once that is sorted, run a test "
-                "refill (Settings → Rooms & hardware → Tests)"
+                "refill (Settings → Rooms & hardware)"
                 + (", or wait for the next automatic one." if not requested else "."),
                 room=room,
             )
@@ -4299,7 +4299,7 @@ class Controller:
                 + f", so nothing was mixed or dosed (refill {stage}). Watering "
                 "stays held while the reservoir is under its minimum. Check the water supply, the "
                 "fresh-water solenoid and the level sensor, then run a test refill (Settings → Rooms & "
-                "hardware → Tests).",
+                "hardware).",
                 room=room,
             )
         else:
