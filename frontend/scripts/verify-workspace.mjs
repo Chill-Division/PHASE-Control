@@ -13,7 +13,9 @@ await mkdir(out, { recursive: true });
 let server;
 let url = process.env.WORKSPACE_URL;
 if (!url) {
-  const dashboard = await readFile(new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url));
+  const dashboard = await readFile(
+    new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url),
+  );
   server = createServer((req, res) => {
     const pathname = new URL(req.url, "http://localhost").pathname;
     if (pathname !== "/" && pathname !== "/dashboard.html") {
@@ -738,10 +740,16 @@ try {
     await visible(page.locator("#room-name"));
     const map = page.getByRole("button", { name: "Map Zone 1 EC probes", exact: true });
     const hint = page.locator(`[id="${await map.getAttribute("aria-describedby")}"]`);
-    assert.equal(await hint.innerText(), "Pore-water EC (pwEC), not bulk EC or a raw conductivity.");
+    assert.equal(
+      await hint.innerText(),
+      "Pore-water EC (pwEC), not bulk EC or a raw conductivity.",
+    );
     await map.click();
     const dialog = page.getByRole("dialog");
-    assert.match(await dialog.innerText(), /Pore-water EC \(pwEC\) is what the EC targets are written in/);
+    assert.match(
+      await dialog.innerText(),
+      /Pore-water EC \(pwEC\) is what the EC targets are written in/,
+    );
     const names = await dialog.locator(".mapping-result strong").allInnerTexts();
     assert.equal(names[0], "Demo Substrate Estimated pwEC");
     const others = names.filter((name) => /\bEC\b/.test(name) && !/Bulk|pwEC/.test(name));
@@ -1066,7 +1074,10 @@ try {
         await lp.reload();
         await visible(lp.locator("#steering-balance"));
         assert.equal(await lp.locator("#steering-balance").isDisabled(), true);
-        assert.equal(await lp.getByRole("button", { name: "Arm strategy", exact: true }).count(), 0);
+        assert.equal(
+          await lp.getByRole("button", { name: "Arm strategy", exact: true }).count(),
+          0,
+        );
         assert.equal(
           await lp.getByRole("button", { name: "Disarm strategy", exact: true }).isEnabled(),
           true,
@@ -1183,7 +1194,7 @@ try {
   );
 
   await check(
-    "Same-origin Home Assistant theme inheritance, live palette changes, explicit override and bundled Roboto",
+    "Same-origin Home Assistant theme inheritance, live palette changes, explicit override and the dashboard’s own font",
     async () => {
       const themed = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       await themed.addInitScript(() => localStorage.setItem("irrigation-theme", "auto"));
@@ -1224,13 +1235,18 @@ try {
           await frame.evaluate(async () => {
             await document.fonts.ready;
             return [...document.fonts].some(
-              (f) => f.family.includes("Roboto") && f.status === "loaded",
+              (f) => f.family.includes("Inter") && f.status === "loaded",
             );
           }),
           true,
         );
+        // The theme names its own font, and the dashboard keeps Inter.
         assert.match(
-          await frame.locator("script[data-font-license=Roboto]").textContent(),
+          await frame.evaluate(() => getComputedStyle(document.body).fontFamily),
+          /^Inter/,
+        );
+        assert.match(
+          await frame.locator("script[data-font-license=Inter]").textContent(),
           /SIL OPEN FONT LICENSE/,
         );
         await tp.screenshot({ path: out + "ha-native-dark-overview.png" });

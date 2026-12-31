@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import robotoLicense from "@fontsource-variable/roboto/LICENSE?raw";
+import interLicense from "@fontsource-variable/inter/LICENSE?raw";
 
 export type ThemePreference = "auto" | "light" | "dark";
 export type ThemeSource = "home-assistant" | "system" | "override";
@@ -21,7 +21,6 @@ const mappings: Record<string, string[]> = {
   "--ha-native-input": ["--input-fill-color", "--secondary-background-color"],
   "--ha-native-radius": ["--ha-card-border-radius"],
   "--ha-native-shadow": ["--ha-card-box-shadow"],
-  "--ha-native-font": ["--ha-font-family-body", "--primary-font-family"],
   "--ha-native-success": ["--success-color"],
   "--ha-native-error": ["--error-color"],
 };
@@ -89,11 +88,6 @@ function parentTheme(): { values: Record<string, string>; documents: Document[] 
       const styles = parent.getComputedStyle(source);
       for (const name of sourceVariables)
         if (!values[name]) values[name] = styles.getPropertyValue(name).trim();
-      // Reuse already-loaded native fonts without a CDN or additional font requests.
-      doc.fonts?.forEach((font) => {
-        if (font.status === "loaded" && /roboto/i.test(font.family) && !document.fonts.has(font))
-          document.fonts.add(font);
-      });
       current = parent;
     } catch {
       break;
@@ -117,11 +111,11 @@ export function useHaTheme() {
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const root = document.documentElement;
-    if (!document.querySelector("script[data-font-license=Roboto]")) {
+    if (!document.querySelector("script[data-font-license=Inter]")) {
       const license = document.createElement("script");
       license.type = "text/plain";
-      license.dataset.fontLicense = "Roboto";
-      license.textContent = robotoLicense;
+      license.dataset.fontLicense = "Inter";
+      license.textContent = interLicense;
       document.head.append(license);
     }
     let last = "";

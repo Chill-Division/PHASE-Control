@@ -10,6 +10,17 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- **The dashboard is set in Inter**, the font Chill Division's other apps use, whichever font the
+  Home Assistant theme names. A room's name with macrons is set in it too.
+
+### 🔧 Technical notes
+
+- Dashboard: `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and
+  extended Latin files are in the bundle, which grows by about 120 KB, and its licence with them.
+  `--ha-native-font` is gone, and Home Assistant's own fonts are no longer copied into the page.
+
 ## [1.13.5] - 2026-12-21
 
 Integration and controller **1.13.5**.

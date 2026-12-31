@@ -1,3 +1,7 @@
+# Unreleased
+
+- The dashboard is set in Inter, whichever font the Home Assistant theme names.
+
 # 1.13.5
 
 Pair with integration 1.13.5.

@@ -61,7 +61,7 @@ def test_the_dashboard_ships_its_libraries_licences():
         "lucide-react",
         "class-variance-authority",
         "tailwindcss",
-        "@fontsource-variable/roboto",
+        "@fontsource-variable/inter",
     ):
         assert name in names, f"{name} is bundled but not listed"
     # Every entry carries its licence's text, or says where it is.
