@@ -1,5 +1,5 @@
 name: PHASE Controller
-version: "1.13.5"
+version: "2.0.0"
 slug: f2_control
 description: >-
   The controller of PHASE Control (Precision Hydration And Steering Engine):
