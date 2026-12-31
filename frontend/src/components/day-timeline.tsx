@@ -25,6 +25,7 @@ import {
   reachedHour,
   readings,
   recordedGaps,
+  riseSince,
   setpointChanges,
   setpointSteps,
   stoppedTargets,
@@ -51,6 +52,7 @@ import {
   type TypicalPoint,
 } from "@/lib/day-timeline";
 import { descriptor, numeric, oneValveRoom, roomStatus } from "@/lib/model";
+import { runningShot } from "@/lib/overview-words";
 import {
   buildPlanningCurve,
   dryRates,
@@ -550,6 +552,7 @@ export function useLanes(
     // grow-days before), by the rules the plan graph's projected day runs. Nothing is claimed for
     // a zone the controller is not watering.
     const newest = points.at(-1);
+    const open = shots.at(-1)?.open ? shots.at(-1)! : null;
     const p0 = bands.find((band) => band.phase === "P0");
     const peak = p0 && points.filter((point) => point.time >= p0.start).map((point) => point.value);
     // P3 holds its dryback from the day's peak, as the controller measures it.
@@ -561,7 +564,8 @@ export function useLanes(
             buildPlanningCurve(parameters, 0, photoperiod),
             parameters,
             {
-              hour: hourOf(newest.time),
+              // A shot that is running lifts it from now, not from the last reading.
+              hour: hourOf(open ? now : newest.time),
               phase: phase as PlanningPhaseId,
               since: hourOf(since!),
               value: newest.value,
@@ -570,6 +574,15 @@ export function useLanes(
               peak: phase === "P0" && peak?.length ? Math.max(...peak) : null,
               dayPeak,
               runoffLeft,
+              running: open && {
+                size: runningShot(
+                  open.phase ?? phase,
+                  p1Shots,
+                  planned ? waterParameters(controller, owner.id, parameters) : timing,
+                  zone.waiting?.ecSizing,
+                ).percent,
+                shown: riseSince(points, open.start),
+              },
             },
             {
               rates: dryRates(
@@ -580,7 +593,7 @@ export function useLanes(
               end: length,
             },
           );
-    const time = (hour: number) => day.start + hour * 3_600_000;
+    const time = (hour: number) => Math.round(day.start + hour * 3_600_000);
     const projection = projected && {
       points: projected.points.map((point) => ({ ...point, time: time(point.hour) })),
       shots: projected.shots.map((shot) => ({

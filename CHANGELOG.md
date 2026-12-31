@@ -61,6 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another hour, and `ONLY` runs some of its checks. `scripts/screenshots.mjs` takes the pictures the
   README and the docs show, which the checks used to.
 - Open to zones is kept in the browser (`phase-open-to-zones`), as the theme is.
+- While a zone is being watered, its next shot is the one after. The forecast went by the probe's
+  reading, which takes a while to show the water going in, so until then it expected the same shot
+  again within minutes. `projectFrom` takes the shot that is running (`running`, its size and how far
+  the reading has risen since it began), and `controllerShot` leaves out what the controller said
+  before that shot.
 - The dashboard is set in Inter, whichever font the Home Assistant theme names.
   `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and extended Latin
   files are in the bundle, which grows by about 120 KB, and its licence with them. `--ha-native-font`
