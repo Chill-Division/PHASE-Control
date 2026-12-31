@@ -82,3 +82,20 @@ export function nowWords(
     textAnchor: before ? ("end" as const) : ("start" as const),
   };
 }
+
+/** Where "Lights on" and "Lights off" go over the hours, clear of the pill that says the time: `off` is
+ * where the lights go off, `pill` where the pill reaches and the moment it marks. Through the last hours
+ * of light "Lights off" moves along to stand after the pill. A label with no room is left out: half a
+ * word showed beside the pill for two hours every evening. */
+export function lightsLabels(
+  off: number,
+  width: number,
+  pill: { left: number; right: number; at: number },
+): { on: number | null; off: number | null } {
+  const words = 60,
+    gap = 6;
+  const covered = (x: number) => pill.left < x + words + gap && pill.right > x - gap;
+  const place = off + 10;
+  const x = !covered(place) ? place : pill.at < off ? pill.right + gap + 2 : null;
+  return { on: covered(0) ? null : 0, off: x !== null && x + words <= width ? x : null };
+}

@@ -1,6 +1,7 @@
 # Unreleased
 
 - A room with a pump but no reservoir now says so on the Overview. Its last number was a dash with "Not mapped" beside it, and nothing said what wasn't.
+- The time over the Overview's zones no longer covers half of "Lights off" for the two hours around it.
 
 # 2.0.0
 
