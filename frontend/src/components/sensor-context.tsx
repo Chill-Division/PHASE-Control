@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
@@ -165,7 +164,7 @@ const setpointText = (value: number, metric: SensorMetric) =>
 function clock(time: number, hours: number): string {
   return new Date(time).toLocaleString([], {
     ...(hours > 24 ? { weekday: "short" as const } : {}),
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
 }
@@ -252,7 +251,7 @@ function SensorChart({
 
   const compact = width < 460;
   const left = 40,
-    right = compact ? 80 : 132,
+    right = compact ? 92 : 162,
     top = 14,
     height = compact ? 190 : 214,
     bottom = height - 26;
@@ -319,7 +318,7 @@ function SensorChart({
   });
   const labelY = spreadLabels(
     labels.map((label) => label.at),
-    12,
+    15,
     top + 4,
     bottom - 2,
   );
@@ -368,11 +367,7 @@ function SensorChart({
     (labels.length ? `Setpoints: ${labels.map((label) => label.text).join(", ")}.` : "");
 
   return (
-    <div
-      className="sensor-chart"
-      style={{ "--sc-series": `var(--sc-${metric})` } as CSSProperties}
-      data-sensor-chart={metric}
-    >
+    <div className="sensor-chart" data-sensor-chart={metric}>
       <div className="sensor-chart-heading">
         <h3>
           {title} <span>{unit}</span>
@@ -562,7 +557,7 @@ function full(reading: SensorReading, metric: SensorMetric) {
 export function SensorContextCard({
   context,
   lines,
-  subtitle = "what the probes actually read, with your setpoints drawn over it",
+  subtitle = "With your targets drawn over it, as you type them.",
   disabledNote,
 }: {
   context: SensorContextData;
@@ -588,15 +583,13 @@ export function SensorContextCard({
         : full(item, metric);
   };
   return (
-    <section className="panel sensor-context" aria-labelledby={`${id}-title`}>
-      <div className="panel-heading">
+    <section className="card sensor-context" aria-labelledby={`${id}-title`}>
+      <div className="chart-head">
         <div>
-          <h2 id={`${id}-title`}>Recorded sensor behaviour</h2>
-          <p>
-            {context.zoneName} · {subtitle}
-          </p>
+          <h2 id={`${id}-title`}>What {context.zoneName}’s probe has read</h2>
+          <p>{subtitle}</p>
         </div>
-        <div className="sensor-window" role="group" aria-label="History window">
+        <div className="segmented sm" role="group" aria-label="History window">
           {SENSOR_WINDOWS.map((option) => (
             <button
               type="button"
@@ -636,24 +629,28 @@ export function SensorContextCard({
         </div>
       ) : (
         <div className="sensor-context-body" data-refreshing={context.refreshing || undefined}>
-          <div className="sensor-key" aria-hidden="true">
-            <span>
-              <i className="sensor-key-draft" />
-              Setpoint as typed
-            </span>
+          <ul className="legend" aria-label="Key">
+            <li>
+              <i aria-hidden="true" />
+              What the probe read
+            </li>
+            <li>
+              <i data-key="plan" aria-hidden="true" />
+              The targets
+            </li>
             {ghost && (
-              <span>
-                <i className="sensor-key-saved" />
-                Saved on controller
-              </span>
+              <li>
+                <i data-key="context" aria-hidden="true" />
+                As saved
+              </li>
             )}
             {learned && (
-              <span>
-                <i className="sensor-key-learned" />
-                Learned peak (auto)
-              </span>
+              <li>
+                <i className="sensor-key-learned" aria-hidden="true" />
+                Learned peak
+              </li>
             )}
-          </div>
+          </ul>
           {(["vwc", "ec"] as const).map((metric) => (
             <SensorChart
               key={metric}
@@ -751,11 +748,13 @@ export function SensorContextCard({
             </div>
           </details>
           <p className="sensor-context-caption">
-            {context.demo ? "Generated demo history" : "Home Assistant recorder history"} · loaded{" "}
-            {clock(context.loadedAt!, 24)}
-            {context.loading ? " · refreshing…" : " · refreshes every minute"}. Typical values are
-            the median of each local day’s highest and lowest reading. Lines follow your draft as
-            you type. Nothing is written until you review and apply.
+            Source:{" "}
+            {context.demo
+              ? "generated demo history"
+              : "Home Assistant’s record of the zone’s probes"}
+            , loaded {clock(context.loadedAt!, 24)}
+            {context.loading ? " and refreshing now" : " and refreshed every minute"}. Typical
+            values are the middle one of each day’s highest and lowest readings.
           </p>
         </div>
       )}
@@ -794,7 +793,7 @@ export function FieldSuggestionLine({
         <Button
           type="button"
           variant="outline"
-          size="xs"
+          size="sm"
           disabled={disabled}
           onClick={() => onUse(draftValue)}
         >

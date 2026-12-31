@@ -1,19 +1,17 @@
-import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import {
-  CalendarRange,
-  Download,
-  Upload,
-  Save,
-  Play,
-  Pause,
-  Plus,
-  Copy,
-  RefreshCw,
-} from "lucide-react";
+import { Download, Plus, RefreshCw, Upload } from "lucide-react";
+import { Empty, number } from "@/components/dashboard";
+import { DraftBand } from "@/components/draft-band";
+import { EndpointEditor } from "@/components/endpoint-editor";
+import { GrowGrid, unitName, type CellDraft, type Granularity } from "@/components/grow-grid";
+import { PageHead } from "@/components/page-head";
+import { PlanningCurve } from "@/components/planning-curve";
+import { RecipeLibrary } from "@/components/recipe-library";
+import { ScheduleWeek } from "@/components/schedule-week";
+import { SensorContextCard, useSensorContext } from "@/components/sensor-context";
+import { scheduleDays } from "@/components/targets-banner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -22,22 +20,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Heading, Empty, number } from "@/components/dashboard";
-import { TargetsBanner } from "@/components/targets-banner";
-import { PlanningCurve } from "@/components/planning-curve";
-import { PlanCellContext } from "@/components/plan-cell-context";
-import { RecipeLibrary } from "@/components/recipe-library";
-import { ScaleLegend, ScaleMarkFor } from "@/components/scale-mark";
-import {
-  FieldSuggestionLine,
-  SensorContextCard,
-  useSensorContext,
-} from "@/components/sensor-context";
+import { longDate } from "@/lib/dates";
+import { growDay as growDayAt } from "@/lib/day-timeline";
 import { planFileName } from "@/lib/recipe-library";
 import {
+  HELD_NOTE,
   HOW_IT_WORKS,
   PRIORITY_NOTES,
-  STATUS_NAMES,
   TAKES_OVER_ONCE,
   lightsOnText,
   scheduleMeaning,
@@ -48,31 +37,29 @@ import { syncPlanZones } from "@/lib/sync-plan-zones";
 import { oneValveRoom } from "@/lib/model";
 import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
-import { useBalancedRows } from "@/lib/use-balanced-rows";
 import { zonePlants } from "@/lib/water-view";
-import type {
-  GrowPlan,
-  StrategyDocument,
-  SteeringProfile,
-  ScheduleBlock,
-  ZonePlan,
-} from "@/lib/operator-types";
+import type { GrowPlan, StrategyDocument, ScheduleBlock, ZonePlan } from "@/lib/operator-types";
 import {
   blockForDay,
-  columnRange,
   dateForDay,
   growDay,
+  growStory,
   interpolate,
   localDate,
-  parameterHelp,
-  parameterLabels,
   parseBalance,
   parsePlanImport,
   planErrors,
   rangeBlock,
   replaceRange,
 } from "@/lib/grow-plan";
+import "./grow-planner.css";
 
+/** The last grow-day the grid shows: twelve weeks, or as far as any zone is scheduled. */
+const lastDayOf = (plan: GrowPlan | null) =>
+  Math.min(
+    366,
+    Math.max(84, ...(plan?.zones.flatMap((z) => z.schedule.map((b) => b.end_day)) || [])),
+  );
 const moves: Record<string, [number, number]> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
@@ -91,8 +78,9 @@ export function GrowPlanner({
   const [plan, setPlan] = useState<GrowPlan | null>(null);
   const [zoneId, setZoneId] = useState(controller.room.zones[0]?.id || 1);
   const [day, setDay] = useState(1);
-  const [granularity, setGranularity] = useState<"week" | "day">("week");
-  const [tab, setTab] = useState<"calendar" | "profiles">("calendar");
+  const [granularity, setGranularity] = useState<Granularity>("week");
+  // The two ends a balance blends, open for editing.
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -100,7 +88,7 @@ export function GrowPlanner({
   const [libraryDirty, setLibraryDirty] = useState(false);
   const [preview, setPreview] = useState<StrategyDocument | null>(null);
   // A balance being typed into the grid, and the last entry that was refused.
-  const [cell, setCell] = useState<{ zone: number; col: number; text: string } | null>(null);
+  const [cell, setCell] = useState<CellDraft | null>(null);
   const [rejected, setRejected] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -117,13 +105,15 @@ export function GrowPlanner({
     try {
       const value = await controller.operator<StrategyDocument>("strategy_get");
       if (!value.plan || !value.catalog)
-        throw new Error("Update the integration to use irrigation strategies.");
+        throw new Error("Update the PHASE Control integration to use schedules.");
       setDocument(value);
       setPlan(structuredClone(value.plan));
       const first = value.plan.zones.find((z) => z.zone_id === zoneId) || value.plan.zones[0];
       if (first) {
         setZoneId(first.zone_id);
-        setDay(Math.max(1, Math.min(366, growDay(first.start_date, localDate()))));
+        setDay(
+          Math.max(1, Math.min(lastDayOf(value.plan), growDay(first.start_date, localDate()))) || 1,
+        );
       }
     } catch (e) {
       setError(errorText(e));
@@ -179,7 +169,6 @@ export function GrowPlanner({
   const shared = oneValveRoom(controller.states, controller.room.room);
   const edits = (id: number) => shared || id === zoneId;
   const base = (z: ZonePlan) => (shared && zonePlan ? zonePlan : z);
-  const blocks = useBalancedRows<HTMLDivElement>(zonePlan?.schedule.length ?? 0);
   const currentBlock = blockForDay(zonePlan, day);
   const profile =
     plan?.profiles.find((p) => p.id === currentBlock?.profile_id) || plan?.profiles[0];
@@ -205,24 +194,21 @@ export function GrowPlanner({
       setDay(1);
     }
     setNotice(
-      `Local draft updated. ${result.added.length} zone assignments added, ${result.removed.length} archived assignments removed. Existing profiles are retained. Review and save before arming.${result.unseeded.length ? " Current values are unavailable for zones " + result.unseeded.join(", ") + ", so supply their endpoints before saving." : ""}`,
+      `Your draft now has the room’s zones: ${result.added.length} added, ${result.removed.length} taken out. Save it before arming.${result.unseeded.length ? " Zones " + result.unseeded.join(", ") + " have no values yet, so fill in their endpoints first." : ""}`,
     );
   }
   const firstDay = granularity === "week" ? Math.floor((day - 1) / 7) * 7 + 1 : day;
   const lastDay = granularity === "week" ? Math.min(366, firstDay + 6) : day;
-  const lastScheduled = Math.max(
-    84,
-    ...(plan?.zones.flatMap((z) => z.schedule.map((b) => b.end_day)) || []),
-  );
-  const columns =
-    granularity === "week" ? Math.ceil(lastScheduled / 7) : Math.min(lastScheduled, 366);
+  const lastScheduled = lastDayOf(plan);
+  const columns = granularity === "week" ? Math.ceil(lastScheduled / 7) : lastScheduled;
   const selectedColumn = granularity === "week" ? Math.floor((day - 1) / 7) : day - 1;
   const typedBalance = cell?.text.trim() ? parseBalance(cell.text) : null;
   const typed = typedBalance && "value" in typedBalance ? typedBalance.value : null;
   const cellError = typedBalance && "error" in typedBalance ? typedBalance.error : "";
   const selectedZone = controller.room.zones.find((z) => z.id === zoneId);
-  // Recorded probe behaviour for the endpoints tab: the chart, and the field-capacity suggestion.
-  const sensor = useSensorContext(controller, selectedZone, connected && tab === "profiles");
+  // What the zone's probes have read, beside its endpoints while they are edited: the chart, and
+  // where to put Full saturation.
+  const sensor = useSensorContext(controller, selectedZone, connected && editing);
   const learnedPeak = selectedZone?.auto?.learnedPeak ?? null;
   const capacitySuggestion = fieldCapacitySuggestion(learnedPeak, sensor.vwc.stats, sensor.hours);
   const capacityDraft =
@@ -262,7 +248,7 @@ export function GrowPlanner({
   // Focusing a grid cell selects it, so a typed balance edits the same block as the slider.
   function applyBalance(bias: number) {
     // The plan can turn read only while a value is typed (disconnected, busy or armed elsewhere).
-    if (disabled) setRejected(`${bias}% was not applied. The strategy can’t be edited right now.`);
+    if (disabled) setRejected(`${bias}% wasn’t set. The schedule can’t be edited right now.`);
     else if (
       zonePlan &&
       (rangeBlock(zonePlan, firstDay, lastDay).mixed || currentBlock?.bias !== bias)
@@ -273,7 +259,7 @@ export function GrowPlanner({
     if (!cell) return;
     if (cellError)
       setRejected(
-        `${selectedZone?.name || "Zone " + zoneId}, ${granularity === "week" ? "week " + (selectedColumn + 1) : "day " + day}: “${cell.text.trim()}” was not applied. ${cellError}`,
+        `${selectedZone?.name || "Zone " + zoneId}, ${granularity === "week" ? "week " + (selectedColumn + 1) : "day " + day}: “${cell.text.trim()}” wasn’t set. ${cellError}`,
       );
     else if (typed !== null) applyBalance(typed);
     setCell(null);
@@ -322,8 +308,50 @@ export function GrowPlanner({
           : p,
       ),
     });
-    setNotice("Curve target updated at both endpoints of this profile. Review before saving.");
+    setNotice("");
     setPreview(null);
+  }
+  function addWeek() {
+    if (!plan || !zonePlan || !profile || disabled) return;
+    const start = Math.max(0, ...zonePlan.schedule.map((b) => b.end_day)) + 1;
+    if (start > 366) return;
+    const week = {
+      start_day: start,
+      end_day: Math.min(start + 6, 366),
+      profile_id: profile.id,
+      bias: zonePlan.schedule.at(-1)?.bias ?? 50,
+    };
+    setDay(start);
+    setPlan({
+      ...plan,
+      zones: plan.zones.map((z) =>
+        edits(z.zone_id) ? { ...z, schedule: replaceRange(base(z).schedule, week) } : z,
+      ),
+    });
+    setNotice("");
+    setPreview(null);
+  }
+  function duplicateProfile() {
+    if (!plan || !profile || disabled) return;
+    const id = "profile-" + Date.now().toString(36);
+    const copy = { ...structuredClone(profile), id, name: profile.name + " copy" };
+    setPlan({
+      ...plan,
+      profiles: [...plan.profiles, copy],
+      zones: plan.zones.map((z) =>
+        edits(z.zone_id)
+          ? {
+              ...z,
+              schedule: replaceRange(base(z).schedule, {
+                start_day: firstDay,
+                end_day: lastDay,
+                bias: currentBlock?.bias ?? 50,
+                profile_id: id,
+              }),
+            }
+          : z,
+      ),
+    });
   }
   async function previewPlan() {
     if (!plan || !zonePlan) return;
@@ -364,7 +392,7 @@ export function GrowPlanner({
       setReview(null);
       setNotice(
         review === "save"
-          ? "Draft saved to Home Assistant. It changes nothing until you arm it."
+          ? "Saved. It changes nothing in the room until you arm it."
           : review === "activate"
             ? `Armed. It takes over from Today’s targets ${lightsOnText(result.armed_after)}, ${TAKES_OVER_ONCE}.`
             : result.status === "draft"
@@ -407,224 +435,118 @@ export function GrowPlanner({
     try {
       const value = parsePlanImport(await file.text());
       if (value.zones.some((z) => !controller.room.zones.some((actual) => actual.id === z.zone_id)))
-        throw new Error("The file contains zones not present in this room. Map the room first.");
+        throw new Error("The file has zones this room doesn’t. Add them in Setup first.");
       setPlan(value);
-      setNotice(
-        "Strategy imported as a local draft. Check endpoints and zone assignments before saving.",
-      );
+      setNotice("The file is in your draft. Check its dates and endpoints, then save it.");
     } catch (e) {
       setError(errorText(e));
     }
     if (importRef.current) importRef.current.value = "";
   }
+  // In Days the grid starts at day 1, weeks from the day in question: bring that day into view.
+  useEffect(() => {
+    const scroller = gridRef.current?.parentElement;
+    const chosen = gridRef.current?.querySelector<HTMLElement>("[data-selected]");
+    if (!scroller || !chosen) return;
+    // The zones' names stay put at the left, over whatever is under them.
+    const names = scroller.querySelector<HTMLElement>(".grow-zone")?.offsetWidth ?? 0;
+    scroller.scrollLeft =
+      chosen.offsetLeft - names - (scroller.clientWidth - names - chosen.offsetWidth) / 2;
+  }, [granularity, Boolean(document)]);
   if (!controller.roomId)
     return (
-      <>
-        <Heading
-          title="Scheduled targets"
-          description="Schedule the same zone targets across dates."
-        />
-        <Empty
-          title="Add or select a room"
-          detail="Room and zone configuration comes first."
-          action={
-            <Button asChild>
-              <a href="#/setup">Open room setup</a>
-            </Button>
-          }
-        />
-      </>
+      <div className="page">
+        <PageHead title="Schedule">Steer a whole grow, week by week.</PageHead>
+        <section className="card">
+          <Empty
+            title="Add or select a room"
+            detail="A schedule belongs to a room and its zones."
+            action={
+              <Button asChild>
+                <a href="#/setup">Set up a room</a>
+              </Button>
+            }
+          />
+        </section>
+      </div>
     );
   // A running schedule is in charge once the controller requires it, whatever its sensor says yet.
   const shown =
     controller.room.strategy.engaged && !["active", "disarming", "error"].includes(status)
       ? "active"
       : status;
+  const roomName = controller.room.room.name;
+  const nameOf = (id: number) =>
+    controller.room.zones.find((zone) => zone.id === id)?.name || `Zone ${id}`;
+  const zoneName = shared ? "Every zone" : nameOf(zoneId);
+  const unit = unitName(granularity, selectedColumn).toLowerCase();
+  const lights = growDayAt(configuredLightsOn ?? null, configuredLightsOff ?? null, Date.now());
+  const nextLightsOn = lightsOnText(lights ? new Date(lights.end).toISOString() : null);
+  const days = scheduleDays(controller);
+  const canArm =
+    !busy && !dirty && !errors.length && !!document?.capabilities.controller_supported && connected;
+  const ask = (what: "activate" | "disarm") => {
+    setError("");
+    setReview(what);
+  };
+  const disarm = (
+    <Button
+      variant="on-band"
+      disabled={busy || document?.status === "disarming" || !connected}
+      onClick={() => ask("disarm")}
+    >
+      Disarm
+    </Button>
+  );
   return (
-    <div className="schedule-page">
-      <TargetsBanner
-        controller={controller}
-        status={shown}
-        open={{ label: "Open Today’s targets", href: "#/strategy" }}
-        from="schedule"
-      />
-      <div className="schedule-intro">
-        <p>
-          Plan each zone’s targets by date. A schedule runs the room only from the first lights-on
-          after it’s armed. Until then the room runs on Today’s targets.
-        </p>
-        <div className="workspace-actions">
-          <Button variant="outline" onClick={exportPlan} disabled={!plan}>
-            <Download size={16} />
-            Export
-          </Button>
-          <Button
-            variant="outline"
-            disabled={disabled || !plan}
-            onClick={() => importRef.current?.click()}
-          >
-            <Upload size={16} />
-            Import
-          </Button>
-        </div>
-      </div>
-      <input
-        ref={importRef}
-        type="file"
-        accept="application/json,.json"
-        className="sr-only"
-        aria-label="Import strategy"
-        onChange={(e) => void importPlan(e.target.files?.[0])}
-      />
-      {error && (
-        <div className="workspace-message error" role="alert">
-          {error}
-          {dirty && (
-            <p>
-              Your local draft is retained. Export it before discarding changes and reloading the
-              stored strategy.
-            </p>
-          )}
-        </div>
-      )}
-      {notice && (
-        <div className="workspace-message" role="status">
-          {notice}
-        </div>
-      )}
-      {!plan || !document ? (
-        <section className="panel workspace-card">
-          <Empty
-            title={busy ? "Loading the strategy" : "Schedule needs the updated integration"}
-            detail="Install the current PHASE Control integration and controller to store and run irrigation strategies. You can explore the complete workflow in demo mode."
-            action={
-              <div className="workspace-actions">
-                <Button onClick={() => void load()} disabled={busy}>
-                  <RefreshCw size={16} />
-                  Retry
-                </Button>
-                <Button asChild variant="outline">
-                  <a href="#/setup">Installation & setup</a>
-                </Button>
-              </div>
-            }
-          />
-        </section>
-      ) : (
-        <>
-          <RecipeLibrary
-            key={`${controller.roomId}:${controller.demo ? "demo" : "live"}`}
-            roomId={controller.roomId}
-            roomName={controller.room.room.name}
-            demo={controller.demo}
-            plan={plan}
-            catalog={document.catalog}
-            activeZoneIds={activeZoneIds}
-            dirty={dirty}
-            canLoad={!disabled && !controller.room.strategy.engaged}
-            onDirtyChange={setLibraryDirty}
-            onLoad={(next) => {
-              if (disabled || controller.room.strategy.engaged)
-                throw new Error(
-                  "The strategy cannot load a saved one while it is active, armed, busy or disconnected.",
-                );
-              setPlan(next);
-              setPreview(null);
-              setError("");
-              setNotice(
-                "Saved strategy loaded into the local draft. Current zone start dates are retained. Review and save before arming.",
-              );
-            }}
-          />
-          <section className="panel workspace-card plan-toolbar">
+    <div className="page schedule-page">
+      <div className="schedule-top">
+        <PageHead title="Schedule">
+          Steer the whole grow from vegetative to generative, week by week. It only runs the room
+          once you arm it.
+        </PageHead>
+        {error && (
+          <div className="callout" data-tone="critical" role="alert">
+            <p>{error}</p>
+            {dirty && <p>Your changes are still here. Export them before you reload.</p>}
+          </div>
+        )}
+        {notice && (
+          <div className="callout" role="status">
+            {notice}
+          </div>
+        )}
+        {document && !document.capabilities.controller_supported && (
+          <div className="callout" data-tone="warning">
+            Update the PHASE Control app before you arm a schedule. Until then you can plan one and
+            check it here.
+          </div>
+        )}
+        {zoneMismatch && (
+          <div className="callout schedule-callout" data-tone="warning">
             <div>
-              <span className="eyebrow">Strategy status</span>
-              <strong className="plan-state">
-                <span className="plan-status-chip" data-status={status}>
-                  <i aria-hidden="true" />
-                  {STATUS_NAMES[status]}
-                </span>
-                {dirty ? <span className="plan-unsaved">Unsaved changes</span> : null}
-              </strong>
-              <p className="plan-meaning">
-                {scheduleMeaning(
-                  status,
-                  status === "armed" ? document.armed_after : document.disarm_after,
-                )}
-              </p>
-              <p className="muted small">
-                Revision {document.revision} ·{" "}
-                {controller.demo ? "Isolated sample strategy" : "Stored in Home Assistant"}
+              <h3>This room’s zones have changed</h3>
+              <p>
+                {editable
+                  ? "Bring the schedule into line and new zones start from their targets now, at both ends. Zones you’ve removed drop out, and the rest stay as they are."
+                  : "Disarm the schedule first. Then bring it into line with the room."}
               </p>
             </div>
-            <div className="workspace-actions">
-              <Button
-                variant="outline"
-                disabled={busy || dirty || !connected}
-                onClick={() => void load()}
-                title={
-                  dirty
-                    ? "Export or discard your local draft before reloading"
-                    : "Fetch the latest stored revision"
-                }
-              >
-                <RefreshCw size={16} />
-                Reload stored strategy
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setPlan(structuredClone(document.plan));
-                  setNotice("");
-                }}
-                disabled={!dirty || busy}
-              >
-                Discard draft
-              </Button>
-              <Button onClick={() => void previewPlan()} disabled={disabled || errors.length > 0}>
-                <Save size={16} />
-                {dirty ? "Review & save" : "Validate preview"}
-              </Button>
-              {document.status === "draft" ? (
-                <Button
-                  variant="outline"
-                  disabled={
-                    busy ||
-                    dirty ||
-                    errors.length > 0 ||
-                    !document.capabilities.controller_supported ||
-                    !connected
-                  }
-                  onClick={() => setReview("activate")}
-                >
-                  <Play size={16} />
-                  Arm strategy
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  disabled={busy || document.status === "disarming" || !connected}
-                  onClick={() => setReview("disarm")}
-                >
-                  <Pause size={16} />
-                  Disarm strategy
-                </Button>
-              )}
-            </div>
-          </section>
-          <section className="panel workspace-card schedule-explainer">
-            <h2>How the schedule and Today work together</h2>
-            <ol className="schedule-steps">
+            <Button variant="outline" size="sm" disabled={disabled} onClick={updateZonesFromSetup}>
+              Match the room’s zones
+            </Button>
+          </div>
+        )}
+        {plan && document && (
+          <section className="card schedule-state" aria-label="How a schedule runs">
+            <ol className="steps">
               {HOW_IT_WORKS.map((step) => {
-                const current = step.status.includes(status);
+                const current = step.status.includes(shown);
+                const held = current && shown === "error";
                 return (
-                  <li
-                    key={step.title}
-                    className={current ? "current" : undefined}
-                    aria-current={current ? "step" : undefined}
-                  >
-                    <strong>{step.title}</strong>
-                    <span>{step.text}</span>
+                  <li key={step.title} aria-current={current ? "step" : undefined}>
+                    <strong>{held ? "Held" : step.title}</strong>
+                    <p>{held ? HELD_NOTE : step.text}</p>
                   </li>
                 );
               })}
@@ -638,377 +560,226 @@ export function GrowPlanner({
               </ul>
             </details>
           </section>
-          {zoneMismatch && (
-            <div className="workspace-message">
-              <p>
-                Setup's active zones differ from this stored strategy. Export first if you need a
-                copy. Updating creates a local draft, preserves existing active schedules, removes
-                archived assignments and starts new zones from their current values at both
-                endpoints.
-              </p>
-              <Button variant="outline" disabled={disabled} onClick={updateZonesFromSetup}>
-                Update zones from setup
-              </Button>
-              {!editable && (
-                <p>Disarm and wait for draft status before updating zone assignments.</p>
-              )}
-            </div>
-          )}
-          {!document.capabilities.controller_supported && (
-            <div className="workspace-message">
-              Controller update required before activation. Strategies can still be drafted and
-              previewed.
-            </div>
-          )}
-          {!editable && (
-            <div className="workspace-message">
-              Disarm the schedule to edit it. One that hasn’t started yet stops at once. A running
-              or held one stops at the next lights-on.
-            </div>
-          )}
-          {!!errors.length && (
-            <details className="workspace-message error">
-              <summary>
-                {errors.length} item{errors.length === 1 ? "" : "s"} to resolve before saving
-              </summary>
-              <ul>
-                {errors.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <div className="workspace-tabs" role="tablist" aria-label="Schedule view">
-            <button
-              role="tab"
-              aria-selected={tab === "calendar"}
-              onClick={() => setTab("calendar")}
-            >
-              Schedule & curve
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === "profiles"}
-              onClick={() => setTab("profiles")}
-            >
-              Endpoint profiles
-            </button>
-          </div>
-          {tab === "calendar" && (
-            <>
-              <section className="panel workspace-card">
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>Whole-grow overview</h2>
-                    <p className="muted">
-                      Each row is a zone. Type a balance (0-100% generative) into a week or day.
-                      Enter applies, Esc cancels, arrows move.
-                    </p>
-                  </div>
-                  <div className="segmented" role="group" aria-label="Show the grow in">
-                    <button
-                      type="button"
-                      aria-pressed={granularity === "week"}
-                      onClick={() => setGranularity("week")}
-                    >
-                      Weeks
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={granularity === "day"}
-                      onClick={() => setGranularity("day")}
-                    >
-                      Days
-                    </button>
-                  </div>
-                </div>
-                <div
-                  className="plan-calendar-scroll"
-                  tabIndex={0}
-                  role="region"
-                  aria-label="Grow schedule"
-                >
-                  <div
-                    className="plan-calendar"
-                    ref={gridRef}
-                    style={{
-                      gridTemplateColumns:
-                        "150px repeat(" +
-                        columns +
-                        ", minmax(" +
-                        (granularity === "week" ? 76 : 45) +
-                        "px, 1fr))",
-                    }}
-                  >
-                    <div className="calendar-label">Zone / grow age</div>
-                    {Array.from({ length: columns }, (_, i) => (
-                      <div key={i} className="calendar-heading">
-                        {granularity === "week" ? "Week " + (i + 1) : "D" + (i + 1)}
-                      </div>
-                    ))}
-                    {plan.zones.map((z, row) => {
-                      const name =
-                        controller.room.zones.find((x) => x.id === z.zone_id)?.name ||
-                        "Zone " + z.zone_id;
-                      return (
-                        <div className="calendar-row" key={z.zone_id}>
-                          <button className="calendar-label" onClick={() => setZone(z.zone_id)}>
-                            {name}
-                            <small>{z.start_date}</small>
-                          </button>
-                          {Array.from({ length: columns }, (_, i) => {
-                            const { start: d, end } = columnRange(granularity, i);
-                            const { block: b, mixed } = rangeBlock(z, d, end);
-                            const selected =
-                              z.zone_id === zoneId &&
-                              day >= d &&
-                              day < d + (granularity === "week" ? 7 : 1);
-                            const editing = cell?.zone === z.zone_id && cell.col === i;
-                            const invalid = editing && !!cellError;
-                            return (
-                              <label
-                                key={i}
-                                className={
-                                  "calendar-cell" +
-                                  (selected ? " selected" : "") +
-                                  (editing ? " editing" : "") +
-                                  (invalid ? " invalid" : "")
-                                }
-                                style={{ "--bias": String(b?.bias ?? 0) } as React.CSSProperties}
-                              >
-                                <input
-                                  data-cell={row + ":" + i}
-                                  aria-label={
-                                    name +
-                                    ", " +
-                                    (granularity === "week" ? "week " + (i + 1) : "day " + d) +
-                                    ", steering balance percent generative"
-                                  }
-                                  aria-invalid={invalid || undefined}
-                                  aria-describedby={invalid ? "plan-cell-message" : undefined}
-                                  inputMode="numeric"
-                                  autoComplete="off"
-                                  readOnly={disabled}
-                                  placeholder={mixed ? "Mixed" : "-"}
-                                  value={editing ? cell.text : mixed || !b ? "" : b.bias + "%"}
-                                  onFocus={(e) => {
-                                    setZone(z.zone_id);
-                                    setDay(d);
-                                    e.currentTarget.select();
-                                  }}
-                                  // A click after focus would drop the selection that lets typing replace the value.
-                                  onClick={(e) => !editing && e.currentTarget.select()}
-                                  onChange={(e) => {
-                                    setCell({ zone: z.zone_id, col: i, text: e.target.value });
-                                    setRejected("");
-                                  }}
-                                  onKeyDown={(e) => cellKey(e, row, i)}
-                                  onBlur={leaveCell}
-                                />
-                                <small>{b ? "G" : "None"}</small>
-                              </label>
-                            );
-                          })}
-                        </div>
+        )}
+      </div>
+      <input
+        ref={importRef}
+        type="file"
+        accept="application/json,.json"
+        className="sr-only"
+        aria-label="Import strategy"
+        tabIndex={-1}
+        onChange={(e) => void importPlan(e.target.files?.[0])}
+      />
+      {!plan || !document ? (
+        <section className="card">
+          <Empty
+            title={busy ? "Loading the schedule" : "The schedule isn’t available"}
+            detail={
+              busy
+                ? "It’s read from Home Assistant."
+                : "It needs the current PHASE Control integration and app. Update both, then try again."
+            }
+            action={
+              busy ? undefined : (
+                <Button onClick={() => void load()}>
+                  <RefreshCw aria-hidden="true" /> Try again
+                </Button>
+              )
+            }
+          />
+        </section>
+      ) : (
+        <>
+          <section className="sec" aria-labelledby="grow-title">
+            <div className="sec-head">
+              <h2 id="grow-title">{growStory(roomName, plan)}</h2>
+              <div className="btn-row">
+                <RecipeLibrary
+                  key={`${controller.roomId}:${controller.demo ? "demo" : "live"}`}
+                  roomId={controller.roomId}
+                  roomName={roomName}
+                  demo={controller.demo}
+                  plan={plan}
+                  catalog={document.catalog}
+                  activeZoneIds={activeZoneIds}
+                  dirty={dirty}
+                  canLoad={!disabled && !controller.room.strategy.engaged}
+                  onDirtyChange={setLibraryDirty}
+                  onLoad={(next) => {
+                    if (disabled || controller.room.strategy.engaged)
+                      throw new Error(
+                        "Disarm the schedule and connect to Home Assistant before loading a saved one.",
                       );
-                    })}
-                  </div>
-                </div>
-                <p className="plan-balance-key">
-                  <span>Vegetative</span>
-                  <i aria-hidden="true" />
-                  <span>Generative</span>
-                  <span className="muted">· a cell’s number is how generative it runs</span>
-                </p>
-                <p id="plan-cell-message" className="plan-cell-message" aria-live="polite">
-                  {cellError || rejected}
-                </p>
-                {zonePlan && selectedColumn < columns && (
-                  <PlanCellContext
-                    zone={zonePlan}
-                    name={selectedZone?.name || "Zone " + zoneId}
-                    live={selectedZone}
-                    livePlants={selectedZone ? zonePlants(controller, selectedZone.id) : null}
-                    profile={profile}
-                    limits={limits}
-                    granularity={granularity}
-                    column={selectedColumn}
-                    columns={columns}
-                    typed={typed}
-                    readOnly={disabled}
-                  />
-                )}
-              </section>
-              <section className="panel workspace-card">
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>
-                      {selectedZone?.name || "Zone " + zoneId} ·{" "}
-                      {granularity === "week" ? "days " + firstDay + "-" + lastDay : "day " + day}
-                    </h2>
-                    <p className="muted">
-                      {zonePlan ? dateForDay(zonePlan.start_date, firstDay) : ""} ·{" "}
-                      {profile?.name || "Choose a profile"}
-                    </p>
-                  </div>
-                  <div className="workspace-actions">
-                    <Label htmlFor="preview-grow-day">Preview day</Label>
-                    <Input
-                      id="preview-grow-day"
-                      type="number"
-                      min={1}
-                      max={366}
-                      value={day}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        if (Number.isInteger(n) && n >= 1 && n <= 366) setDay(n);
-                      }}
-                      className="short-input"
-                    />
-                  </div>
-                </div>
-                <div className="workspace-form-grid">
-                  <div>
-                    <Label htmlFor="zone-start-date">Zone grow start date</Label>
-                    <Input
-                      id="zone-start-date"
-                      type="date"
-                      disabled={disabled}
-                      value={zonePlan?.start_date || ""}
-                      onChange={(e) =>
-                        setPlan({
-                          ...plan,
-                          zones: plan.zones.map((z) =>
-                            edits(z.zone_id) ? { ...z, start_date: e.target.value } : z,
-                          ),
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="block-profile">Endpoint profile</Label>
-                    <select
-                      id="block-profile"
-                      value={profile?.id || ""}
-                      disabled={disabled}
-                      onChange={(e) => updateBlock({ profile_id: e.target.value })}
-                    >
-                      {plan.profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="steering-control">
-                  <div className="workspace-section-heading">
-                    <Label htmlFor="steering-balance">Steering balance</Label>
-                    <strong>{currentBlock?.bias ?? 50}% generative</strong>
-                  </div>
-                  <input
-                    id="steering-balance"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={currentBlock?.bias ?? 50}
-                    disabled={disabled}
-                    onChange={(e) => updateBlock({ bias: Number(e.target.value) })}
-                  />
-                  <div className="range-labels">
-                    <span>Vegetative endpoint</span>
-                    <span>Generative endpoint</span>
-                  </div>
-                </div>
-                {(configuredLightsOn == null || configuredLightsOff == null) && (
-                  <p className="workspace-message">
-                    Light schedule unavailable. This illustration assumes{" "}
-                    {configuredLightsOn == null
-                      ? "00:00 lights-on"
-                      : "the configured lights-on time"}{" "}
-                    and{" "}
-                    {configuredLightsOff == null
-                      ? "12:00 lights-off"
-                      : "the configured lights-off time"}
-                    . Supply readable room light hours before relying on these planning windows.
-                  </p>
-                )}
-                <PlanningCurve
-                  parameters={params}
-                  lightsOn={lightsOn}
-                  lightsOff={lightsOff}
-                  onChange={disabled ? undefined : curveEdit}
+                    setPlan(next);
+                    setPreview(null);
+                    setError("");
+                    setNotice(
+                      "It’s in your draft, on this room’s start dates. Save it before arming.",
+                    );
+                  }}
                 />
-                <p className="muted small">
-                  The curve is a setpoint planning model. Actual moisture, EC and shot timing depend
-                  on sensor feedback. Editing a curve target updates both endpoints of this profile.
-                </p>
-              </section>
-              <section className="panel workspace-card">
-                <div className="workspace-section-heading">
-                  <div>
-                    <h2>Zone schedule blocks</h2>
-                    <p className="muted">
-                      Exact inclusive grow-day ranges. Editing a day or week splits its block
-                      without changing neighbouring days.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={() => {
-                      if (!zonePlan || !profile) return;
-                      const start = Math.max(0, ...zonePlan.schedule.map((b) => b.end_day)) + 1;
-                      if (start <= 366) {
-                        setDay(start);
-                        setPlan({
-                          ...plan,
-                          zones: plan.zones.map((z) =>
-                            edits(z.zone_id)
-                              ? {
-                                  ...z,
-                                  schedule: [
-                                    ...base(z).schedule,
-                                    {
-                                      start_day: start,
-                                      end_day: Math.min(start + 6, 366),
-                                      profile_id: profile.id,
-                                      bias: 50,
-                                    },
-                                  ],
-                                }
-                              : z,
-                          ),
-                        });
-                      }
-                    }}
-                  >
-                    <Plus size={16} />
-                    Add week
-                  </Button>
-                </div>
-                <div className="schedule-blocks" ref={blocks.ref} style={blocks.style}>
-                  {zonePlan?.schedule.map((block, i) => (
+                <Button variant="outline" size="sm" onClick={exportPlan}>
+                  <Download aria-hidden="true" /> Export
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => importRef.current?.click()}
+                >
+                  <Upload aria-hidden="true" /> Import
+                </Button>
+              </div>
+              <p>
+                How generative each zone runs, from 0 to 100%.{" "}
+                {editable
+                  ? "Type over any number to change it. Enter sets it, Esc puts it back and the arrow keys move."
+                  : "Disarm the schedule to change it."}
+                {shared ? " One valve waters every zone, so they share one schedule." : ""}
+              </p>
+            </div>
+            <div className="card">
+              <div className="grow-top">
+                <ul className="legend" aria-label="Key">
+                  <li>
+                    <i data-key="done" aria-hidden="true" /> Done
+                  </li>
+                  <li>
+                    <i data-key="now" aria-hidden="true" />{" "}
+                    {granularity === "week" ? "This week" : "Today"}
+                  </li>
+                  <li>
+                    <i data-key="ahead" aria-hidden="true" /> To come
+                  </li>
+                </ul>
+                <div className="segmented sm" role="group" aria-label="Show the grow in">
+                  {(["week", "day"] as const).map((item) => (
                     <button
-                      key={i}
-                      className={day >= block.start_day && day <= block.end_day ? "selected" : ""}
-                      onClick={() => setDay(block.start_day)}
+                      key={item}
+                      type="button"
+                      aria-pressed={granularity === item}
+                      onClick={() => setGranularity(item)}
                     >
-                      <strong>
-                        Days {block.start_day}-{block.end_day}
-                      </strong>
-                      <span>
-                        {plan.profiles.find((p) => p.id === block.profile_id)?.name} · {block.bias}%
-                        G
-                      </span>
+                      {item === "week" ? "Weeks" : "Days"}
                     </button>
                   ))}
                 </div>
-              </section>
-            </>
+              </div>
+              <GrowGrid
+                plan={plan}
+                nameOf={nameOf}
+                granularity={granularity}
+                columns={columns}
+                zoneId={zoneId}
+                day={day}
+                cell={cell}
+                typed={typed}
+                invalid={!!cellError}
+                readOnly={disabled}
+                gridRef={gridRef}
+                onZone={setZone}
+                onSelect={(id, first) => {
+                  setZone(id);
+                  setDay(first);
+                }}
+                onType={(draft) => {
+                  setCell(draft);
+                  setRejected("");
+                }}
+                onKey={cellKey}
+                onLeave={leaveCell}
+              />
+              <p id="plan-cell-message" className="plan-cell-message" aria-live="polite">
+                {cellError || rejected}
+              </p>
+              <div className="grow-foot">
+                <p className="source">
+                  {dirty
+                    ? "Source: your draft, not saved yet."
+                    : `Source: this schedule as last saved${controller.demo ? " in the demo" : " in Home Assistant"}, revision ${document.revision}.`}{" "}
+                  {!dirty && (
+                    <button
+                      type="button"
+                      className="source-link"
+                      disabled={busy || !connected}
+                      onClick={() => void load()}
+                    >
+                      Reload
+                    </button>
+                  )}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled || !zonePlan || !profile || lastScheduled >= 366}
+                  onClick={addWeek}
+                >
+                  <Plus aria-hidden="true" /> Add a week
+                </Button>
+              </div>
+            </div>
+          </section>
+          {errors.length > 0 && (
+            <div className="callout" data-tone="critical" role="alert">
+              <h3>
+                {errors.length === 1
+                  ? "One thing to sort out before it can be saved"
+                  : `${errors.length} things to sort out before it can be saved`}
+              </h3>
+              <ul className="schedule-errors">
+                {errors.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           )}
-          {tab === "profiles" && (
+          {zonePlan && selectedColumn < columns && (
+            <ScheduleWeek
+              zone={zonePlan}
+              name={zoneName}
+              live={shared ? undefined : selectedZone}
+              livePlants={selectedZone ? zonePlants(controller, selectedZone.id) : null}
+              profile={profile}
+              profiles={plan.profiles}
+              limits={limits}
+              granularity={granularity}
+              column={selectedColumn}
+              typed={typed}
+              readOnly={disabled}
+              editing={editing}
+              onBalance={(bias) => updateBlock({ bias })}
+              onStart={(date) =>
+                setPlan({
+                  ...plan,
+                  zones: plan.zones.map((z) => (edits(z.zone_id) ? { ...z, start_date: date } : z)),
+                })
+              }
+              onProfile={(id) => updateBlock({ profile_id: id })}
+              onEditing={() => setEditing(!editing)}
+            />
+          )}
+          {editing && profile && (
+            <EndpointEditor
+              profile={profile}
+              limits={limits}
+              zoneName={selectedZone?.name}
+              readOnly={disabled}
+              suggestion={
+                capacitySuggestion ? { says: capacitySuggestion, draft: capacityDraft } : null
+              }
+              onRename={(name) =>
+                setPlan({
+                  ...plan,
+                  profiles: plan.profiles.map((p) => (p.id === profile.id ? { ...p, name } : p)),
+                })
+              }
+              onDuplicate={duplicateProfile}
+              onEdit={editProfile}
+              onBoth={curveEdit}
+            />
+          )}
+          {editing && (
             <SensorContextCard
               context={sensor}
               lines={referenceLines({
@@ -1016,149 +787,105 @@ export function GrowPlanner({
                 typicalDailyPeak: sensor.vwc.stats?.typicalDailyPeak ?? null,
                 learnedPeak,
               })}
-              subtitle={`targets blended for grow day ${day} (${currentBlock?.bias ?? 50}% generative) drawn over what the probes read`}
+              subtitle={`The targets for ${unit} over what the probes read`}
               disabledNote="Recorded history loads while Home Assistant is connected."
             />
           )}
-          {tab === "profiles" && (
-            <section className="panel workspace-card">
-              <div className="workspace-section-heading">
-                <div>
-                  <h2>Vegetative and generative endpoints</h2>
-                  <p className="muted">
-                    The slider blends between these values. Set appropriate targets for your
-                    substrate, cultivar and grow stage.
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  disabled={disabled || !profile}
-                  onClick={() => {
-                    if (!profile) return;
-                    const id = "profile-" + Date.now().toString(36);
-                    const copy = { ...structuredClone(profile), id, name: profile.name + " copy" };
-                    setPlan({
-                      ...plan,
-                      profiles: [...plan.profiles, copy],
-                      zones: plan.zones.map((z) =>
-                        edits(z.zone_id)
-                          ? {
-                              ...z,
-                              schedule: replaceRange(base(z).schedule, {
-                                start_day: firstDay,
-                                end_day: lastDay,
-                                bias: 50,
-                                profile_id: id,
-                              }),
-                            }
-                          : z,
-                      ),
-                    });
-                  }}
-                >
-                  <Copy size={16} />
-                  Duplicate profile
-                </Button>
-              </div>
-              <div className="workspace-form-grid">
-                <div>
-                  <Label htmlFor="profile-zone">Zone limits</Label>
-                  <select
-                    id="profile-zone"
-                    value={zoneId}
-                    onChange={(e) => setZone(Number(e.target.value))}
+          <section className="card schedule-day" aria-label="Setpoint planning preview">
+            {(configuredLightsOn == null || configuredLightsOff == null) && (
+              <p className="callout" data-tone="warning">
+                This room’s lights aren’t set, so the day is drawn with them
+                {configuredLightsOn == null ? " coming on at midnight" : ""}
+                {configuredLightsOn == null && configuredLightsOff == null ? " and" : ""}
+                {configuredLightsOff == null ? " going off at midday" : ""}. Set the light hours on
+                Today to see its real windows.
+              </p>
+            )}
+            <PlanningCurve
+              name={`${granularity === "week" ? "In" : "On"} ${unit}, ${shared ? "every zone" : zoneName}`}
+              description={
+                disabled
+                  ? "The day its targets make."
+                  : "Drag a ring to set that target at both ends. Nothing changes until you save it."
+              }
+              parameters={params}
+              lightsOn={lightsOn}
+              lightsOff={lightsOff}
+              onChange={disabled ? undefined : curveEdit}
+            />
+            <p className="source">
+              Source: this schedule’s targets. A plan, not a forecast. The controller waters by what
+              the probes read.
+            </p>
+          </section>
+          {dirty ? (
+            <DraftBand
+              title={errors.length ? "Sort out what’s marked before you save" : "Not saved yet"}
+              actions={
+                <>
+                  <Button
+                    variant="on-band"
+                    disabled={busy}
+                    onClick={() => {
+                      setPlan(structuredClone(document.plan));
+                      setNotice("");
+                    }}
                   >
-                    {plan.zones.map((z) => (
-                      <option key={z.zone_id} value={z.zone_id}>
-                        {controller.room.zones.find((x) => x.id === z.zone_id)?.name ||
-                          "Zone " + z.zone_id}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="profile-name">Profile name</Label>
-                  <Input
-                    id="profile-name"
-                    value={profile?.name || ""}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      setPlan({
-                        ...plan,
-                        profiles: plan.profiles.map((p) =>
-                          p.id === profile?.id ? { ...p, name: e.target.value } : p,
-                        ),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <ScaleLegend />
-              <div className="profile-grid profile-heading">
-                <strong>Parameter</strong>
-                <strong>Vegetative</strong>
-                <strong>Generative</strong>
-              </div>
-              {Object.entries(limits).map(([key, limit]) => (
-                <div className="profile-grid" key={key}>
-                  <div>
-                    <strong>
-                      {parameterLabels[key] || key.replaceAll("_", " ")}
-                      <ScaleMarkFor param={key} />
-                    </strong>
-                    <p className="muted small">
-                      {parameterHelp[key] || "Configured controller parameter."}
-                    </p>
-                    <small className="muted">
-                      {limit.min}-{limit.max} {limit.unit}
-                    </small>
-                    {key === "field_capacity" && capacitySuggestion && (
-                      <FieldSuggestionLine
-                        suggestion={capacitySuggestion}
-                        zoneName={selectedZone?.name}
-                        draftValue={capacityDraft}
-                        unit={limit.unit}
-                        action="for both endpoints"
-                        disabled={
-                          disabled ||
-                          (profile?.vegetative[key] === capacityDraft &&
-                            profile?.generative[key] === capacityDraft)
-                        }
-                        onUse={(value) => curveEdit(key, value)}
-                      />
-                    )}
-                  </div>
-                  {(["vegetative", "generative"] as const).map((side) => (
-                    <div key={side}>
-                      <Label className="sr-only" htmlFor={side + "-" + key}>
-                        {side + " " + (parameterLabels[key] || key)}
-                      </Label>
-                      <Input
-                        id={side + "-" + key}
-                        type="number"
-                        min={limit.min}
-                        max={limit.max}
-                        step={limit.step || "any"}
-                        disabled={disabled}
-                        value={Number.isFinite(profile?.[side][key]) ? profile![side][key] : ""}
-                        onChange={(e) =>
-                          editProfile(
-                            side,
-                            key,
-                            e.target.value === "" ? NaN : Number(e.target.value),
-                          )
-                        }
-                      />
-                      <small className="muted">{limit.unit}</small>
-                    </div>
-                  ))}
-                </div>
-              ))}
-              <div className="workspace-message">
-                New live profiles start from current setpoints at both ends. Changing pot size does
-                not choose crop targets. Demo endpoints are illustrative.
-              </div>
-            </section>
+                    Discard
+                  </Button>
+                  <Button
+                    variant="light"
+                    disabled={disabled || errors.length > 0}
+                    onClick={() => void previewPlan()}
+                  >
+                    Save
+                  </Button>
+                </>
+              }
+            >
+              Saving keeps the schedule. It changes nothing in the room until you arm it.
+            </DraftBand>
+          ) : (
+            <DraftBand
+              standing
+              label="Schedule status"
+              title={
+                shown === "active"
+                  ? `The schedule is running${days ? `, ${days}` : ""}`
+                  : shown === "armed"
+                    ? "This schedule is armed"
+                    : shown === "disarming"
+                      ? "This schedule is disarming"
+                      : shown === "error"
+                        ? "The schedule is holding its zones"
+                        : "This schedule isn’t armed"
+              }
+              actions={
+                document.status === "draft" ? (
+                  <>
+                    <Button
+                      variant="on-band"
+                      disabled={disabled || errors.length > 0}
+                      onClick={() => void previewPlan()}
+                    >
+                      Check it first
+                    </Button>
+                    <Button variant="light" disabled={!canArm} onClick={() => ask("activate")}>
+                      Arm schedule
+                    </Button>
+                  </>
+                ) : (
+                  disarm
+                )
+              }
+            >
+              {document.status === "draft"
+                ? `Arm it and it takes over from Today’s targets ${nextLightsOn}.`
+                : scheduleMeaning(
+                    shown,
+                    shown === "armed" ? document.armed_after : document.disarm_after,
+                  )}
+            </DraftBand>
           )}
         </>
       )}
@@ -1171,82 +898,99 @@ export function GrowPlanner({
         <DialogContent className="plan-review-dialog">
           <DialogHeader>
             <DialogTitle>
-              {review === "save"
-                ? "Review strategy"
-                : review === "activate"
-                  ? "Arm this strategy?"
-                  : "Disarm this strategy?"}
+              {review === "activate"
+                ? "Arm this schedule?"
+                : review === "disarm"
+                  ? "Disarm this schedule?"
+                  : dirty
+                    ? "Save this schedule?"
+                    : `How it would run${zonePlan ? ` on ${longDate(dateForDay(zonePlan.start_date, day))}` : ""}`}
             </DialogTitle>
             <DialogDescription>
-              {controller.room.room.name} only.{" "}
-              {review === "save"
-                ? "Saving stores a draft and does not change active irrigation."
-                : review === "activate"
-                  ? `It takes over from Today’s targets at the next lights-on, ${TAKES_OVER_ONCE}. Without them it waits, and tries again each minute. Arming never switches watering on.`
-                  : document?.active.zones.length || document?.status === "error"
-                    ? "It carries on as it is until the next lights-on. From then the room runs on the targets set on Today."
-                    : "It hasn’t started, so it stops at once and the room carries on with the targets set on Today."}
+              {review === "activate"
+                ? `In ${roomName} it takes over from Today’s targets ${nextLightsOn}, ${TAKES_OVER_ONCE}. Without them it waits, and tries again each minute. Arming never switches watering on.`
+                : review === "disarm"
+                  ? document?.active.zones.length || document?.status === "error"
+                    ? `${roomName} carries on as it is until the next lights-on. From then it runs on the targets set on Today.`
+                    : `It hasn’t started, so it stops at once and ${roomName} carries on with the targets set on Today.`
+                  : `${roomName} only. ${dirty ? "Saving changes nothing in the room until you arm it." : "Nothing changes by looking."}`}
             </DialogDescription>
           </DialogHeader>
           {review === "save" && (
             <>
-              <p>
-                {plan?.zones.length} zone plans · {plan?.profiles.length} endpoint profiles ·
-                revision {document?.revision}
-              </p>
-              <div className="plan-review-zones">
+              <ul className="rows plan-review-zones">
                 {preview?.preview?.zones.map((z) => (
-                  <div className="workspace-message" key={z.zone_id}>
+                  <li key={z.zone_id}>
                     <strong>
-                      Zone {z.zone_id} · grow day {z.day} ·{" "}
-                      {z.bias === null || z.bias === undefined ? "no balance" : `${z.bias}% G`}
+                      {nameOf(z.zone_id)}
+                      <small>Day {z.day}</small>
                     </strong>
                     {z.errors?.length ? (
-                      <p>{z.errors.join(" ")}</p>
+                      <p className="field-error">{z.errors.join(" ")}</p>
                     ) : (
-                      <p>
-                        Peak target {number(z.parameters.p1_target_vwc ?? null)}% · Maintenance
-                        trigger {number(z.parameters.p2_vwc_threshold ?? null)}% · P2 EC target{" "}
-                        {number(z.parameters.ec_target_p2 ?? null)} mS/cm
-                      </p>
+                      <dl className="spec">
+                        <dt>Balance</dt>
+                        <dd>
+                          {z.bias === null || z.bias === undefined
+                            ? "None set"
+                            : `${z.bias}% generative`}
+                        </dd>
+                        <dt>Peak target</dt>
+                        <dd>{number(z.parameters.p1_target_vwc ?? null)}%</dd>
+                        <dt>Maintenance trigger</dt>
+                        <dd>{number(z.parameters.p2_vwc_threshold ?? null)}%</dd>
+                        <dt>P2 EC target</dt>
+                        <dd>{number(z.parameters.ec_target_p2 ?? null)} mS/cm</dd>
+                        {z.hydraulics && (
+                          <>
+                            <dt>First shot</dt>
+                            <dd>
+                              {number(z.hydraulics.shots.p1_initial_shot_size?.volume_l ?? null)} L
+                              over{" "}
+                              {number(
+                                z.hydraulics.shots.p1_initial_shot_size?.capped_duration_s ?? null,
+                                0,
+                              )}{" "}
+                              s
+                            </dd>
+                          </>
+                        )}
+                      </dl>
                     )}
-                    {z.hydraulics && (
-                      <p>
-                        First shot:{" "}
-                        {number(z.hydraulics.shots.p1_initial_shot_size?.volume_l ?? null)} L ·{" "}
-                        {number(
-                          z.hydraulics.shots.p1_initial_shot_size?.capped_duration_s ?? null,
-                          0,
-                        )}{" "}
-                        s after cap
-                      </p>
-                    )}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <p className="source">
+                {plan?.zones.length} zones, {plan?.profiles.length} endpoint{" "}
+                {plan?.profiles.length === 1 ? "profile" : "profiles"}, revision{" "}
+                {document?.revision}.
+              </p>
             </>
           )}
           {error && (
-            <p role="alert" className="error-text">
+            <p role="alert" className="field-error">
               {error}
             </p>
           )}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setReview(null)}>
-              Back to editing
+              {review === "save" && !dirty ? "Close" : "Cancel"}
             </Button>
-            <Button
-              disabled={busy || !connected || (review === "save" && errors.length > 0)}
-              onClick={() => void commit()}
-            >
-              {busy
-                ? "Working…"
-                : review === "save"
-                  ? "Save draft"
-                  : review === "activate"
-                    ? "Arm for next lights-on"
-                    : "Confirm disarm"}
-            </Button>
+            {(review !== "save" || dirty) && (
+              <Button
+                variant={review === "disarm" ? "destructive" : "default"}
+                disabled={busy || !connected || (review === "save" && errors.length > 0)}
+                onClick={() => void commit()}
+              >
+                {busy
+                  ? "Working…"
+                  : review === "save"
+                    ? "Save"
+                    : review === "activate"
+                      ? "Arm it"
+                      : "Disarm it"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,0 +1,225 @@
+/* The dark band: what the room is doing. In the dark theme it turns white. */
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 32px;
+  padding: 24px 32px;
+  border: 1px solid var(--band);
+  border-radius: 22px;
+  background: var(--band);
+  color: var(--band-text);
+}
+.band > * {
+  grid-column: 1 / -1;
+}
+.band h1,
+.band h2,
+.band strong {
+  color: var(--band-ink);
+}
+.band :focus-visible {
+  outline-color: var(--band-ink);
+}
+.band > .eyebrow {
+  grid-column: 1;
+  margin: 0;
+  color: var(--band-muted);
+}
+.band > h1 {
+  margin-top: 10px;
+  font-size: 38px;
+}
+.band-text {
+  max-width: 80ch;
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.band > .btn-row {
+  margin-top: 18px;
+}
+/* How the room runs, in small print: it changes a few times a grow. */
+.band-runs {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: 14px;
+  color: var(--band-muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.band-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.band-link:hover:not(:disabled) {
+  color: var(--band-ink);
+}
+.band-held {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--band-ink);
+}
+.band-held svg {
+  width: 17px;
+  height: 17px;
+  color: var(--band-warning);
+}
+.shot-bar {
+  width: min(100%, 340px);
+  height: 6px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--band-rule);
+}
+.shot-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--band-fill);
+}
+/* The choice behind Change. */
+.mode-options {
+  display: grid;
+  gap: 8px;
+}
+.mode-option {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted-foreground);
+  font-size: 14.5px;
+  line-height: 1.45;
+  text-align: left;
+}
+.mode-option:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.mode-option[aria-checked="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.mode-option:disabled:not([aria-checked="true"]) {
+  opacity: 0.55;
+}
+.mode-option strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 16px;
+}
+
+/* What needs a person: one callout a notice, its edge its tone. */
+.needs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+}
+.needs-row h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 4px;
+}
+.needs-row p {
+  max-width: 88ch;
+}
+.needs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+.needs-more {
+  align-self: flex-start;
+}
+
+/* The room's numbers. The reservoir's opens Feed: all of it is the button. */
+.stat {
+  position: relative;
+}
+.stat-note {
+  color: inherit;
+}
+.stat[data-held] .stat-note {
+  color: var(--destructive);
+  font-weight: 600;
+}
+.stat[data-soon] .stat-note {
+  color: var(--warning-ink);
+  font-weight: 600;
+}
+.stat .link-button {
+  min-height: 0;
+}
+.stat-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stat-cover {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+}
+.stat:has(.stat-cover:hover) dt {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.stat-cover:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (max-width: 767px) {
+  .band {
+    padding: 20px 22px;
+  }
+  .band > .eyebrow {
+    grid-column: 1 / -1;
+  }
+  .band > h1 {
+    margin-top: 8px;
+    font-size: 28px;
+  }
+  .band-text {
+    font-size: 16px;
+  }
+  .band-runs {
+    grid-column: 1 / -1;
+    order: 9;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 14px;
+    white-space: normal;
+  }
+  .needs-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .needs-actions {
+    justify-content: flex-start;
+  }
+}

@@ -21,8 +21,6 @@ export const stateText = (state: string, digits = 3): string => {
   return Number.isFinite(value) ? displayNumber(value, digits) : state;
 };
 
-export const sizingLabel = (key: SizingKey) =>
-  `${FIELDS[key].name} · ${FIELDS[key].unit} ${FIELDS[key].per}`;
 /** Review line: the value being saved. */
 export const reviewValue = (value: number, key: SizingKey): string =>
   `${displayNumber(value)} ${FIELDS[key].unit}`;
@@ -31,5 +29,7 @@ export function sizingError(value: number, key: SizingKey): string {
   const field = FIELDS[key],
     { min, max } = SIZING_BOUNDS[key];
   if (!Number.isFinite(value)) return `Enter the ${field.name.toLowerCase()} in ${field.unit}.`;
-  return value >= min && value <= max ? "" : `${field.name} must be from ${min} to ${max} ${field.unit}.`;
+  return value >= min && value <= max
+    ? ""
+    : `${field.name} must be from ${min} to ${max} ${field.unit}.`;
 }

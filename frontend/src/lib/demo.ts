@@ -1,4 +1,5 @@
 import {
+  growDay,
   setpointChanges,
   type LogbookEntry,
   type LogbookRequest,
@@ -11,7 +12,7 @@ import type { CounterSample, WaterRecordRequest } from "./water-use";
 import { addDays, daysBetween } from "./comparison";
 import { dateForDay, localDate } from "./grow-plan";
 import { numeric } from "./model";
-import { feedEntities, sampleFeed } from "./feed-demo";
+import { feedEntities, sampleFeed, shotOver } from "./feed-demo";
 import { levelPct, mappedNumbers, planOf } from "./feed";
 import { oneValve } from "./plumbing";
 
@@ -48,6 +49,110 @@ export function demoPhoneNotifications() {
     ],
   };
 }
+/** The demo's zones: 36 plants, each in 6 L of coco on one 4 L/h dripper, lit for 12 hours. */
+const PLANTS = 36,
+  POT_L = 6,
+  DRIPPER_LPH = 4,
+  PHOTOPERIOD = 12;
+/** Their shots, % of the pots: six ramp-up shots, each a little bigger, then maintenance shots. */
+const P1_FIRST = 1.5,
+  P1_ADDS = 0.25,
+  P1_SHOTS = 6,
+  P2_SHOT = 2.5;
+/** A day's moisture, trough to peak, and how much EC falls for each point of it. */
+const SWING = 9,
+  EC_PER_POINT = 0.075;
+/** How much later than the first zone's each zone's top-ups run, hours: they don't all dry alike. */
+const lagOf = (zone: number) => ((zone - 1) % 3) * 0.4;
+/** What a shot of so many seconds gives a zone, and how long one of so much of the pots runs. */
+const litresIn = (seconds: number) => (seconds * PLANTS * DRIPPER_LPH) / 3600;
+const secondsFor = (percent: number) => (percent / 100) * ((POT_L * 3600) / DRIPPER_LPH);
+
+interface DemoShot {
+  start: number;
+  end: number;
+  seconds: number;
+  /** As the controller's decision names it, and in the activity log. */
+  text: string;
+  words: string;
+}
+interface ZoneDay {
+  /** A time, by hours after the zone's own lights-on. */
+  at: (hour: number) => number;
+  phases: (readonly [hour: number, phase: string])[];
+  shots: DemoShot[];
+  /** When a ramp shot waits out a high EC, and from when the zone is disabled. */
+  hold: readonly [number, number] | null;
+  disabled: number;
+}
+/** One zone's grow-day, from the lights-on at `start`: a P0 dryback, a six-shot P1 ramp, P2 top-ups
+ * every 75 minutes and P3 from two hours before lights-off, each zone shifted like its probe so its
+ * shots land where its readings jump. One valve for every zone: one day for all of them, the first
+ * zone's, as the controller runs it. */
+function zoneDay(
+  prefix: string,
+  zone: number,
+  start: number,
+  photoperiod = PHOTOPERIOD,
+  shared = false,
+): ZoneDay {
+  const p3 = Math.max(4, photoperiod - 2);
+  const shift = seedOf(`sensor.crop_steering_${prefix}vwc_zone_${shared ? 1 : zone}`) * 180_000;
+  const at = (hour: number) => start + shift + hour * 3_600_000;
+  const hold = !shared && !prefix && zone === 2 ? ([2.5, 2.7] as const) : null;
+  const disabled = !shared && prefix && zone === 3 ? 6 : Infinity;
+  // Each grow-day's shots run a little longer or shorter than the day before's.
+  const drift = 1 + 0.12 * Math.sin(new Date(start).getDate() * 1.9 + (shared ? 1 : zone));
+  const shots: DemoShot[] = [];
+  const add = (hour: number, percent: number, text: string, words: string) => {
+    const seconds = Math.round(secondsFor(percent) * drift);
+    shots.push({ start: at(hour), end: at(hour) + seconds * 1000, seconds, text, words });
+  };
+  for (let shot = 0, hour = 1.5; shot < P1_SHOTS; shot++, hour += 1 / 3) {
+    if (hold && hour >= hold[0] && hour < hold[1]) hour = hold[1];
+    add(
+      hour,
+      P1_FIRST + shot * P1_ADDS,
+      `P1 P1 ramp shot ${shot + 1}/${P1_SHOTS} (demo)`,
+      "P1 ramp-up shot",
+    );
+  }
+  for (let hour = 4.75 + lagOf(shared ? 1 : zone); hour < Math.min(p3, disabled); hour += 1.25)
+    add(hour, P2_SHOT, "P2 P2 top-up (demo)", "P2 maintenance shot");
+  return {
+    at,
+    phases: [
+      [0.02, "P0"],
+      [1.5, "P1"],
+      [3.5, "P2"],
+      [p3, "P3"],
+    ],
+    shots,
+    hold,
+    disabled,
+  };
+}
+/** How long the shot of a valve that is on now has been running. */
+const RUNNING_MS = 65_000;
+/** The shots that have finished by `now`. With one running (`open`), none in the minute before it. */
+const finished = (shots: DemoShot[], now: number, open: boolean) =>
+  shots.filter((shot) => shot.end <= now - (open ? RUNNING_MS + 60_000 : 0));
+/** The phase a zone's day has reached. */
+const phaseOf = (day: ZoneDay, now: number) =>
+  [...day.phases].reverse().find(([hour]) => day.at(hour) <= now)?.[1] ?? "P3";
+/** What the controller says it fired, and what the activity log says of each phase as it begins. */
+const FIRED: Record<string, string> = {
+  P0: "P0 watchdog shot",
+  P1: "P1 ramp shot",
+  P2: "P2 top-up",
+  P3: "P3 hold shot",
+};
+const PHASE_MOVES: Record<string, string> = {
+  P0: "P3 → P0: lights on (demo).",
+  P1: "P0 → P1: morning dryback done (demo).",
+  P2: "P1 → P2: target VWC reached (demo).",
+  P3: "P2 → P3: drying back for the night (demo).",
+};
 export function createDemo(now = Date.now()): States {
   const states: States = {};
   const stamp = new Date(now - 18_000).toISOString();
@@ -180,7 +285,7 @@ export function createDemo(now = Date.now()): States {
         leak_hold: null,
         leak_warning: null,
         due: false,
-        next_round_l: 7.7,
+        next_round_l: 16.2,
         auto: true,
         armed: true,
         last: {
@@ -214,46 +319,58 @@ export function createDemo(now = Date.now()): States {
       max_ec_age_s: 6 * 3600,
     });
     put(`sensor.crop_steering_${prefix}app_status`, "safe_idle");
-    const fired = index ? [] : ["Z1 P1 ramp shot 3/6 (demo)"];
-    put(
-      `sensor.crop_steering_${prefix}current_decision`,
-      fired[0] ?? "Holding, all zones in band",
-      { fired, blocked: [] },
-    );
     put(`select.crop_steering_${prefix}steering_mode`, index ? "Generative" : "Vegetative", {
       options: ["Vegetative", "Generative"],
     });
     const events: LogEvent[] = [];
-    number(prefix, "dripper_flow_rate", 4, 0.5, 12, 0.5, "L/h");
-    number(prefix, "max_shot_duration", 120, 5, 3600, 1, "s");
+    const day = growDay(index ? 8 : 10, index ? 20 : 22, now)!;
+    const fired: string[] = [];
+    number(prefix, "dripper_flow_rate", DRIPPER_LPH, 0.5, 12, 0.5, "L/h");
+    number(prefix, "max_shot_duration", 240, 5, 3600, 1, "s");
     number(prefix, "pump_prime_time", 2, 0, 20, 0.5, "s");
     number(prefix, "main_line_lead_time", 1, 0, 10, 0.5, "s");
     number(prefix, "lights_on_hour", index ? 8 : 10, 0, 23, 1, "h");
     number(prefix, "lights_off_hour", index ? 20 : 22, 0, 23, 1, "h");
     for (let id = 1; id <= 3; id++) {
-      put(`switch.demo_${prefix}valve_${id}`, !index && id === 1 ? "on" : "off");
+      // What it reads, the phase it's in and what it's been given are its own day's, so far.
+      const peak = 56 + id * 2 + index * 3,
+        trigger = peak - 2.5;
+      const open = !index && id === 1; // its valve is on, part-way through a shot
+      const today = zoneDay(prefix, id, day.start),
+        yesterday = zoneDay(
+          prefix,
+          id,
+          growDay(index ? 8 : 10, index ? 20 : 22, day.start - 1)!.start,
+        );
+      const given = finished(today.shots, now, open);
+      const phase = phaseOf(today, now);
+      const swing = (shots: boolean) =>
+        SWING * (1 - dayShape((now - today.at(0)) / 3_600_000, PHOTOPERIOD, shots, lagOf(id)));
+      const reads = Math.round((peak - swing(true)) * 10) / 10,
+        ec = Math.round((2.5 + id * 0.2 + index * 0.3 + EC_PER_POINT * swing(false)) * 10) / 10;
+      put(`switch.demo_${prefix}valve_${id}`, open ? "on" : "off");
       put(
         `sensor.crop_steering_${prefix}zone_${id}_last_irrigation_app`,
-        new Date(now - (id * 12 + index * 20) * 60_000).toISOString(),
+        new Date((given.at(-1) ?? yesterday.shots.at(-1)!).end).toISOString(),
         { device_class: "timestamp" },
       );
       const key = `zone_${id}_`;
       const base = `sensor.crop_steering_${prefix}`;
-      put(`${base}vwc_zone_${id}`, 54 + id * 2 + index * 3, {
+      put(`${base}vwc_zone_${id}`, reads, {
         friendly_name: `${name} Zone ${id} VWC`,
         unit_of_measurement: "%",
       });
-      put(`${base}ec_zone_${id}`, (2.6 + id * 0.2 + index * 0.3).toFixed(1), {
+      put(`${base}ec_zone_${id}`, ec.toFixed(1), {
         friendly_name: `${name} Zone ${id} EC`,
         unit_of_measurement: "mS/cm",
       });
-      if (!index && id === 1) demoProbes(put, base, key, 54 + id * 2, 2.6 + id * 0.2);
-      put(`${base}${key}phase`, id === 1 ? "P1" : "P2");
+      if (!index && id === 1) demoProbes(put, base, key, reads, ec);
+      put(`${base}${key}phase`, phase);
       put(
         `${base}${key}status`,
         index && id === 3
           ? "Paused, zone disabled for inspection"
-          : !index && id === 1
+          : open
             ? "Demo irrigation pulse, valve on"
             : "Holding, within target band",
         // The controller always posts its zone status with a reason.
@@ -261,17 +378,20 @@ export function createDemo(now = Date.now()): States {
       );
       // What the controller publishes from crop_steering_engine.waiting_for, for the zone's phase,
       // and how pore EC sizes its shots (ec_sizing): the zone's steering mode's EC targets, below.
-      const ec = Number((2.6 + id * 0.2 + index * 0.3).toFixed(1)),
-        ecTarget = index ? 3.5 : 3;
-      put(`${base}${key}waiting_for_app`, id === 1 ? "P1" : "P2", {
+      const ecTarget = index ? 3.5 : 3;
+      put(`${base}${key}waiting_for_app`, phase, {
         at: new Date(now).toISOString(),
-        conditions: demoWaiting(id === 1 ? "P1" : "P2", {
-          vwc: 54 + id * 2 + index * 3,
+        conditions: demoWaiting(phase, {
+          vwc: reads,
           ec,
-          peak: 64 + index * 2,
-          trigger: 61 + index * 2,
+          peak,
+          trigger,
           ecTarget,
+          dryback: index ? 20 : 14,
+          shots: given.length,
+          sinceP0: (now - today.at(0)) / 60_000,
           toLightsOff: minutesUntil(now, index ? 20 : 22),
+          toLightsOn: minutesUntil(now, index ? 8 : 10),
         }),
         ec_sizing: {
           ec,
@@ -279,10 +399,12 @@ export function createDemo(now = Date.now()): States {
           P2: { target: ecTarget, scale: demoEcScale(ec, ecTarget) },
         },
       });
-      put(`${base}${key}daily_water_app`, (4.4 + id * 0.9 + index).toFixed(1), {
-        unit_of_measurement: "L",
-      });
-      put(`${base}${key}irrigation_count_app`, 5 + id + index);
+      put(
+        `${base}${key}daily_water_app`,
+        given.reduce((total, shot) => total + litresIn(shot.seconds), 0).toFixed(1),
+        { unit_of_measurement: "L" },
+      );
+      put(`${base}${key}irrigation_count_app`, given.length);
       put(`switch.crop_steering_${prefix}${key}enabled`, index && id === 3 ? "off" : "on");
       put(`switch.crop_steering_${prefix}${key}manual_override`, "off");
       put(
@@ -293,28 +415,28 @@ export function createDemo(now = Date.now()): States {
       put(`select.crop_steering_${prefix}${key}set_phase`, "Keep", {
         options: ["Keep", "P0", "P1", "P2", "P3"],
       });
-      number(prefix, `${key}p0_maximum_wait_time`, 60, 5, 240, 1, "min");
+      number(prefix, `${key}p0_maximum_wait_time`, 90, 5, 240, 1, "min");
       number(prefix, `${key}p0_dryback_drop_percent`, 3, 1, 40, 0.5, "%");
-      number(prefix, `${key}generative_dryback_target`, 14, 2, 60, 0.5, "% below peak");
-      number(prefix, `${key}p1_target_vwc`, 64 + index * 2, 20, 100, 0.5, "%");
-      number(prefix, `${key}p2_vwc_threshold`, 61 + index * 2, 10, 100, 0.5, "%");
-      number(prefix, `${key}p1_initial_shot_size`, 6, 0.5, 20, 0.5, "%");
-      number(prefix, `${key}p1_shot_size_increment`, 0.5, 0.05, 10, 0.05, "%");
-      number(prefix, `${key}p1_maximum_shots`, 6, 1, 30, 1);
+      number(prefix, `${key}generative_dryback_target`, 20, 2, 60, 0.5, "% below peak");
+      number(prefix, `${key}p1_target_vwc`, peak, 20, 100, 0.5, "%");
+      number(prefix, `${key}p2_vwc_threshold`, trigger, 10, 100, 0.5, "%");
+      number(prefix, `${key}p1_initial_shot_size`, P1_FIRST, 0.5, 20, 0.5, "%");
+      number(prefix, `${key}p1_shot_size_increment`, P1_ADDS, 0.05, 10, 0.05, "%");
+      number(prefix, `${key}p1_maximum_shots`, P1_SHOTS, 1, 30, 1);
       number(prefix, `${key}p1_minimum_shots`, 3, 1, 20, 1);
       number(prefix, `${key}p1_additional_runoff`, 0, 0, 25, 0.5, "%");
-      number(prefix, `${key}p1_time_between_shots`, 15, 5, 120, 1, "min");
-      number(prefix, `${key}p2_shot_size`, 4, 0.5, 20, 0.5, "%");
+      number(prefix, `${key}p1_time_between_shots`, 20, 5, 120, 1, "min");
+      number(prefix, `${key}p2_shot_size`, P2_SHOT, 0.5, 20, 0.5, "%");
       number(prefix, `${key}p2_time_between_shots`, 5, 0, 60, 1, "min");
-      number(prefix, `${key}vegetative_dryback_target`, 8, 1, 30, 0.5, "% below peak");
+      number(prefix, `${key}vegetative_dryback_target`, 14, 1, 30, 0.5, "% below peak");
       number(prefix, `${key}p3_emergency_vwc_threshold`, 35, 10, 65, 0.5, "%");
-      number(prefix, `${key}max_daily_volume`, 40, 1, 200, 1, "L");
-      number(prefix, `${key}substrate_volume`, 6, 0.5, 50, 0.5, "L/plant");
-      number(prefix, `${key}plant_count`, 36, 1, 200, 1);
+      number(prefix, `${key}max_daily_volume`, 80, 1, 200, 1, "L");
+      number(prefix, `${key}substrate_volume`, POT_L, 0.5, 50, 0.5, "L/plant");
+      number(prefix, `${key}plant_count`, PLANTS, 1, 200, 1);
       number(prefix, key + "drippers_per_plant", 1, 1, 20, 1);
-      number(prefix, key + "p3_emergency_shot_size", 3, 0.5, 15, 0.5, "%");
+      number(prefix, key + "p3_emergency_shot_size", 1.5, 0.5, 15, 0.5, "%");
       number(prefix, key + "p3_time_between_shots", 10, 0, 60, 1, "min");
-      number(prefix, key + "field_capacity", 70, 40, 100, 1, "%");
+      number(prefix, key + "field_capacity", peak + 4, 40, 100, 1, "%");
       number(prefix, key + "maximum_ec", 9, 3, 20, 0.1, "mS/cm");
       number(prefix, key + "watchdog_hours", 3, 0, 12, 0.5, "h");
       const supervisor = index ? "off" : (["tracking", "learning", "frozen"][id - 1] ?? "off");
@@ -327,7 +449,7 @@ export function createDemo(now = Date.now()): States {
       );
       put(`${base}${key}auto_setpoints`, supervisor, {
         friendly_name: `${name} Zone ${id} auto setpoints`,
-        learned_peak: supervisor === "off" || supervisor === "learning" ? null : 58 + id * 2,
+        learned_peak: supervisor === "off" || supervisor === "learning" ? null : peak + 1,
         gain: supervisor === "off" ? null : 0.62,
         day_rate: supervisor === "off" ? null : 0.7,
         night_rate: supervisor === "off" ? null : 0.37,
@@ -335,16 +457,16 @@ export function createDemo(now = Date.now()): States {
           supervisor === "tracking" ? "plateau" : supervisor === "frozen" ? "suspect" : "pending",
         last_change:
           supervisor === "tracking"
-            ? "P1 target 66.0 → 64.0 % (demo)"
+            ? `P1 target ${(peak + 2).toFixed(1)} → ${peak.toFixed(1)} % (demo)`
             : supervisor === "frozen"
-              ? "P2 threshold 56.0 → 54.0 % (demo)"
+              ? `P2 threshold ${(trigger + 2).toFixed(1)} → ${trigger.toFixed(1)} % (demo)`
               : "",
         hold_days: supervisor === "tracking" ? 3 : 0,
         frozen_reason:
           supervisor === "frozen" ? "probe response looks suspect after a sensor dropout" : null,
         dryback_note:
           supervisor === "tracking"
-            ? "8% dryback unreachable at this zone's uptake: about 6% tonight, with maintenance shots until 19:00"
+            ? "14% dryback unreachable at this zone's uptake: about 12% tonight, with maintenance shots until 19:00"
             : null,
         p2_stop: supervisor === "tracking" ? "19:00" : null,
         managed: index
@@ -365,20 +487,51 @@ export function createDemo(now = Date.now()): States {
             0.1,
             "mS/cm",
           );
-      for (let event = 0; event < 4; event++)
-        events.push({
-          id: `${prefix}${id}-${event}`,
-          timestamp: new Date(now - (id * 17 + event * 83) * 60_000).toISOString(),
-          message:
-            event === 0 && index && id === 3
-              ? "Zone paused for routine probe inspection (demo)."
-              : event % 2 === 0
-                ? `Scheduled P2 maintenance shot: ${(0.8 + id * 0.1).toFixed(1)} L (demo).`
-                : "P1 → P2: target VWC reached (demo).",
-          type: event === 0 && index && id === 3 ? "warning" : event % 2 === 0 ? "water" : "phase",
-          zoneId: id,
-        });
+      // Its latest records: each shot when it finished and each phase as it began, back into
+      // yesterday, and the note that paused Flower 1's zone 3.
+      const log: { time: number; type: LogEvent["type"]; message: string }[] = [];
+      const record = (time: number, type: LogEvent["type"], message: string) => {
+        if (time <= now) log.push({ time, type, message });
+      };
+      for (const [zone, shots] of [
+        [yesterday, yesterday.shots],
+        [today, given],
+      ] as const) {
+        for (const shot of shots)
+          record(
+            shot.end,
+            "water",
+            `${shot.words}: ${litresIn(shot.seconds).toFixed(1)} L (demo).`,
+          );
+        for (const [hour, to] of zone.phases) record(zone.at(hour), "phase", PHASE_MOVES[to]);
+      }
+      if (index && id === 3) {
+        const at = today.at(today.disabled);
+        record(
+          at <= now ? at : yesterday.at(yesterday.disabled),
+          "warning",
+          "Zone paused for routine probe inspection (demo).",
+        );
+      }
+      events.push(
+        ...log
+          .sort((x, y) => y.time - x.time)
+          .slice(0, 8)
+          .map(({ time, type, message }, place) => ({
+            id: `${prefix}${id}-${place}`,
+            timestamp: new Date(time).toISOString(),
+            message,
+            type,
+            zoneId: id,
+          })),
+      );
+      if (open) fired.push(`Z${id} ${FIRED[phase]} (demo)`);
     }
+    put(
+      `sensor.crop_steering_${prefix}current_decision`,
+      fired[0] ?? "Holding, all zones in band",
+      { fired, blocked: [] },
+    );
     put(`sensor.crop_steering_${prefix}activity_log`, "Demo activity", {
       events: events.sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     });
@@ -507,10 +660,62 @@ function demoWaiting(
     peak: number;
     trigger: number;
     ecTarget: number;
+    /** P3's dryback target, % of the peak. */
+    dryback: number;
+    /** Shots given today, and minutes since its P0 began. */
+    shots: number;
+    sinceP0: number;
     toLightsOff: number;
+    toLightsOn: number;
   },
 ) {
   const round = (value: number) => Math.round(value * 100) / 100;
+  if (phase === "P0")
+    return [
+      { rule: "p0_timeout", shot: false, to: "P1", in_min: Math.max(0, round(90 - zone.sinceP0)) },
+      {
+        rule: "p0_bypass",
+        shot: false,
+        to: "P1",
+        metric: "vwc",
+        op: "<",
+        value: 35,
+        now: zone.vwc,
+      },
+      {
+        rule: "p0_dryback",
+        shot: false,
+        to: "P1",
+        metric: "vwc",
+        op: "<=",
+        value: round((zone.peak - SWING) * 0.97),
+        now: zone.vwc,
+      },
+    ];
+  if (phase === "P3")
+    return [
+      {
+        rule: "p3_emergency",
+        shot: true,
+        to: null,
+        metric: "vwc",
+        op: "<",
+        value: 35,
+        now: zone.vwc,
+      },
+      {
+        rule: "p3_hold",
+        shot: true,
+        to: null,
+        metric: "vwc",
+        op: "<",
+        value: round(zone.peak * (1 - zone.dryback / 100)),
+        now: zone.vwc,
+        dryback: zone.dryback,
+        peak: zone.peak,
+      },
+      { rule: "lights_on", shot: false, to: "P0", in_min: zone.toLightsOn },
+    ];
   if (phase === "P1")
     return [
       {
@@ -531,11 +736,16 @@ function demoWaiting(
         op: ">=",
         value: zone.peak,
         now: zone.vwc,
-        shots_left: 0,
+        shots_left: Math.max(0, 3 - zone.shots),
         ec_max: round(zone.ecTarget * 1.15),
         ec_now: zone.ec,
       },
-      { rule: "p1_max_shots", shot: false, to: "P2", shots_left: 3 },
+      {
+        rule: "p1_max_shots",
+        shot: false,
+        to: "P2",
+        shots_left: Math.max(0, P1_SHOTS - zone.shots),
+      },
     ];
   return [
     {
@@ -578,6 +788,9 @@ function rebased(attributes: Record<string, unknown>, now: number) {
 }
 /** Demo-only side effects of a switch write that a real controller would publish itself. */
 export function demoReact(states: States, entityId: string, value: unknown): States {
+  // Room off ends a running shot within seconds, as Watching only does (below).
+  const active = entityId.match(/^switch\.crop_steering_(.*)room_active$/);
+  if (active && value === false) return shotOver(states, active[1]);
   // What the controller does with a phase picked on a zone's Set Phase select: it moves the zone,
   // then sets the select back to Keep.
   const pick = entityId.match(/^select\.crop_steering_(.*zone_\d+_)set_phase$/);
@@ -624,7 +837,7 @@ export function demoReact(states: States, entityId: string, value: unknown): Sta
     const decision = states[`sensor.crop_steering_${prefix}current_decision`];
     if (!decision) return states;
     const HELD = "watering off (Watching only)";
-    const next = { ...states };
+    const next = value ? { ...states } : shotOver(states, prefix);
     const blocked: string[] = [];
     for (let zone = 1; zone <= (Number(room.attributes.num_zones) || 0); zone++) {
       const phase = states[`sensor.crop_steering_${prefix}zone_${zone}_phase`]?.state;
@@ -656,7 +869,7 @@ export function demoReact(states: States, entityId: string, value: unknown): Sta
 }
 /** One synthetic crop-steering day, 0 (morning trough) to 1 (daytime peak), by hours since
  * lights-on: P0 dryback tail, P1 ramp-up shots, P2 maintenance sawtooth, overnight dryback. */
-function dayShape(hour: number, photoperiod: number, shots: boolean): number {
+export function dayShape(hour: number, photoperiod: number, shots: boolean, lag = 0): number {
   const p3 = Math.max(4, photoperiod - 2);
   if (hour < 1.5) return 0.06 * (1 - hour / 1.5);
   if (hour < 3.5) {
@@ -664,13 +877,29 @@ function dayShape(hour: number, photoperiod: number, shots: boolean): number {
     return shots ? Math.min(1, (Math.floor(shot) + 1) / 6 - 0.03 * (shot % 1)) : shot / 6;
   }
   if (hour < p3) {
-    if (shots) return 1 - 0.3 * (((hour - 3.5) / 1.25) % 1);
+    if (shots) {
+      const since = hour - 3.5,
+        first = 1.25 + lag;
+      return 1 - 0.3 * (since < first ? since / first : ((since - first) / 1.25) % 1);
+    }
     // Pore EC follows the moisture trend; it does not jump with every maintenance shot.
     // Ease between the P1 peak, the P2 average (0.85) and the P3 starting point.
     const edge = Math.min(1, (hour - 3.5) / 0.5, (p3 - hour) / 0.5);
     return 1 - 0.15 * edge;
   }
   return 1 - 0.94 * ((hour - p3) / (24 - p3)) ** 0.75;
+}
+/** Where `date` falls in a grow-day: hours since its lights-on, and `vary`, which reads something
+ * that differs from one grow-day to the next. It holds through the day, then moves overnight to the
+ * next day's, so a day starts where the one before it ended. */
+export function dayAt(date: Date, on: number, photoperiod: number) {
+  const hour = (date.getHours() + date.getMinutes() / 60 - on + 24) % 24;
+  const early = date.getHours() + date.getMinutes() / 60 < on ? 1 : 0;
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate() - early) / 86_400_000;
+  const p3 = Math.max(4, photoperiod - 2);
+  const night = Math.max(0, (hour - p3) / (24 - p3));
+  const vary = (of: (day: number) => number) => of(day) * (1 - night) + of(day + 1) * night;
+  return { hour, vary };
 }
 /** Each demo probe runs its day a few minutes after the others. */
 const seedOf = (entityId: string) =>
@@ -684,6 +913,7 @@ function cycleHistory(
   now: number,
 ) {
   const [entityId, prefix, kind] = match;
+  const lag = lagOf(Number(entityId.match(/zone_(\d+)/)![1]));
   const hourSetting = (key: string, fallback: number) =>
     numeric(states[`number.crop_steering_${prefix}lights_${key}_hour`]) ?? fallback;
   const on = hourSetting("on", 8),
@@ -692,16 +922,15 @@ function cycleHistory(
   const seed = seedOf(entityId);
   const raw = (time: number) => {
     const date = new Date(time - seed * 180_000);
-    const hour = (date.getHours() + date.getMinutes() / 60 - on + 24) % 24;
+    const { hour, vary } = dayAt(date, on, photoperiod);
     // Days differ a little, so typical daily peaks are a real median and not one repeated day.
-    const day = Math.floor((time - seed * 180_000 - on * 3_600_000) / 86_400_000);
-    const amplitude = 9 * (1 + 0.12 * Math.sin(day * 2.3 + seed));
+    const amplitude = SWING * (1 + 0.12 * vary((day) => Math.sin(day * 2.3 + seed)));
     const vwc =
-      amplitude * dayShape(hour, photoperiod, kind === "vwc") +
-      0.8 * Math.sin(day * 1.7 + seed) +
+      amplitude * dayShape(hour, photoperiod, kind === "vwc", lag) +
+      0.8 * vary((day) => Math.sin(day * 1.7 + seed)) +
       0.12 * Math.sin(time / 353_000 + seed);
     // Pore EC concentrates as the substrate dries and dilutes with each irrigation.
-    return kind === "ec" ? -0.075 * vwc : vwc;
+    return kind === "ec" ? -EC_PER_POINT * vwc : vwc;
   };
   const step = (hours <= 24 ? 5 : hours <= 72 ? 10 : 15) * 60_000;
   const count = Math.floor((hours * 3_600_000) / step);
@@ -714,11 +943,10 @@ function cycleHistory(
     };
   });
 }
-/** A recorded grow-day for the day timeline, on the demo probes' own day shape (P0 dryback, a
- * six-shot P1 ramp, P2 top-ups every 75 minutes, P3 two hours before lights-off), each zone shifted
- * like its probe so its shots land where its readings jump. Flower 2's zone 2 waits out a high-EC
- * block that ends when its maximum EC is raised; Flower 1's zone 3 is held since it was disabled.
- * Earlier grow-days, to compare today with, come from the same curve. */
+/** A recorded grow-day for the day timeline: each zone's own day (zoneDay), as Home Assistant would
+ * have recorded it. Flower 2's zone 2 waits out a high-EC block that ends when its maximum EC is
+ * raised, and Flower 1's zone 3 is held since it was disabled. Earlier grow-days, to compare today
+ * with, come from the same curve. */
 export function demoDay(states: States, request: TimelineRequest, now = Date.now()): TimelineRows {
   const end = Math.min(now, request.end);
   const wanted = new Set([...request.entityIds, ...request.attributeIds]);
@@ -753,52 +981,36 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
     const on = lights("on"),
       off = lights("off");
     if (on === null || off === null) continue;
-    const p3 = Math.max(4, ((off - on + 24) % 24 || 12) - 2);
+    const photoperiod = (off - on + 24) % 24 || PHOTOPERIOD;
     const valves = (config.attributes.valves ?? {}) as Record<string, string>;
     const events: { time: number; zone: number; list: "fired" | "blocked"; text: string | null }[] =
       [];
-    // One valve for every zone: one day for all of them, the first zone's, as the controller runs it.
     const shared = oneValve(config.attributes.plumbing);
     for (let zone = 1; zone <= Number(config.attributes.num_zones); zone++) {
       const vwc = `sensor.crop_steering_${prefix}vwc_zone_${zone}`;
-      const day = shared ? `sensor.crop_steering_${prefix}vwc_zone_1` : vwc;
-      const at = (hour: number) => request.start + seedOf(day) * 180_000 + hour * 3_600_000;
-      const phases = [
-        [0.02, "P0"],
-        [1.5, "P1"],
-        [3.5, "P2"],
-        [p3, "P3"],
-      ] as const;
+      const { at, phases, shots, hold, disabled } = zoneDay(
+        prefix,
+        zone,
+        request.start,
+        photoperiod,
+        shared,
+      );
+      const p3 = phases.at(-1)![0];
       put(`sensor.crop_steering_${prefix}zone_${zone}_phase`, [
         { state: "P3", time: request.start },
         ...phases.map(([hour, state]) => ({ state, time: at(hour) })),
       ]);
-      const hold = !shared && !prefix && zone === 2 ? [2.5, 2.7] : null;
-      const disabled = !shared && prefix && zone === 3 ? 6 : Infinity;
-      // Each grow-day's shots run a little longer or shorter than the day before's.
-      const drift =
-        1 + 0.12 * Math.sin(new Date(request.start).getDate() * 1.9 + (shared ? 1 : zone));
-      const shots: { hour: number; seconds: number; text: string }[] = [];
-      for (let shot = 0, hour = 1.5; shot < 6; shot++, hour += 1 / 3) {
-        if (hold && hour >= hold[0] && hour < hold[1]) hour = hold[1];
-        shots.push({
-          hour,
-          seconds: Math.round((90 + 15 * shot) * drift),
-          text: `P1 P1 ramp shot ${shot + 1}/6 (demo)`,
-        });
-      }
-      for (let hour = 4.75; hour < Math.min(p3, disabled); hour += 1.25)
-        shots.push({ hour, seconds: Math.round(150 * drift), text: "P2 P2 top-up (demo)" });
+      // A valve that is on now is part-way through its shot.
+      const open = !past && states[valves[zone]]?.state === "on";
       const valve: TimelineRow[] = [{ state: "off", time: request.start }];
-      for (const shot of shots) {
-        const start = at(shot.hour),
-          stop = start + shot.seconds * 1000;
-        valve.push({ state: "on", time: start }, { state: "off", time: stop });
+      for (const shot of finished(shots, past ? Infinity : now, open)) {
+        valve.push({ state: "on", time: shot.start }, { state: "off", time: shot.end });
         events.push(
-          { time: stop + 2_000, zone, list: "fired", text: shot.text },
-          { time: stop + 62_000, zone, list: "fired", text: null },
+          { time: shot.end + 2_000, zone, list: "fired", text: shot.text },
+          { time: shot.end + 62_000, zone, list: "fired", text: null },
         );
       }
+      if (open) valve.push({ state: "on", time: now - RUNNING_MS });
       put(valves[zone], valve);
       if (hold) {
         events.push(
@@ -806,11 +1018,11 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
             time: at(hold[0]),
             zone,
             list: "blocked",
-            text: "P1 BLOCK high EC 8.7, slab saturated (self-clears)",
+            text: "P1 BLOCK high EC 3.4, slab saturated (self-clears)",
           },
           { time: at(hold[1]), zone, list: "blocked", text: null },
         );
-        moved(`number.crop_steering_${prefix}zone_${zone}_maximum_ec`, 8.5, at(hold[1]) - 30_000);
+        moved(`number.crop_steering_${prefix}zone_${zone}_maximum_ec`, 3.3, at(hold[1]) - 30_000);
       }
       if (disabled < p3)
         events.push(
@@ -828,8 +1040,11 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
       );
     }
     if (!prefix) {
-      moved("number.crop_steering_zone_1_p1_target_vwc", 66, request.start + 0.4 * 3_600_000);
-      moved("number.crop_steering_zone_2_p2_vwc_threshold", 62, request.start + 5.2 * 3_600_000);
+      const was = (id: string) => (numeric(states[id]) ?? 0) + 2;
+      const peak = "number.crop_steering_zone_1_p1_target_vwc",
+        trigger = "number.crop_steering_zone_2_p2_vwc_threshold";
+      moved(peak, was(peak), request.start + 0.4 * 3_600_000);
+      moved(trigger, was(trigger) - 1, request.start + 5.2 * 3_600_000);
     }
     const fired = new Map<number, string>(),
       blocked = new Map<number, string>();
@@ -855,7 +1070,19 @@ export function demoDay(states: States, request: TimelineRequest, now = Date.now
         attributes: { fired: listed(fired), blocked: listed(blocked) },
       });
     }
-    put(`sensor.crop_steering_${prefix}current_decision`, decision);
+    // What holds the zones now, from when it began: a refill asked for here, say.
+    const id = `sensor.crop_steering_${prefix}current_decision`;
+    const holding = states[id]?.attributes.blocked,
+      since = Date.parse(states[id]?.last_updated ?? "");
+    put(
+      id,
+      !past && Array.isArray(holding) && holding.length && since <= now
+        ? [
+            ...decision.filter((row) => row.time < since),
+            { state: states[id].state, time: since, attributes: states[id].attributes },
+          ]
+        : decision,
+    );
   }
   return rows;
 }
@@ -894,9 +1121,9 @@ export function demoWaterRecord(
         age < 1
           ? 0
           : Math.min(
-              38,
-              16 +
-                0.9 * age +
+              64,
+              36 +
+                1.1 * age +
                 1.6 * Number(zone) +
                 (prefix ? 2 : 0) +
                 2.5 * Math.sin(1.7 * age + Number(zone)),
@@ -938,7 +1165,11 @@ function demoTankHistory(states: States, entityId: string, hours: number, now: n
   const off = numeric(states["number.crop_steering_lights_off_hour"]) ?? 22;
   const rounds: number[] = [];
   const from = Math.min(start, refill?.start ?? start) - 86_400_000;
-  for (let day = new Date(from); day.getTime() < now; day.setDate(day.getDate() + 1)) {
+  for (
+    let day = new Date(new Date(from).setHours(0, 0, 0, 0));
+    day.getTime() <= now;
+    day.setDate(day.getDate() + 1)
+  ) {
     const first = new Date(day).setHours(on + 1, 0, 0, 0);
     const end = new Date(day).setHours(off > on ? off : off + 24, 0, 0, 0);
     for (let at = first; at < end; at += 45 * 60_000) if (at > from && at <= now) rounds.push(at);

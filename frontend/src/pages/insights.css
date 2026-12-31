@@ -1,134 +1,35 @@
-.insights-page {
-  display: flex;
-  flex-direction: column;
+/* Insights: a zone's week, what it means, and what it's made of. */
+.insights-top {
+  display: grid;
   gap: 16px;
 }
-.insights-page > .panel {
-  margin: 0;
-}
-.probe-cover .table-scroll {
-  margin-top: 8px;
-}
-.probe-zone {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-.probe-zone i {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-}
-.insight-water-grid {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 22px;
-  align-items: start;
-}
-.insight-water-grid > * {
+.insights-top > * {
   min-width: 0;
 }
-.insight-hydraulics {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 17px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border);
+.insights-top .card .source {
+  margin-top: 6px;
 }
-.insight-hydraulics span {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--muted-foreground);
-  margin-bottom: 5px;
-}
-.insight-hydraulics strong {
-  font-size: 20px;
-  font-weight: 400;
-}
-.insight-hydraulics small {
-  color: var(--muted-foreground);
-  font-size: var(--text-xs);
-}
-.insight-result-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  padding: 18px;
-  background: var(--secondary);
-  border-radius: 8px;
-  margin: 3px 0;
-}
-.insight-result-grid > div:last-child {
-  grid-column: 1/-1;
-}
-.insight-result-grid span {
-  color: var(--muted-foreground);
-  font-size: var(--text-xs);
-  display: block;
-}
-.insight-result-grid strong {
-  display: block;
-  font-size: 26px;
-  font-weight: 400;
-  margin-top: 5px;
-}
-.insight-result-grid small {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-@media (max-width: 1100px) {
-  .insight-references {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .insight-water-grid {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-}
-@media (max-width: 720px) {
-  .insight-references {
-    gap: 9px;
-  }
-  .insight-reference {
-    padding: 13px;
-  }
-  .insight-reference > span {
-    font-size: 22px;
-    overflow-wrap: anywhere;
-  }
-  .insight-reference > strong {
-    font-size: var(--text-xs);
-  }
-  .insight-findings {
-    grid-template-columns: 1fr;
-    gap: 22px;
-    padding: 18px;
-  }
-  .insight-water-grid .panel-heading {
-    flex-wrap: wrap;
-  }
-}
-.water-calculator-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-}
-.water-calculator-head h2 {
-  font-size: 17px;
+.not-reading {
+  color: var(--destructive);
   font-weight: 600;
 }
-.water-calculator-head .target-chips {
-  flex: 1;
-}
-.ai-export p {
-  margin: 8px 0 0;
-}
-.ai-export-row {
+.ai-export {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
-  margin-top: 12px;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+.ai-export > div:first-child {
+  flex: 1 1 420px;
+}
+.ai-export > div > p {
+  max-width: 68ch;
+  margin-top: 8px;
+}
+.ai-export > .field-error {
+  flex-basis: 100%;
+}
+.ai-export select {
+  height: 44px;
 }

@@ -1,168 +1,174 @@
-.comparison-page {
+/* Compare runs: what to compare, both runs on one chart for each measure, their ranges, the runs. */
+.compare-top {
   display: grid;
-  gap: 1rem;
+  gap: 16px;
 }
-.comparison-page .panel {
-  padding: 1.2rem;
+.compare-top > * {
+  min-width: 0;
 }
-.comparison-page h2 {
-  font-size: 1rem;
-  font-weight: 650;
-  margin-bottom: 0.4rem;
-}
-.comparison-page h3 {
-  font-weight: 650;
-}
-.comparison-page .small {
-  color: var(--muted-foreground);
-  font-size: 0.8rem;
-  line-height: 1.55;
-}
-.comparison-controls,
-.comparison-form {
+.compare-controls {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 16px 20px;
 }
-.comparison-page label {
+.compare-controls > div,
+.compare-targets,
+.run-form > div {
   display: grid;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-}
-.comparison-page select {
-  border: 1px solid var(--border);
-  background: var(--background);
-  color: var(--foreground);
-  border-radius: 0.45rem;
-  padding: 0.55rem;
+  gap: 6px;
   min-width: 0;
+}
+.compare-controls select,
+.compare-controls input:not([type="checkbox"]),
+.run-form input:not([type="checkbox"]) {
   width: 100%;
 }
-.comparison-page .comparison-check {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0.5rem;
+.compare-targets {
+  max-width: 100%;
 }
-.comparison-wide {
-  grid-column: 1/-1;
-}
-.comparison-notice {
-  padding: 1rem;
-  background: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  font-size: 0.85rem;
-  display: grid;
-  gap: 0.4rem;
-}
-.comparison-reference {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) 3fr;
-  gap: 1.2rem;
-}
-.comparison-chart svg {
+.compare-targets select {
   width: 100%;
-  min-height: 230px;
 }
-.comparison-chart svg text {
+.compare-targets label {
+  color: var(--muted-foreground);
   font-size: var(--text-xs);
-  fill: var(--muted-foreground);
 }
-.comparison-grid {
-  stroke: var(--border);
-  stroke-width: 0.8;
-}
-.comparison-legend,
-.comparison-actions {
+.compare-callout {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.7rem;
   align-items: center;
-}
-.comparison-legend {
-  font-size: 0.75rem;
-  margin: 0.7rem 0;
-}
-.comparison-legend span {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.comparison-legend i {
-  width: 1rem;
-  height: 0.2rem;
-}
-.comparison-table {
-  overflow-x: auto;
-  max-height: 28rem;
-}
-.comparison-table table {
-  width: 100%;
-  text-align: left;
-  border-collapse: collapse;
-  font-size: 0.78rem;
-}
-.comparison-table th,
-.comparison-table td {
-  padding: 0.6rem;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-/* One width, so a range sits at the same place in every column it is compared across. */
-.comparison-table .meter {
-  width: 120px;
-  margin-bottom: 0;
-}
-.comparison-run-list h3 .pill {
-  margin-left: 8px;
-  vertical-align: 1px;
-}
-.comparison-record-heading {
-  display: flex;
   justify-content: space-between;
-  align-items: start;
-  gap: 1rem;
+  gap: 12px 24px;
 }
-.comparison-form {
-  margin: 1rem 0;
-  grid-template-columns: 2fr 1fr 1fr;
+.run-charts .legend {
+  margin-bottom: 10px;
 }
-.comparison-run-list article {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 1rem;
-  padding: 1rem 0;
+.run-charts > .source {
+  margin-top: 14px;
+}
+.chart-svg .run-dot {
+  fill: var(--chart-actual);
+}
+.chart-svg .run-dot[data-previous] {
+  fill: var(--chart-context);
+}
+.compare-notes {
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
-  margin-top: 1rem;
 }
-.comparison-run-list details {
+.compare-notes summary,
+.run-list summary {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.compare-notes ul {
+  display: grid;
+  gap: 6px;
+  max-width: 92ch;
+  margin: 10px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+/* A range on its column's scale: where the day's low and high sit in all the days'. */
+.run-table {
+  max-height: 560px;
+  overflow-y: auto;
+}
+.run-table small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 450;
+}
+.run-range {
+  display: inline-grid;
+  gap: 6px;
+  width: 140px;
+}
+.range-bar {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--chart-hold);
+}
+.range-bar i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 999px;
+  background: var(--chart-actual);
+}
+.range-bar i[data-previous] {
+  background: var(--chart-context);
+}
+.runs-none {
+  padding: 22px 24px;
+  color: var(--muted-foreground);
+}
+.run-list > li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding-block: 18px;
+}
+.run-list h3 .badge {
+  margin-left: 6px;
+  vertical-align: 2px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.run-list p {
+  margin-top: 4px;
+}
+.run-list details {
+  margin-top: 8px;
+}
+.run-list summary {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.run-list details p {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
-  margin-top: 0.5rem;
 }
-@media (max-width: 850px) {
-  .comparison-controls {
+.show-archived {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.run-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.run-form > div:first-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 900px) {
+  .compare-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .comparison-reference {
-    grid-template-columns: 1fr;
-  }
-  .comparison-form {
-    grid-template-columns: 1fr;
-  }
-  .comparison-run-list article {
-    flex-direction: column;
-  }
 }
-@media (max-width: 520px) {
-  .comparison-controls {
-    grid-template-columns: 1fr;
+@media (max-width: 560px) {
+  .compare-controls {
+    gap: 14px;
   }
-  .comparison-record-heading {
-    flex-direction: column;
+  .run-list > li,
+  .run-form {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .comparison-chart svg {
-    min-height: 180px;
+  .run-range {
+    justify-items: end;
+  }
+  .run-range .range-bar {
+    width: 100%;
   }
 }

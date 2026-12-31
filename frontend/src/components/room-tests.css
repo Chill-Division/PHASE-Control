@@ -1,62 +1,95 @@
-/* Settings → Rooms & hardware → Tests. Colours come from the theme tokens in styles.css. */
-.room-tests {
+/* Steps to tick off, numbered; the ones that ask something to happen have a button at the end. */
+.tick-steps > li {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  padding-block: 15px;
+}
+.tick {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin-top: 18px;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid var(--chart-context);
+  border-radius: 50%;
+  background: var(--surface);
+  color: transparent;
+}
+.tick:hover {
+  border-color: var(--ink);
+}
+.tick svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
+.tick[aria-pressed="true"] {
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good);
+}
+.tick-steps p {
+  line-height: 1.55;
+}
+.tick-steps p > b {
+  margin-right: 9px;
+  color: var(--ink);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.tick-steps .badge {
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+.tick-steps .badge[data-flag="Stop"] {
+  background: var(--danger-fill);
+  color: #ffffff;
+}
+.tick-steps small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.tick-steps [data-done] p {
+  color: var(--muted-foreground);
 }
 .room-test {
-  display: grid;
-  align-content: start;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  min-width: 0;
 }
-.room-test h3 {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 600;
+.room-test select {
+  height: 36px;
+  font-size: 13.5px;
 }
-.room-test p {
-  margin: 0;
+.room-test-doses {
+  margin-inline: -28px;
+  width: calc(100% + 56px);
 }
-.room-test-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: 4px;
+.room-test-doses td {
+  padding: 9px 28px;
 }
-.room-test-controls label {
-  display: block;
-  margin-bottom: 8px;
-}
-.room-test-controls select {
-  min-width: 160px;
-  min-height: 40px;
-  background: var(--input-background, var(--card));
-  color: var(--foreground);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 12px;
+.room-test-doses tr:last-child td {
+  border-bottom: 1px solid var(--border);
 }
 .room-test-refusal {
   display: grid;
   gap: 10px;
 }
-.room-test-refusal p {
-  margin: 0;
-}
 .room-test-refusal label {
   display: flex;
-  gap: 8px;
   align-items: flex-start;
-  font-weight: 500;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 600;
 }
-.room-test-refusal input {
-  margin-top: 3px;
-}
-@media (max-width: 720px) {
-  .room-tests {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 767px) {
+  .tick-steps > li {
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: start;
+  }
+  .tick-steps > li > :nth-child(3) {
+    grid-column: 2;
+    justify-self: start;
   }
 }

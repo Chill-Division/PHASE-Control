@@ -1,8 +1,9 @@
 .setting-help-trigger {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -10,11 +11,17 @@
   color: var(--muted-foreground);
   cursor: pointer;
 }
+/* A bigger target for a finger than the icon it is drawn as. */
+.setting-help-trigger::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
 .setting-help-trigger:hover,
 .setting-help-trigger:focus-visible,
 .setting-help-trigger[data-state="open"] {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--well);
+  color: var(--ink);
 }
 .setting-help {
   z-index: 50;
@@ -26,7 +33,7 @@
   border-radius: var(--radius-lg);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+  box-shadow: var(--shadow);
   font-size: var(--text-sm);
   line-height: 1.5;
 }

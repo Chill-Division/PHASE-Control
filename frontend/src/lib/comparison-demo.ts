@@ -5,7 +5,10 @@ import { buildRoom, discoverRooms } from "./model";
 import { addDays, dateInZone, daysBetween, validDate } from "./comparison";
 import { buildSetpointPreview } from "./setpoint-preview";
 import { loadHistoryWindow } from "./comparison-history";
+import { dayAt, dayShape } from "./demo";
 
+/** When the demo room's lights come on (lib/demo): both runs' days start there. */
+const LIGHTS_ON = 10;
 /** The demo's runs are dated in the visitor's own time zone, so "today" is their today. */
 export const demoTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 // Keep the demo's exported metadata compatible with RunStore's strategy-only schema.
@@ -43,16 +46,21 @@ export async function demoHistoryWindow(request: HistoryRequest) {
         // A short synthetic unavailable interval also demonstrates honest chart gaps.
         const hour = time / 3_600_000;
         const gap = Math.floor(hour / 24) % 9 === seed % 9 && hour % 24 >= 3 && hour % 24 < 3.75;
+        // The grow's own day, lights-on to lights-on, a little different each time, and a run from
+        // weeks ago a point or two drier than this one.
+        const day = dayAt(new Date(time), LIGHTS_ON, 12);
+        const shape = dayShape(day.hour, 12, !ec);
+        const vary = day.vary((of) => 0.6 * Math.sin(of * 1.7 + seed));
+        const earlier = Date.now() - time > 40 * 86_400_000 ? 1 : 0;
         rows.push({
           entity_id,
           last_changed: new Date(time).toISOString(),
           state: gap
             ? "unavailable"
-            : String(
-                (ec ? 3.2 : 55) +
-                  seed * (ec ? 0.025 : 0.25) +
-                  (ec ? 0.7 : 7) * Math.sin(hour / 3.8 + seed),
-              ),
+            : (ec
+                ? 3.3 - 0.7 * shape - 0.05 * vary + 0.18 * earlier
+                : 49.5 + 9 * shape + vary - 1.8 * earlier
+              ).toFixed(3),
         });
       }
       return rows;

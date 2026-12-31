@@ -199,21 +199,23 @@ export class OperatorDemo {
     const zones: GrowPlan["zones"] = [];
     for (const zone of roomSetup.zones.filter((z) => z.active)) {
       const limits: Record<string, ParameterLimit> = {};
+      // Either side of the zone's own targets today (lib/demo).
+      const peak = 56 + 2 * zone.id + (room.prefix ? 3 : 0);
       const sample: Record<string, [number, number, number, number, string]> = {
-        dryback_target: [8, 1, 30, 0.5, "% below peak"],
-        p1_target_vwc: [64, 20, 100, 0.5, "%"],
-        p2_vwc_threshold: [54, 10, 100, 0.5, "%"],
-        p1_initial_shot_size: [6, 0.5, 20, 0.5, "%"],
-        p1_shot_size_increment: [0.5, 0.05, 10, 0.05, "%"],
-        p2_shot_size: [4, 0.5, 20, 0.5, "%"],
+        dryback_target: [12, 1, 30, 0.5, "% below peak"],
+        p1_target_vwc: [peak + 1, 20, 100, 0.5, "%"],
+        p2_vwc_threshold: [peak - 2, 10, 100, 0.5, "%"],
+        p1_initial_shot_size: [1.5, 0.5, 20, 0.5, "%"],
+        p1_shot_size_increment: [0.25, 0.05, 10, 0.05, "%"],
+        p2_shot_size: [2.5, 0.5, 20, 0.5, "%"],
         p3_emergency_vwc_threshold: [35, 10, 65, 0.5, "%"],
-        p3_emergency_shot_size: [3, 0.5, 15, 0.5, "%"],
+        p3_emergency_shot_size: [1.5, 0.5, 15, 0.5, "%"],
         ec_target_p0: [3, 0.5, 8, 0.1, "mS/cm"],
         ec_target_p1: [3, 0.5, 8, 0.1, "mS/cm"],
         ec_target_p2: [3, 0.5, 8, 0.1, "mS/cm"],
-        p0_maximum_wait_time: [120, 15, 360, 1, "min"],
-        p1_time_between_shots: [15, 5, 120, 1, "min"],
-        p1_maximum_shots: [8, 1, 30, 1, ""],
+        p0_maximum_wait_time: [90, 15, 360, 1, "min"],
+        p1_time_between_shots: [20, 5, 120, 1, "min"],
+        p1_maximum_shots: [6, 1, 30, 1, ""],
       };
       for (const [key, [value, min, max, step, unit]] of Object.entries(sample))
         limits[key] = { value, min, max, step, unit, entity_ids: [] };
@@ -221,13 +223,13 @@ export class OperatorDemo {
       const vegetative = Object.fromEntries(Object.entries(limits).map(([k, v]) => [k, v.value!]));
       const generative = {
         ...vegetative,
-        dryback_target: 12,
-        p1_target_vwc: 60,
-        p2_vwc_threshold: 48,
+        dryback_target: 20,
+        p1_target_vwc: peak - 1,
+        p2_vwc_threshold: peak - 5,
         ec_target_p0: 3.5,
         ec_target_p1: 3.5,
         ec_target_p2: 4,
-        p2_shot_size: 3,
+        p2_shot_size: 4,
       };
       const id = "zone-" + zone.id;
       profiles.push({ id, name: zone.name + " demo endpoints", vegetative, generative });

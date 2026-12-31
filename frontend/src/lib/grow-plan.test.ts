@@ -5,6 +5,7 @@ import {
   columnRange,
   dateForDay,
   growDay,
+  growStory,
   interpolate,
   parseBalance,
   parsePlanImport,
@@ -210,5 +211,81 @@ describe("grow planner", () => {
     ).toBe("p");
     expect(() => parsePlanImport('{"schema_version":2}')).toThrow();
     expect(() => parsePlanImport('{"schema_version":1,"profiles":[],"zones":[{}]}')).toThrow();
+  });
+});
+
+describe("where a schedule stands, in a line", () => {
+  const zone = (zone_id: number, start_date: string, blocks: [number, number, number][]) => ({
+    zone_id,
+    start_date,
+    schedule: blocks.map(([start_day, end_day, bias]) => ({
+      start_day,
+      end_day,
+      bias,
+      profile_id: "p",
+    })),
+  });
+  const plan = (...zones: ReturnType<typeof zone>[]) => ({
+    schema_version: 1 as const,
+    profiles: [profile],
+    zones,
+  });
+  const grow: [number, number, number][] = [
+    [1, 14, 20],
+    [15, 35, 70],
+    [36, 84, 40],
+  ];
+  const story = (date: string, ...zones: ReturnType<typeof zone>[]) =>
+    growStory("Room A", plan(...zones), date);
+
+  it("says the balance now and the next one", () => {
+    expect(story("2026-12-31", zone(1, "2026-12-17", grow))).toBe(
+      "Room A is 70% generative this week, then 40% from week 6",
+    );
+    // The change falls inside the week it is said in.
+    expect(
+      story(
+        "2026-12-18",
+        zone(1, "2026-12-17", [
+          [1, 4, 20],
+          [5, 84, 60],
+        ]),
+      ),
+    ).toBe("Room A is 20% generative today, then 60% from day 5");
+  });
+  it("gives a range where the zones differ", () => {
+    expect(
+      story(
+        "2026-12-31",
+        zone(1, "2026-12-17", grow),
+        zone(2, "2026-12-17", [
+          [1, 14, 20],
+          [15, 35, 60],
+          [36, 84, 35],
+        ]),
+      ),
+    ).toBe("Room A is 60-70% generative this week, then 35-40% from week 6");
+  });
+  it("covers a grow that hasn't started, one that runs level to its end, and one that is over", () => {
+    expect(story("2026-12-10", zone(1, "2026-12-17", grow))).toMatch(
+      /^Room A starts on .*17.*, at 20% generative$/,
+    );
+    expect(story("2027-02-20", zone(1, "2026-12-17", grow))).toBe(
+      "Room A is 40% generative from here to the end of week 12",
+    );
+    expect(story("2027-06-01", zone(1, "2026-12-17", grow))).toBe(
+      "Room A’s schedule has run its course",
+    );
+    expect(story("2026-12-31", zone(1, "2026-12-17", []))).toBe("Room A has nothing scheduled yet");
+    // A gap between blocks: the zone gets only rescue shots, so it is not over.
+    expect(
+      story(
+        "2026-12-31",
+        zone(1, "2026-12-17", [
+          [1, 7, 20],
+          [30, 40, 50],
+        ]),
+      ),
+    ).toBe("Room A has no balance set for today");
   });
 });

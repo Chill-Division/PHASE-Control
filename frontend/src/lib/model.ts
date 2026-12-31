@@ -518,6 +518,11 @@ export function shotRunning(states: States, room: Room, now: number): string | n
   return null;
 }
 
+/** The room is stopped, off, or its controller has gone quiet. A valve that is open then is no shot of
+ * its own, with so long to go: it may be stuck (CS-301). */
+export const roomStopped = (status: Pick<RoomStatus, "tone">): boolean =>
+  status.tone === "stopped" || status.tone === "stale" || status.tone === "off";
+
 /** The controller's hardware fault (CS-301) in its own words, without the label the dashboard gives
  * it: "zone 1 shot end: Pump (switch.pump) still read ON 6 s after it was switched off". An older
  * controller said "hardware fault in default: …; turn OFF … then re-arm": its internal room name
@@ -821,35 +826,33 @@ export function buildRoom(states: States, room: Room): RoomView {
     const set = held === undefined ? null : setHoldWords(held);
     // A zone with no EC probe mapped steers by moisture alone, so it has no EC reading to miss.
     const readings = noEcProbe(states, zone) ? [zone.vwc] : [zone.vwc, zone.ec];
-    const problem =
-      readings.some((reading) => reading.value === null)
+    const problem = readings.some((reading) => reading.value === null)
+      ? {
+          kind: "sensors" as const,
+          detail:
+            readings
+              .flatMap((reading) => {
+                const issue = telemetryIssue(
+                  reading.entityId ? states[reading.entityId] : undefined,
+                  reading === zone.ec ? ecAgeS : maxAgeS,
+                  now,
+                );
+                return issue ? [`${reading.label}: ${issue}.`] : [];
+              })
+              .join(" ") + " Check probes and update times before relying on automatic irrigation.",
+        }
+      : // A hold that ends by itself, or one someone set, is no fault of the zone's.
+        waiting !== undefined
         ? {
-            kind: "sensors" as const,
-            detail:
-              readings
-                .flatMap((reading) => {
-                  const issue = telemetryIssue(
-                    reading.entityId ? states[reading.entityId] : undefined,
-                    reading === zone.ec ? ecAgeS : maxAgeS,
-                    now,
-                  );
-                  return issue ? [`${reading.label}: ${issue}.`] : [];
-                })
-                .join(" ") +
-              " Check probes and update times before relying on automatic irrigation.",
+            kind: "waiting" as const,
+            detail: `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. Watering carries on by itself once that's done.`,
           }
-        : // A hold that ends by itself, or one someone set, is no fault of the zone's.
-          waiting !== undefined
-          ? {
-              kind: "waiting" as const,
-              detail: `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. Watering carries on by itself once that's done.`,
-            }
-          : set
-            ? { kind: "held" as const, detail: set }
-            : // Held for a leak (CS-709): a fault, not a hold someone set, in its words.
-              held !== undefined && leakHeld(held)
-              ? { kind: "status" as const, detail: LEAK_WORDS }
-              : /fault|blocked|unsafe|error/i.test(zone.status) &&
+        : set
+          ? { kind: "held" as const, detail: set }
+          : // Held for a leak (CS-709): a fault, not a hold someone set, in its words.
+            held !== undefined && leakHeld(held)
+            ? { kind: "status" as const, detail: LEAK_WORDS }
+            : /fault|blocked|unsafe|error/i.test(zone.status) &&
                 !(roomFault && /hardware fault/i.test(zone.status))
               ? { kind: "status" as const, detail: zone.status }
               : null;
@@ -980,7 +983,7 @@ export function buildRoom(states: States, room: Room): RoomView {
                 ? `, about ${tank.batches_left} batch${tank.batches_left === 1 ? "" : "es"} left`
                 : ""),
           )
-          .join(". ") + ". Refill, then press Refilled in Feed → Stock tanks.",
+          .join(". ") + ". Refill, then press Refilled in Feed → Reservoir.",
     });
   return {
     room,
@@ -1098,7 +1101,7 @@ export function reservoirHold(states: States, room: Room): { why: string; cannot
 
 /** A reservoir hold in words: the level, why it can't refill, and what to do. */
 export function reservoirHoldWords(hold: { why: string; cannot: string }): string {
-  return `${hold.why.charAt(0).toUpperCase()}${hold.why.slice(1)}. It can't refill by itself (${hold.cannot}). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.`;
+  return `${hold.why.charAt(0).toUpperCase()}${hold.why.slice(1)}. It can't refill by itself (${hold.cannot}). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware), and carries on by itself once it reads enough.`;
 }
 
 /** The zone has no EC probe mapped: its EC sensor lists the probes mapped to it (`mapped`) and none
@@ -1259,7 +1262,7 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
     return say(
       "stopped",
       RESCUES_ONLY,
-      `Irrigation strategy hold: ${plan}. Routine shots wait, and only rescue and watchdog shots run. Re-activate or disarm it in Irrigation strategy → Schedule.`,
+      `Irrigation strategy hold: ${plan}. Routine shots wait, and only rescue and watchdog shots run. Re-activate or disarm it in Strategy → Schedule.`,
       undefined,
       PLAN_CAUSE,
     );

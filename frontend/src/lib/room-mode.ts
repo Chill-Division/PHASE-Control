@@ -1,5 +1,4 @@
-import { descriptor, numeric, resolve, roomActiveId, roomIsActive, setupWait } from "./model";
-import { growDay } from "./day-timeline";
+import { descriptor, resolve, roomActiveId, roomIsActive, setupWait } from "./model";
 import type { Change, Room, RoomStatus, States } from "./types";
 
 /** How a room runs, in one choice instead of two switches: Steering (the room on and its watering
@@ -101,40 +100,4 @@ export function modeChanges(
       after: wantOn ? "On" : "Off",
     });
   return items;
-}
-
-/** A room's clock as its states give it, without history: the lights and each zone's phase now. */
-export function roomClock(states: States, room: Room, now: number) {
-  const prefix = room.prefix;
-  const on = numeric(states[`number.crop_steering_${prefix}lights_on_hour`]);
-  const off = numeric(states[`number.crop_steering_${prefix}lights_off_hour`]);
-  const day = growDay(on, off, now);
-  const config = descriptor(states, room);
-  const ids = Array.isArray(config?.attributes.active_zone_ids)
-    ? (config!.attributes.active_zone_ids as unknown[]).filter(
-        (id): id is number => typeof id === "number",
-      )
-    : Array.from({ length: Number(config?.attributes.num_zones) || 0 }, (_, i) => i + 1);
-  const names = (config?.attributes.zone_names ?? {}) as Record<string, unknown>;
-  return {
-    day,
-    lightsOn: on,
-    hours: day ? (now - day.start) / 3_600_000 : null,
-    photoperiod: day ? (day.lightsOff - day.start) / 3_600_000 : null,
-    zones: ids.map((id) => ({
-      id,
-      name: typeof names[id] === "string" ? String(names[id]) : `Zone ${id}`,
-      phase: resolve(states, room, "sensor", `zone_${id}_phase`)?.state ?? null,
-    })),
-  };
-}
-
-/** The colour of a zone's ring, line and dot: six blues, in turn. */
-export const zoneColor = (index: number) => `var(--zone-${(index % 6) + 1})`;
-
-/** "06:00" from an hour of the day, 6.5 -> "06:30". */
-export function hourClock(hour: number | null): string | undefined {
-  if (hour === null || !Number.isFinite(hour)) return undefined;
-  const minutes = Math.round(hour * 60);
-  return `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }

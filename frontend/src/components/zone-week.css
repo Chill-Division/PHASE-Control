@@ -1,129 +1,87 @@
-/* Insights › Zone: what the readings show, the week as small charts, and its numbers. */
-.findings ul {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-}
-.findings li {
-  display: flex;
-  align-items: flex-start;
+/* What a zone's week shows, a line each. */
+.findings > li {
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
-  padding: 9px 0;
-  border-top: 1px solid var(--hairline);
-  font-size: 14px;
-  line-height: 1.45;
 }
-.findings li > svg {
-  flex: none;
+.findings svg {
+  width: 20px;
+  height: 20px;
   margin-top: 1px;
-  color: var(--primary);
+  color: var(--muted-foreground);
 }
-.findings li[data-tone="good"] > svg {
+.findings [data-tone="good"] svg {
   color: var(--good);
 }
-.findings li[data-tone="warn"] > svg {
+.findings [data-tone="warn"] svg {
   color: var(--warning);
 }
-.findings p {
-  margin-top: 8px;
-  font-size: 13px;
-}
-.zone-week {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.zone-week-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.zone-week-head h2 {
-  font-size: 17px;
-  font-weight: 600;
-}
-.zone-week-head span {
-  font-size: 12px;
+.findings-none {
+  padding: 22px 24px;
   color: var(--muted-foreground);
 }
 /* The week across the whole width, its rows as even as they can be (useBalancedRows): eight days in
-   one row where they fit, four and four on a tablet, three a row on a phone. */
+   one row where they fit, four and four on a tablet, two and two on a phone. Each day is ruled off
+   from its neighbours; the outermost rules fall outside the card. */
 .zone-week-days {
-  --card-min: 112px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  --card-min: 124px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--card-min), 1fr));
-  gap: 10px;
+  margin: -1px 0 0 -1px;
+  padding: 0;
+  list-style: none;
 }
 .zone-week-days li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 10px 8px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 12px;
-  color: var(--tone-paused-ink);
   min-width: 0;
-}
-.zone-week-days li[data-today] {
-  border-color: var(--tone-info-line);
+  padding: 16px 12px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 .zone-week-days strong {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--foreground);
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--text-sm);
+}
+.zone-week-days [data-today] strong {
+  color: var(--primary-strong);
 }
 .zone-week-days svg {
   display: block;
   width: 100%;
-  height: 70px;
-  margin: 2px 0;
-}
-.zone-week-days b {
-  font-weight: 600;
-  color: var(--foreground);
-}
-.trend-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-}
-.trend-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-}
-.trend-tile > span {
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
-.trend-tile > strong {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.trend-tile > small {
-  font-size: 12px;
-  color: var(--tone-paused-ink);
-}
-.trend-tile svg {
-  display: block;
-  width: 100%;
-  height: 24px;
-  margin-top: 6px;
+  height: 66px;
   overflow: visible;
 }
-.trend-tile polyline {
+.zone-week-days p {
+  margin-top: 10px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.zone-week-days b {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.week-night {
+  fill: var(--chart-night);
+}
+.week-band {
+  fill: var(--chart-hold);
+}
+.week-line,
+.week-now {
   fill: none;
-  stroke: var(--primary);
-  stroke-width: 1.75;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--chart-actual);
+  stroke-width: 1.9;
+  stroke-linecap: round;
   stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.week-now {
+  stroke-width: 9;
+}
+@media (max-width: 767px) {
+  .zone-week-days li {
+    padding: 16px;
+  }
 }

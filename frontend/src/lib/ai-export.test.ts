@@ -323,6 +323,8 @@ describe("the notifications", () => {
     expect(text).toContain("setting outside the engine's range (CS-401).** Last raised");
     expect(text).not.toContain("PHASE Control vitals");
     const demo = await collectExport(snapshot, 24);
-    expect(demo.text).toContain("Home Assistant's notifications could not be read. The demo has none.");
+    expect(demo.text).toContain(
+      "Home Assistant's notifications could not be read. The demo has none.",
+    );
   });
 });

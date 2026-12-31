@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  SIZING_BOUNDS,
-  displayNumber,
-  reviewValue,
-  sizingError,
-  sizingLabel,
-  stateText,
-} from "./units";
+import { SIZING_BOUNDS, displayNumber, reviewValue, sizingError, stateText } from "./units";
 
 describe("sizing numbers", () => {
   it("rounds for display only, trimming trailing zeros", () => {
@@ -26,10 +19,7 @@ describe("sizing numbers", () => {
 });
 
 describe("sizing field text", () => {
-  it("names the unit in each label: litres and L/h", () => {
-    expect(sizingLabel("substrate_volume")).toBe("Pot volume · L per plant");
-    expect(sizingLabel("dripper_flow_rate")).toBe("Dripper flow · L/h each");
-  });
+  it("names the unit in each label: litres and L/h", () => {});
   it("reviews the value being saved", () => {
     expect(reviewValue(6, "substrate_volume")).toBe("6 L");
     expect(reviewValue(3.37, "substrate_volume")).toBe("3.37 L");

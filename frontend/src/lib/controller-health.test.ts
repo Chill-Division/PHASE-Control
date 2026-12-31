@@ -434,7 +434,7 @@ describe("zone status text", () => {
     expect(view(states).zones[0].status).toBe("Holding dryback");
     states[DECISION].attributes.fired = ["Z1 P3 P3 emergency VWC 49<50"];
     expect(view(states).zones[0].status).toBe("Emergency");
-    // A test shot asked for from Settings → Rooms & hardware → Tests, in any phase.
+    // A test shot asked for from Settings → Rooms & hardware, in any phase.
     states[DECISION].attributes.fired = ["Z1 P3 TEST shot 10 s (asked for)"];
     expect(view(states).zones[0].status).toBe("Test shot");
   });
@@ -585,7 +585,7 @@ describe("a reservoir that holds watering", () => {
     cannot: "automatic refills are off",
   };
   const words =
-    "The reservoir reads 4%, under its 5% minimum. It can't refill by itself (automatic refills are off). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware → Tests), and carries on by itself once it reads enough.";
+    "The reservoir reads 4%, under its 5% minimum. It can't refill by itself (automatic refills are off). Watering waits until it's refilled, by hand or with a test refill (Settings → Rooms & hardware), and carries on by itself once it reads enough.";
   const batch = (held: unknown) =>
     entity("sensor.crop_steering_batch_status", "idle", {
       level_pct: 4,

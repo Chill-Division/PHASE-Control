@@ -139,15 +139,15 @@ export function phoneRows(
 /** Where notifications go, for the line under the phones. */
 export function phonesNote(settings: PhoneSettings): string {
   if (settings.phones.length === 1)
-    return "Notifications go to the phone chosen here. It takes precedence over the Notification service in the controller app's options.";
+    return "Notifications go to the phone chosen here. It takes precedence over the Notification service in the controller app’s options.";
   if (settings.phones.length)
-    return "Notifications go to each phone chosen here. They take precedence over the Notification service in the controller app's options.";
+    return "Notifications go to each phone chosen here. They take precedence over the Notification service in the controller app’s options.";
   const none = settings.choices.length
     ? ""
     : "Home Assistant has no phone with its app signed in yet. Sign in to the Home Assistant app on a phone, and the phone is listed here. ";
   return settings.app_phone
-    ? `${none}None chosen, so notifications go to ${phoneName(settings, settings.app_phone)}, the Notification service in the controller app's options.`
-    : `${none}None chosen. Until one is, notifications go to the Notification service in the controller app's options, if it names one.`;
+    ? `${none}None chosen, so notifications go to ${phoneName(settings, settings.app_phone)}, the Notification service in the controller app’s options.`
+    : `${none}None chosen. Until one is, notifications go to the Notification service in the controller app’s options, if it names one.`;
 }
 
 /** The phones a test goes to, the ones chosen, else the controller app's. */

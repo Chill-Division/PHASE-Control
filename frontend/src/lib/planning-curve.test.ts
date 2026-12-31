@@ -8,7 +8,6 @@ import {
   foldRecorded,
   planningAxis,
   p2Advice,
-  planningClock,
   projectDay,
   projectFrom,
   smoothRecorded,
@@ -46,7 +45,6 @@ describe("setpoint planning curve", () => {
       58, 56,
     ]);
     expect(plan.notes.join(" ")).toMatch(/Neither timing nor measured moisture is forecast/);
-    expect(plan.notes.join(" ")).toMatch(/retention/i);
   });
   it("changes supplied VWC, EC and shot targets reactively", () => {
     const plan = buildPlanningCurve(
@@ -67,8 +65,6 @@ describe("setpoint planning curve", () => {
   it("handles a lights-on window crossing midnight", () => {
     const plan = buildPlanningCurve(parameters, 20, 8);
     expect(plan.photoperiod).toBe(12);
-    expect(planningClock(20, 4)).toBe("00:00");
-    expect(planningClock(20, 24)).toBe("20:00");
   });
   it("exposes reference assumptions and incompatible daytime targets", () => {
     const { field_capacity, ...rest } = parameters;
@@ -193,20 +189,22 @@ describe("HA-bounded curve editing", () => {
 });
 
 describe("rendered planning curve", () => {
-  it("renders one connected VWC and dashed EC path through the night, with explicit schematic labels", () => {
+  it("draws one connected VWC line through the night, and each phase's EC target on its own scale", () => {
     const html = renderToStaticMarkup(
       createElement(PlanningCurve, { parameters, lightsOn: 6, lightsOff: 18 }),
     );
-    for (const key of ["vwc", "ec"]) {
-      const path = html.match(new RegExp(`<path data-planning-line="${key}"[^>]*d="([^"]+)"`))?.[1];
-      expect(path).toBeTruthy();
-      expect(path!.match(/M/g)).toHaveLength(1);
-      const points = [...path!.matchAll(/[ML]([\d.]+),([\d.]+)/g)];
-      expect(points.at(-1)![2]).toBe(points[0][2]);
-      expect(Number(points.at(-1)![1])).toBeGreaterThan(Number(points[0][1]));
-    }
+    const path = (key: string) =>
+      html.match(new RegExp(`<path data-planning-line="${key}"[^>]* d="([^"]+)"`))?.[1] ?? "";
+    const vwc = [...path("vwc").matchAll(/[ML]([\d.]+) ([\d.]+)/g)];
+    expect(path("vwc").match(/M/g)).toHaveLength(1);
+    expect(vwc.at(-1)![2]).toBe(vwc[0][2]);
+    expect(Number(vwc.at(-1)![1])).toBeGreaterThan(Number(vwc[0][1]));
+    // P0, P1 and P2 each hold their own target, in steps that end at lights-off. P3 has none.
+    expect(path("ec").match(/M/g)).toHaveLength(1);
+    expect(path("ec").match(/H/g)).toHaveLength(3);
     expect(html).toContain("relative drop from the reference peak");
-    expect(html).toContain("Dashed EC connects configured phase anchors");
+    // Two measures, two charts: never a second scale on one.
+    expect(html.match(/class="chart-svg"/g)).toHaveLength(2);
   });
   const saved = {
     parameters: {
@@ -251,7 +249,7 @@ describe("rendered planning curve", () => {
     expect(html).toContain("P0 does not end at this level.");
     expect(html).not.toContain("P0 hands over to P1 once the zone has dried to here");
   });
-  it("moves the rendered P3 draft floor immediately and retains the saved ghost line", () => {
+  it("moves the rendered P3 draft floor immediately and keeps the saved line beside it", () => {
     const render = (floor: number) =>
       renderToStaticMarkup(
         createElement(PlanningCurve, {
@@ -266,10 +264,10 @@ describe("rendered planning curve", () => {
     // each line stands for must not.
     expect(before).toContain("Rescue shot when below 38% VWC");
     expect(after).toContain("Rescue shot when below 42.5% VWC");
-    for (const html of [before, after]) {
-      expect(line(html, "baseline-p3-floor")).toBeDefined();
-      expect(html).toContain("Saved rescue level: 38% VWC");
-    }
+    // As saved, there is nothing to compare with: the ghost comes with the first change.
+    expect(line(before, "baseline-p3-floor")).toBeUndefined();
+    expect(line(after, "baseline-p3-floor")).toBeDefined();
+    expect(after).toContain("Saved rescue level: 38% VWC");
     expect(after).toContain('data-planning-line="baseline-vwc"');
     expect(after).toContain('data-planning-line="ec"');
   });
@@ -279,14 +277,12 @@ describe("rendered planning curve", () => {
         ...saved,
         bounds: { p3_emergency_vwc_threshold: { min: 10, max: 60, step: 0.5 } },
         onChange: () => {},
-        showEditors: false,
       }),
     );
     expect(html).toContain(
       'aria-label="Rescue shot when below" aria-valuemin="10" aria-valuemax="60"',
     );
     expect(html.match(/role="slider"/g)).toHaveLength(1);
-    expect(html).not.toContain("Precise target controls");
   });
   it("omits invalid draft geometry and all draft phase targets if light timing is unavailable", () => {
     const html = renderToStaticMarkup(
@@ -392,7 +388,7 @@ describe("recorded readings on the plan graph", () => {
     );
     expect(html).toContain('data-planning-line="recorded-vwc"');
     expect(html).toContain('data-planning-line="recorded-vwc-previous"');
-    expect(html).toContain("Now 61");
+    expect(html).toContain("61% now");
     expect(html).not.toContain("not recorded or forecast sensor data");
   });
 });

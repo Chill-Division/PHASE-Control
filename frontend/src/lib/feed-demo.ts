@@ -91,6 +91,19 @@ export function feedEntities(prefix: string, plan: FeedPlan, recipes: string[], 
   };
 }
 
+/** The room's running shot over: its valves and its pump off. */
+export function shotOver(states: States, prefix: string): States {
+  const config = states[`sensor.crop_steering_${prefix}engine_config`]?.attributes ?? {};
+  const switches = [
+    config.pump,
+    ...Object.values((config.valves ?? {}) as Record<string, unknown>),
+  ];
+  const open = switches.filter((id): id is string => states[String(id)]?.state === "on");
+  return {
+    ...states,
+    ...Object.fromEntries(open.map((id) => [id, { ...states[id], state: "off" }])),
+  };
+}
 /** The integration's feed services in memory (feed.py / feed_api.py), for demo mode. A batch asked
  * for starts at once, as the controller app would at its next pass. */
 export class FeedDemo {
@@ -192,16 +205,16 @@ export class FeedDemo {
     }
     if (action === "feed_mix") {
       if (doc.plan.problem) throw new Error(doc.plan.problem);
-      const states = { ...this.getStates() };
+      let states = { ...this.getStates() };
       const now = new Date();
       const button = `button.crop_steering_${prefix}mix_batch`;
       states[button] = { ...states[button], entity_id: button, state: now.toISOString() };
       const status = states[batchStatusId(prefix)];
       if (status?.state === "idle") {
-        const fresh = String(
-          states[`sensor.crop_steering_${prefix}engine_config`]?.attributes.fresh_water_switch ??
-            "",
-        );
+        // The controller finishes a running shot before it starts one, and here that is at once.
+        states = shotOver(states, prefix);
+        const config = states[`sensor.crop_steering_${prefix}engine_config`]?.attributes ?? {};
+        const fresh = String(config.fresh_water_switch ?? "");
         if (states[fresh]) states[fresh] = { ...states[fresh], state: "on" };
         states[status.entity_id] = {
           ...status,
@@ -221,9 +234,7 @@ export class FeedDemo {
         // As the controller does (_batch_hold): while the batch runs, the room's every shot waits,
         // and each zone that would water says so.
         const hold = "refilling its reservoir (filling)";
-        const zones = Number(
-          states[`sensor.crop_steering_${prefix}engine_config`]?.attributes.num_zones ?? 0,
-        );
+        const zones = Number(config.num_zones ?? 0);
         const blocked: string[] = [];
         for (let zone = 1; zone <= zones; zone++) {
           const phase = states[`sensor.crop_steering_${prefix}zone_${zone}_phase`]?.state;
@@ -238,6 +249,7 @@ export class FeedDemo {
             ...decision,
             state: blocked[0],
             attributes: { ...decision.attributes, fired: [], blocked },
+            last_updated: now.toISOString(),
           };
       }
       this.updateStates(states);

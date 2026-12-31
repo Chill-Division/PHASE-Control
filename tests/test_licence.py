@@ -57,9 +57,7 @@ def test_the_dashboard_ships_its_libraries_licences():
     for name in (
         "react",
         "react-dom",
-        "recharts",
         "lucide-react",
-        "class-variance-authority",
         "tailwindcss",
         "@fontsource-variable/inter",
     ):

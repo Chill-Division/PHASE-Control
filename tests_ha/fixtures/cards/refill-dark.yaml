@@ -1,7 +1,7 @@
 type: markdown
 content: |-
   {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
-  {%- set c = {"P0": "#e0a04a", "P1": "#45c29b", "P2": "#7aa5ec", "P3": "#9b98e3", "critical": "#f28b82", "warning": "#ff9800", "info": "#9aa5b1", "ok": "#81c995"} %}
+  {%- set c = {"P0": "#D9773A", "P1": "#5B8FD6", "P2": "#4FA873", "P3": "#A874E4", "critical": "#F4978E", "warning": "#D9773A", "info": "#B9B9B4", "ok": "#FFFFFF"} %}
   {%- macro clock(t) -%}{{ t.strftime('%I:%M %p') | lower | regex_replace('^0', '') }}{%- endmacro %}
   {%- macro around(t) -%}
   {%- set h = as_local(as_datetime(((as_timestamp(t) / 3600) | round) * 3600)) -%}

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HaClient } from "./client";
-import { createDemo } from "./demo";
+import { createDemo, demoDay } from "./demo";
 import { ControllerStore } from "./use-controller";
 import {
   documentOf,
@@ -580,6 +580,46 @@ describe("demo feed services", () => {
     expect(doc.requested).toBeTruthy();
     expect(states()["sensor.crop_steering_batch_status"].state).toBe("filling");
     expect(states()["switch.fresh"].state).toBe("on");
+  });
+
+  it("starts a batch only once the room's shot is over", () => {
+    let current = createDemo();
+    expect(current["switch.demo_valve_1"].state).toBe("on");
+    new FeedDemo(
+      () => current,
+      (next) => (current = next),
+    ).call("feed_mix", { room_id: "room:" });
+    const on = Object.values(current).filter(
+      ({ entity_id, state }) =>
+        /^switch\.demo_(valve_\d|pump|fresh_water)$/.test(entity_id) && state === "on",
+    );
+    expect(on.map(({ entity_id }) => entity_id)).toEqual(["switch.demo_fresh_water"]);
+  });
+
+  it("holds the zones it keeps waiting on their day's record too, from when it began", () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 20, 12, 30) });
+    try {
+      let current = createDemo();
+      new FeedDemo(
+        () => current,
+        (next) => (current = next),
+      ).call("feed_mix", { room_id: "room:" });
+      const began = Date.now(),
+        id = "sensor.crop_steering_current_decision";
+      vi.setSystemTime(began + 60_000);
+      const day = { start: new Date(2026, 8, 20, 10).getTime(), end: Date.now() };
+      const rows = demoDay(current, { ...day, entityIds: [], attributeIds: [id] })[id];
+      expect(rows.at(-1)).toMatchObject({
+        time: began,
+        attributes: {
+          fired: [],
+          blocked: [1, 2, 3].map((zone) => `Z${zone} P1 refilling its reservoir (filling)`),
+        },
+      });
+      expect(rows.every((row, index) => !index || row.time >= rows[index - 1].time)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

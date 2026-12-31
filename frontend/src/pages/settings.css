@@ -1,0 +1,26 @@
+.connection-form.card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+  max-width: none;
+}
+.connection-end {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.setting-row .success-text {
+  display: flex;
+  margin-top: 6px;
+}
+.setting-row span.field-error {
+  display: block;
+  margin-top: 6px;
+}
+@media (max-width: 767px) {
+  .connection-form.card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

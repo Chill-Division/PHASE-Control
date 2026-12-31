@@ -12,53 +12,53 @@ export interface TourStep {
   target: string[];
 }
 
-/** The tour: where things are, then how to switch the room on. A room without a reservoir has no
- * Reservoir page: Feed opens on its stock tanks, as the menu does. */
+/** The tour: where things are, then how to switch the room on. `reservoir`: the room has one, so Feed
+ * has something to say about it. */
 export function tourSteps(reservoir: boolean): TourStep[] {
   return [
     {
       id: "welcome",
       page: null,
       title: "Welcome to PHASE Control",
-      text: "It waters this room by itself, from your probes and your setpoints. Here is where everything is, in six stops. Skip it at any time. **Help** starts it again.",
+      text: "It waters this room by itself, from your probes and your targets. Here’s where everything is, in six stops. Skip it at any time. **Help** starts it again.",
       target: [],
     },
     {
       id: "overview",
       page: "overview",
       title: "Overview",
-      text: "The room today: its grow-day on the clock and what comes next, each zone's day with its band from trigger to peak, the reservoir and what has happened. Open a zone for its whole day, every shot and why.",
-      target: ["[data-today]"],
+      text: "What the room is doing and what comes next, then each zone’s day as a line across the hours. Open a zone for its whole day, every shot and why.",
+      target: ["[data-zones]", "[data-overview]"],
     },
     {
       id: "plan",
       page: "strategy",
-      title: "Irrigation strategy",
-      text: "Where you steer. **Today** sets each zone's targets for the four phases, from the morning dryback to the overnight one. **Schedule** moves them through the grow, more vegetative or more generative, week by week.",
-      target: [".section-header .segmented", ".section-title"],
+      title: "Strategy",
+      text: "Where you steer. **Today** sets each zone’s targets for the four phases, from the morning dryback to the overnight one. **Schedule** moves them through the grow, more vegetative or more generative, week by week.",
+      target: [".page-head"],
     },
     {
       id: "feed",
-      page: reservoir ? "reservoir" : "stock",
+      page: "reservoir",
       title: "Feed",
       text: reservoir
-        ? "For a batch tank the controller looks after: its level and minimum, and the refills it mixes. **Recipes** holds the feed recipes and when each is used. **Stock tanks** keeps track of the concentrates that feed the dosers."
-        : "For a batch tank the controller looks after, map its level sensor, solenoids and dosers in **Settings**, and its **Reservoir** page appears here. **Stock tanks** keeps track of the concentrates that feed the dosers.",
-      target: [".section-header .segmented", ".section-title"],
+        ? "The tank the controller looks after: how full it is, when it next refills, the batch it mixes and how much of each concentrate is left. **Recipes** says what each stage is fed, and when."
+        : "For a tank the controller fills and doses by itself. Map its level sensor, valves and dosers in **Settings** and it shows here, with how much of each concentrate is left.",
+      target: [".page-head"],
     },
     {
       id: "settings",
       page: "setup",
       title: "Settings",
-      text: "**Rooms & hardware** holds what this room is wired to: its valves, pump, probes and pot sizes. Its **Tests** give a zone a 10-second test shot, so you can see the water reach the drippers.",
-      target: [".section-header .segmented", ".section-title"],
+      text: "**Rooms & hardware** holds what this room is wired to: its valves, pump, probes and pot sizes. Work down its **Check it before it waters** list and you’ll see the water reach the drippers.",
+      target: ["[data-room-tests]", ".page-head"],
     },
     {
       id: "switch",
       page: "overview",
       title: "Switch it on",
-      text: "When the probes read right, switch it on here. **Steering** lets the controller water the room, and a test shot runs only while the room is on Steering. **Watching only** reads the probes and follows the phases without watering, and **Room off** is for a room with nothing growing. Each choice shows what changes before it applies.",
-      target: [".mode-pill"],
+      text: "When the probes read right, switch it on here. **Steering** lets the controller water the room. **Watching only** reads the probes and follows the phases without watering, and **Room off** is for a room with nothing growing. Each one shows what changes before it’s saved.",
+      target: ["[data-change-mode]", ".start-steering", ".band"],
     },
   ];
 }

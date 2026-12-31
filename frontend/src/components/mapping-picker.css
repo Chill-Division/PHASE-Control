@@ -1,0 +1,117 @@
+.mapping-label {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+/* A box to choose from a list: the edge and height of the ones beside it that are typed in. */
+.mapping-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1.5px solid var(--input);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: left;
+}
+.mapping-button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mapping-button > svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.mapping-button[data-empty] {
+  border-style: dashed;
+  color: var(--muted-foreground);
+  font-weight: 450;
+}
+.mapping-button:disabled {
+  border-color: var(--border);
+  background: var(--well);
+}
+.mapping-picker code,
+.mapping-result code {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.mapping-dialog {
+  max-width: 640px !important;
+  max-height: calc(100dvh - 32px);
+}
+.mapping-results {
+  max-height: 45vh;
+  margin: 0 -28px;
+  overflow-y: auto;
+  border-block: 1px solid var(--border);
+}
+.mapping-result {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 28px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  text-align: left;
+}
+.mapping-result:first-child {
+  border-top: 0;
+}
+.mapping-result:hover {
+  background: var(--well);
+}
+.mapping-result[aria-pressed="true"] {
+  background: var(--primary-soft);
+}
+.mapping-result:focus-visible {
+  outline-offset: -3px;
+}
+.mapping-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--input);
+  border-radius: 50%;
+  color: var(--primary-foreground);
+}
+.mapping-check svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+[aria-pressed="true"] > .mapping-check {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.mapping-reading {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mapping-reading small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 450;
+}
+.mapping-none {
+  padding: 22px 28px;
+  color: var(--muted-foreground);
+}

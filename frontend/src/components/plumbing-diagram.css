@@ -1,167 +1,133 @@
-/* Rooms & hardware: how water reaches each zone, part by part, each opening its mapping. */
-.plumbing-diagram {
-  display: flex;
+/* How water reaches each zone: the parts along one blue line, each opening its mapping. */
+.pipe {
+  display: grid;
+  grid-template-columns: repeat(var(--parts), minmax(0, 1fr)) minmax(0, 1.35fr);
   align-items: center;
-  gap: 0;
-  margin: 4px 0 18px;
 }
-.plumbing-step {
-  display: flex;
-  align-items: center;
-  flex: none;
-}
-.plumbing-part {
-  width: 180px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 50%, var(--canvas));
-  color: var(--foreground);
-  text-align: left;
-}
-.plumbing-part:hover,
-.plumbing-zone:hover {
-  border-color: var(--primary);
-}
-.plumbing-part[data-mapped="false"],
-.plumbing-zone[data-mapped="false"] {
-  border-style: dashed;
-}
-.plumbing-part-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.pipe-part {
+  position: relative;
+  display: block;
   width: 100%;
-}
-.plumbing-part-head strong {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-}
-.plumbing-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--tone-info-bg);
-  color: var(--tone-info-ink);
-}
-.plumbing-ok {
-  color: var(--good);
-}
-.plumbing-missing {
-  color: var(--warning);
-}
-.plumbing-diagram code {
-  font-size: 12px;
-  color: var(--tone-paused-ink);
-  overflow-wrap: anywhere;
-}
-.plumbing-part small {
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.plumbing-arrow {
-  margin: 0 6px;
-  color: var(--muted-foreground);
-}
-.plumbing-zones {
-  flex: 1;
   min-width: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-left: 18px;
-  border-left: 3px solid var(--border);
-}
-.plumbing-zone {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  padding: 0 28px 0 0;
+  border: 0;
+  background: none;
   color: var(--foreground);
   text-align: left;
 }
-.plumbing-zone::before {
+/* The line on to the next part, and from the last to the zones. */
+.pipe > .pipe-part::after {
   content: "";
   position: absolute;
-  left: -19px;
-  top: 50%;
-  width: 18px;
-  border-top: 3px solid var(--border);
+  top: 21px;
+  left: 58px;
+  right: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--chart-water);
 }
-.plumbing-zone > i {
-  width: 10px;
-  height: 10px;
-  border-radius: 5px;
-  flex: none;
+.pipe > .pipe-part:nth-last-child(2)::after {
+  right: 0;
 }
-.plumbing-zone-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.pipe-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--on-ink);
 }
-.plumbing-zone-text strong {
-  font-size: 15px;
+.pipe-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.pipe-part strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.pipe-part:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pipe-part code {
+  display: block;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipe-part[data-mapped="false"] .pipe-icon {
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+}
+.pipe-part[data-mapped="false"] code {
+  color: var(--warning-ink);
+  font-family: inherit;
   font-weight: 600;
 }
-.plumbing-zone-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--tone-paused-ink);
-  text-align: right;
+.pipe-zones {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 24px;
+  border-left: 3px solid var(--chart-water);
+  list-style: none;
 }
-.plumbing-zone-side small {
-  font-size: 12px;
-  color: var(--muted-foreground);
+.pipe-zones .pipe-part {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 14px;
+  padding: 0;
+}
+.pipe-zones .pipe-icon {
+  grid-row: span 2;
+  margin: 0;
 }
 @media (max-width: 900px) {
-  .plumbing-diagram {
-    flex-direction: column;
-    align-items: stretch;
+  .pipe {
+    grid-template-columns: repeat(var(--parts), minmax(0, 1fr));
+    gap: 24px 0;
   }
-  .plumbing-step {
-    flex-direction: column;
-  }
-  .plumbing-part {
-    width: 100%;
-  }
-  .plumbing-arrow {
-    transform: rotate(90deg);
-    margin: 6px 0;
-  }
-  .plumbing-zones {
-    padding-left: 14px;
-  }
-  .plumbing-zone {
-    flex-wrap: wrap;
-  }
-  .plumbing-zone-side {
-    align-items: flex-start;
-    text-align: left;
-    flex-basis: 100%;
-    padding-left: 24px;
+  .pipe-zones {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    padding: 20px 0 0;
+    border-top: 3px solid var(--chart-water);
+    border-left: 0;
   }
 }
-.plumbing-zone-side > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
+@media (max-width: 767px) {
+  .pipe {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .pipe > .pipe-part {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 14px;
+    padding: 0;
+  }
+  .pipe > .pipe-part .pipe-icon {
+    grid-row: span 2;
+    margin: 0;
+  }
+  .pipe > .pipe-part::after,
+  .pipe > .pipe-part:nth-last-child(2)::after {
+    top: 48px;
+    left: 21px;
+    right: auto;
+    width: 3px;
+    height: 16px;
+  }
+  .pipe-zones {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,0 +1,52 @@
+.endpoint-name {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  padding: 20px 24px;
+}
+.endpoint-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 180px);
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+}
+.endpoint-heads {
+  padding-block: 10px;
+}
+.endpoint-row > div > label {
+  display: none;
+}
+.endpoint-row .setting-suggestion {
+  flex-basis: 100%;
+}
+.endpoint-editor .card-foot {
+  display: grid;
+  gap: 12px;
+  padding-block: 18px;
+}
+@media (max-width: 767px) {
+  .endpoint-name,
+  .endpoint-row {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .endpoint-heads {
+    display: none;
+  }
+  .endpoint-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 16px;
+  }
+  .endpoint-row > .setting-name {
+    grid-column: 1 / -1;
+  }
+  .endpoint-row > div > label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+}

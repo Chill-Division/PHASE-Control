@@ -2,9 +2,38 @@ import { useState } from "react";
 import { Download, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Empty, EventType, Heading, time } from "@/components/dashboard";
-import type { Controller } from "@/lib/types";
+import { Empty, EventType, time } from "@/components/dashboard";
+import type { Controller, LogEvent } from "@/lib/types";
+import "./activity.css";
 
+/** The day a record belongs to, as its heading: "Today", "Yesterday", "Tuesday 29 December". */
+function dayHeading(at: number): string {
+  if (!Number.isFinite(at)) return "Date not recorded";
+  const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(Date.now()) - midnight(at)) / 86_400_000);
+  return days === 0
+    ? "Today"
+    : days === 1
+      ? "Yesterday"
+      : new Date(at).toLocaleDateString([], {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          ...(days > 300 ? { year: "numeric" as const } : {}),
+        });
+}
+/** Records in the order they come, split where the day changes. */
+function byDay(events: LogEvent[]): { day: string; events: LogEvent[] }[] {
+  const groups: { day: string; events: LogEvent[] }[] = [];
+  for (const event of events) {
+    const day = dayHeading(Date.parse(event.timestamp));
+    if (groups.at(-1)?.day === day) groups.at(-1)!.events.push(event);
+    else groups.push({ day, events: [event] });
+  }
+  return groups;
+}
+
+/** Insights › Activity: what the controller has recorded in this room, a card a day. */
 export function ActivityPage({ controller }: { controller: Controller }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
@@ -42,22 +71,13 @@ export function ActivityPage({ controller }: { controller: Controller }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <>
-      <Heading
-        title="Activity"
-        action={
-          <Button variant="outline" disabled={!events.length} onClick={exportCsv}>
-            <Download size={16} />
-            Export CSV
-          </Button>
-        }
-      />
-      <div className="toolbar">
+    <div className="page activity-page">
+      <div className="activity-tools">
         <div className="search-field">
-          <Search size={17} />
+          <Search size={17} aria-hidden="true" />
           <Input
             aria-label="Search activity"
-            placeholder="Search activity…"
+            placeholder="Search activity"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -67,11 +87,11 @@ export function ActivityPage({ controller }: { controller: Controller }) {
           value={kind}
           onChange={(e) => setKind(e.target.value)}
         >
-          <option value="all">All event types</option>
-          <option value="water">Irrigation</option>
+          <option value="all">Everything</option>
+          <option value="water">Water</option>
           <option value="phase">Phase changes</option>
           <option value="warning">Warnings</option>
-          <option value="info">Information</option>
+          <option value="info">Notes</option>
         </select>
         <select
           aria-label="Filter activity zone"
@@ -85,16 +105,41 @@ export function ActivityPage({ controller }: { controller: Controller }) {
             </option>
           ))}
         </select>
-        <span className="muted small">{events.length} records</span>
+        <Button variant="outline" disabled={!events.length} onClick={exportCsv}>
+          <Download aria-hidden="true" />
+          Export {events.length} {events.length === 1 ? "record" : "records"}
+        </Button>
       </div>
-      <section className="panel">
-        {!events.length ? (
+      {events.length ? (
+        byDay(events).map((group) => (
+          <section className="sec" key={group.day} aria-label={group.day}>
+            <div className="sec-head">
+              <h2>{group.day}</h2>
+            </div>
+            <div className="card flush">
+              <ol className="rows activity-rows">
+                {group.events.map((event) => (
+                  <li key={event.id}>
+                    <time dateTime={event.timestamp}>{time(event.timestamp)}</time>
+                    <span>
+                      {controller.room.zones.find((z) => z.id === event.zoneId)?.name || "Room"}
+                    </span>
+                    <p>{event.message}</p>
+                    <EventType type={event.type} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        ))
+      ) : (
+        <section className="card">
           <Empty
-            title="No activity matches this view"
+            title={controller.room.events.length ? "Nothing matches" : "No records yet"}
             detail={
               controller.room.events.length
-                ? "Adjust the search or filters to see more records."
-                : "No event records are available from the controller. This does not confirm that no irrigation occurred."
+                ? "Try another word, or take a filter off."
+                : "The controller hasn’t given any. That doesn’t mean nothing was watered."
             }
             action={
               controller.room.events.length > 0 ? (
@@ -106,53 +151,17 @@ export function ActivityPage({ controller }: { controller: Controller }) {
                     setZoneId("all");
                   }}
                 >
-                  Clear filters
+                  Clear the filters
                 </Button>
               ) : undefined
             }
           />
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table activity-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Event</th>
-                  <th>Zone</th>
-                  <th>Type</th>
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((event) => (
-                  <tr key={event.id}>
-                    <td>
-                      <time dateTime={event.timestamp}>
-                        {time(event.timestamp)}
-                        <span className="cell-subtext">
-                          {Number.isFinite(new Date(event.timestamp).getTime())
-                            ? new Date(event.timestamp).toLocaleDateString()
-                            : "Date not recorded"}
-                        </span>
-                      </time>
-                    </td>
-                    <td>{event.message}</td>
-                    <td>
-                      {controller.room.zones.find((z) => z.id === event.zoneId)?.name || "Room"}
-                    </td>
-                    <td>
-                      <EventType type={event.type} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        </section>
+      )}
       <p className="footnote">
-        Showing records exposed by the selected controller. Home Assistant’s full logbook may
-        contain additional history.
+        These are the controller’s own records. Home Assistant’s logbook may hold more, further
+        back.
       </p>
-    </>
+    </div>
   );
 }

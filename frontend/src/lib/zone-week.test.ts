@@ -61,20 +61,38 @@ describe("a zone's week", () => {
     const found = weekFindings(days, 25);
     expect(found[0]).toEqual({
       tone: "good",
-      text: expect.stringMatching(
-        /^Overnight dryback averaged 26% over the last 3 grow-days, on today's 25% target\.$/,
-      ),
+      lead: "The nights are doing their job.",
+      text: "Dryback averaged 26% over the last 3 grow-days, on today’s 25% target.",
     });
-    expect(found[1].tone).toBe("warn");
-    expect(found[1].text).toMatch(/^The peak came 60 minutes later by the end of the week/);
-    expect(found[2]).toEqual({ tone: "info", text: "9 to 11 shots a day, 10 on average." });
+    expect(found[1]).toMatchObject({ tone: "warn", lead: "The peak is coming later." });
+    expect(found[1].text).toMatch(/^60 minutes later by the end of the week, from .* to .*\. The/);
+    expect(found[2]).toEqual({
+      tone: "info",
+      lead: "It takes 9 to 11 shots a day.",
+      text: "10 on average.",
+    });
   });
   it("says a dryback well off its target", () => {
     const found = weekFindings(weekDays(null, [trace(0, 64, 3, 54, 9)]), 25);
     expect(found[0]).toEqual({
       tone: "warn",
-      text: "Overnight dryback averaged 16% over the last 1 grow-day, 9 points short of today's 25% target.",
+      lead: "The nights dry back too little.",
+      text: "Dryback averaged 16% over the last grow-day, 9 points short of today’s 25% target.",
     });
+  });
+  it("takes the ramp's top as the peak, not a maintenance shot back up to it", () => {
+    const day = dayAt(0);
+    const points = [
+      [0, 48],
+      [3.5, 60],
+      [4.7, 57],
+      [4.8, 60.2],
+      [8, 57],
+      [8.1, 60.3],
+      [23.9, 50],
+    ].map(([hour, value]) => ({ hour, value, time: day.start + hour * H }));
+    const [read] = weekDays(null, [{ day, points, gaps: [], shots: [] }]);
+    expect(read.peak).toEqual({ value: 60, hour: 3.5 });
   });
   it("says nothing about days that were not recorded", () => {
     expect(weekFindings(weekDays(null, [null, null]), 25)).toEqual([]);

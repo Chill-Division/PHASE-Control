@@ -1,0 +1,21 @@
+/* What stays with the reservoir's own groups: a line over the boxes, and the one tick. */
+.setup-lead {
+  max-width: 82ch;
+  color: var(--muted-foreground);
+}
+.setup-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.setup-check small {
+  display: block;
+  max-width: 82ch;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-weight: 450;
+}

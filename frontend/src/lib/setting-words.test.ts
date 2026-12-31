@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildRoom, discoverRooms, ROOM_PARAMETERS, ZONE_PARAMETERS } from "./model";
 import { createDemo } from "./demo";
-import { parameterHelp, parameterLabels } from "./grow-plan";
+import { parameterLabels } from "./grow-plan";
 import {
   CONTROLLER_RANGE,
   DETAIL_HEADINGS,
@@ -84,11 +84,9 @@ describe("setting words", () => {
     expect(settingWords("ec_target_p1")!.label).toBe("Substrate EC target, P1");
     expect(settingWords("no_such_setting")).toBeUndefined();
   });
-  it("gives the Schedule the Irrigation plan's words", () => {
+  it("gives the Schedule Today's words", () => {
     for (const [key, label] of Object.entries(parameterLabels))
       expect(label, key).toBe(settingWords(key)!.label);
-    for (const [key, help] of Object.entries(parameterHelp))
-      expect(help, key).toBe(settingWords(key)!.help);
   });
   it("explains every irrigation setting: what it is and when it acts", () => {
     const irrigation = shown.filter((param) =>

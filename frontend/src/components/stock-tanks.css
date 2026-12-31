@@ -1,0 +1,121 @@
+/* Stock tanks: a row each, with what is left as a bar and its low mark across it. */
+.stock-table small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: 450;
+}
+.stock-table td:last-child {
+  text-align: right;
+}
+.stock-left {
+  display: inline-grid;
+  grid-template-columns: 124px auto;
+  align-items: center;
+  gap: 14px;
+}
+.stock-level {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--chart-hold);
+}
+.stock-level i {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: var(--chart-water);
+}
+.stock-level[data-tone="high"] i {
+  background: var(--warning);
+}
+.stock-level[data-tone="over"] i {
+  background: var(--destructive);
+}
+.stock-level b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1.5px;
+  background: var(--ink);
+}
+.stock-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+.stock-history summary {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stock-history .table-scroll {
+  margin: 10px -24px -12px;
+}
+.stock-level-form {
+  display: grid;
+  gap: 6px;
+}
+.stock-level-form .unit-input input:not([type="checkbox"]) {
+  padding-right: 90px;
+}
+.stock-editor {
+  max-width: 780px !important;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.stock-editor-rows {
+  display: grid;
+}
+.stock-editor-rows fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) 44px;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.stock-editor-rows fieldset > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.stock-editor-rows input:not([type="checkbox"]),
+.stock-editor-rows select {
+  width: 100%;
+}
+.stock-editor-rows .unit-input input:not([type="checkbox"]) {
+  padding-right: 28px;
+}
+.stock-editor-add {
+  justify-self: start;
+}
+@media (max-width: 767px) {
+  .stock-left {
+    grid-template-columns: 88px auto;
+    gap: 10px;
+  }
+  .stock-table td:last-child {
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+  .stock-table td:last-child::before {
+    display: none;
+  }
+  .stock-history .table-scroll {
+    margin-inline: -16px;
+  }
+  .stock-editor-rows fieldset {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stock-editor-rows fieldset > div:nth-of-type(1) {
+    grid-column: span 2;
+  }
+  .stock-editor-rows fieldset > .btn {
+    justify-self: start;
+  }
+}

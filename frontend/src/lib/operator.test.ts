@@ -45,12 +45,10 @@ describe("workspace response transport", () => {
     expect(errorText(refused)).toBe(REFUSAL);
   });
   it("says an integration without the action needs updating", async () => {
-    const send = vi
-      .fn()
-      .mockRejectedValue({
-        code: "not_found",
-        message: "Service crop_steering.feed_get not found.",
-      });
+    const send = vi.fn().mockRejectedValue({
+      code: "not_found",
+      message: "Service crop_steering.feed_get not found.",
+    });
     const { client } = insideHomeAssistant(send);
     await expect(client.operator("feed_get", { room_id: "room:" })).rejects.toThrow(
       /updated PHASE Control/,
@@ -97,7 +95,7 @@ describe("workspace response transport", () => {
       "services/crop_steering/feed_clear_warning?return_response",
       { room_id: "room:f1_" },
     );
-    // A zone's test shot, from Settings → Rooms & hardware → Tests.
+    // A zone's test shot, from Settings → Rooms & hardware.
     await client.operator("test_shot", { room_id: "room:f1_", zone: 2 });
     expect(callApi).toHaveBeenLastCalledWith(
       "POST",

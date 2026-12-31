@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BookOpen, Download, Plus, Trash2, Upload, RefreshCw } from "lucide-react";
+import { Download, LibraryBig, Trash2, Upload, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { fullDate } from "@/lib/dates";
 import type { GrowPlan } from "@/lib/operator-types";
 import { errorText } from "@/lib/utils";
 import {
@@ -31,7 +32,9 @@ import {
 } from "@/lib/recipe-library";
 import "./recipe-library.css";
 
+/** The library is one dialog: the list, then what is being saved, looked at or removed. */
 type LibraryDialog =
+  | { kind: "list" }
   | { kind: "save"; plan: GrowPlan; imported: boolean }
   | { kind: "preview" | "remove"; recipe: Recipe };
 export interface RecipeLibraryProps {
@@ -174,9 +177,9 @@ export function RecipeLibrary({
           plan: dialog.plan,
         }),
       );
-      setDialog(null);
+      setDialog({ kind: "list" });
       setError("");
-      setNotice("Strategy saved in this browser for this room. Home Assistant was not changed.");
+      setNotice("Saved in this browser. Nothing in Home Assistant changed.");
     } catch (e) {
       setError(errorText(e));
     }
@@ -189,7 +192,7 @@ export function RecipeLibrary({
       onLoad(prepared);
       setDialog(null);
       setError("");
-      setNotice("Strategy loaded into the local draft. Review and save it when ready.");
+      setNotice("");
     } catch (e) {
       setError(errorText(e));
     }
@@ -198,144 +201,47 @@ export function RecipeLibrary({
     if (!available || dialog?.kind !== "remove") return;
     try {
       setLibrary(removeRecipe(window.localStorage, available, dialog.recipe.id));
-      setDialog(null);
+      setDialog({ kind: "list" });
       setError("");
-      setNotice("Strategy removed from this browser library.");
+      setNotice(`Removed “${dialog.recipe.name}”.`);
     } catch (e) {
       setError(errorText(e));
     }
   }
   const message = error || storageError;
+  const count = available?.recipes.length ?? 0;
+  const zonesIn = (saved: GrowPlan) =>
+    `${saved.zones.length} ${saved.zones.length === 1 ? "zone" : "zones"}`;
+  const facts = (saved: GrowPlan) =>
+    `${zonesIn(saved)}, ${saved.profiles.length} endpoint ${
+      saved.profiles.length === 1 ? "profile" : "profiles"
+    }`;
+  const kind = dialog?.kind;
+  const back = () => {
+    setDialog({ kind: "list" });
+    setError("");
+  };
   return (
     <>
-      <details className="panel recipe-library" data-recipe-library>
-        <summary>
-          <BookOpen size={18} />
-          <strong>Strategy library</strong>
-          <span>{available?.recipes.length ?? 0} saved</span>
-        </summary>
-        <div className="recipe-library-body">
-          <p className="muted small">
-            Your own reusable strategies for {roomName}. Stored only in this browser
-            {demo ? " · demo library" : ""}. Export copies to keep a backup. Loading one keeps each
-            zone&apos;s current start date. The Schedule&apos;s own Import takes the start dates in
-            the file.{" "}
-            {demo
-              ? "Demo examples are synthetic interface demonstrations, not cultivation recommendations. Your saved demo strategies are preserved."
-              : "The library starts empty."}
-          </p>
-          <div className="recipe-library-actions">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openSave(plan)}
-              disabled={blocked || reading}
-            >
-              <Plus size={15} />
-              Save current as a strategy
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fileRef.current?.click()}
-              disabled={blocked || reading}
-            >
-              <Upload size={15} />
-              {reading ? "Reading file…" : "Import strategy file"}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={reload}>
-              <RefreshCw size={15} />
-              Reload library
-            </Button>
-            {available?.raw && storageError && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => download(available.raw!, "recipe-library-recovery.json")}
-              >
-                Download stored data
-              </Button>
-            )}
-          </div>
-          <input
-            className="sr-only"
-            type="file"
-            accept="application/json,.json"
-            aria-label="Import strategy file"
-            ref={fileRef}
-            onChange={(event) => void importFile(event.target.files?.[0])}
-          />
-          {message && (
-            <p className="workspace-message error" role="alert">
-              {message}
-            </p>
-          )}
-          {notice && (
-            <p className="workspace-message" role="status">
-              {notice}
-            </p>
-          )}
-          {!blocked && !available.recipes.length && (
-            <p className="recipe-empty">
-              No saved strategies yet. Save the one you have configured, or import your own export.
-            </p>
-          )}
-          {!!available?.recipes.length && (
-            <ul className="recipe-list">
-              {available.recipes.map((recipe) => (
-                <li key={recipe.id}>
-                  <div>
-                    <strong>{recipe.name}</strong>
-                    <span>
-                      {recipe.plan.zones.length} zones · {recipe.plan.profiles.length} profiles ·
-                      saved {new Date(recipe.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="recipe-list-actions">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setDialog({ kind: "preview", recipe });
-                        setReplace(false);
-                        setError("");
-                      }}
-                    >
-                      Preview strategy<span className="sr-only"> {recipe.name}</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        download(exportRecipe(recipe, roomName), planFileName(recipe.name))
-                      }
-                      aria-label={`Export strategy ${recipe.name}`}
-                    >
-                      <Download size={16} />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={blocked}
-                      onClick={() => {
-                        setDialog({ kind: "remove", recipe });
-                        setError("");
-                      }}
-                      aria-label={`Remove strategy ${recipe.name}`}
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="muted small">
-            Up to {MAX_RECIPES} strategies per room. Loading changes a local draft. It does not
-            activate irrigation.
-          </p>
-        </div>
-      </details>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setNotice("");
+          setDialog({ kind: "list" });
+        }}
+      >
+        <LibraryBig aria-hidden="true" /> Library
+      </Button>
+      <input
+        className="sr-only"
+        type="file"
+        accept="application/json,.json"
+        aria-label="Import strategy file"
+        tabIndex={-1}
+        ref={fileRef}
+        onChange={(event) => void importFile(event.target.files?.[0])}
+      />
       <Dialog
         open={!!dialog}
         onOpenChange={(open) => {
@@ -345,23 +251,114 @@ export function RecipeLibrary({
           }
         }}
       >
-        <DialogContent className="recipe-dialog">
+        <DialogContent className="recipe-dialog" data-recipe-library={kind}>
           <DialogHeader>
             <DialogTitle>
-              {dialog?.kind === "save"
+              {kind === "save"
                 ? "Save strategy"
-                : dialog?.kind === "remove"
-                  ? "Remove saved strategy?"
-                  : "Preview strategy"}
+                : kind === "remove"
+                  ? "Remove this strategy?"
+                  : dialog?.kind === "preview"
+                    ? dialog.recipe.name
+                    : "Strategy library"}
             </DialogTitle>
             <DialogDescription>
-              {dialog?.kind === "remove"
-                ? "This removes the browser copy. Your current strategy and Home Assistant settings stay unchanged."
-                : dialog?.kind === "save"
-                  ? "Save it under a name in this room's browser library."
-                  : "Inspect the strategy before loading it into a local draft. Current zone start dates will be kept."}
+              {kind === "remove"
+                ? "Only the copy in this browser goes. The schedule on show and Home Assistant stay as they are."
+                : kind === "save"
+                  ? "Name it, and it’s kept in this browser for this room."
+                  : kind === "preview"
+                    ? "Loading it changes your draft here, and nothing in the room. Each zone keeps its own start date."
+                    : `Strategies you’ve saved for ${roomName}, kept in this browser only. Export the ones you’d miss.${
+                        demo ? " The demo’s two are examples, not growing advice." : ""
+                      }`}
             </DialogDescription>
           </DialogHeader>
+          {kind === "list" && (
+            <>
+              <div className="btn-row">
+                <Button size="sm" onClick={() => openSave(plan)} disabled={blocked || reading}>
+                  Save this schedule
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={blocked || reading}
+                >
+                  <Upload aria-hidden="true" />
+                  {reading ? "Reading file…" : "Import a file"}
+                </Button>
+                {(message || blocked) && (
+                  <Button variant="outline" size="sm" onClick={reload}>
+                    <RefreshCw aria-hidden="true" /> Reload library
+                  </Button>
+                )}
+                {available?.raw && storageError && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => download(available.raw!, "recipe-library-recovery.json")}
+                  >
+                    Download stored data
+                  </Button>
+                )}
+              </div>
+              {!blocked && !count && (
+                <p className="recipe-empty">
+                  Nothing saved yet. Save the schedule you have, or import a file.
+                </p>
+              )}
+              {count > 0 && (
+                <ul className="recipe-list">
+                  {available!.recipes.map((recipe) => (
+                    <li key={recipe.id}>
+                      <div>
+                        <strong>{recipe.name}</strong>
+                        <span>
+                          {zonesIn(recipe.plan)}, saved {fullDate(recipe.createdAt)}
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDialog({ kind: "preview", recipe });
+                          setReplace(false);
+                          setError("");
+                        }}
+                      >
+                        Open<span className="sr-only"> {recipe.name}</span>
+                      </Button>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() =>
+                          download(exportRecipe(recipe, roomName), planFileName(recipe.name))
+                        }
+                        aria-label={`Export strategy ${recipe.name}`}
+                      >
+                        <Download aria-hidden="true" />
+                      </Button>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        disabled={blocked}
+                        onClick={() => {
+                          setDialog({ kind: "remove", recipe });
+                          setError("");
+                        }}
+                        aria-label={`Remove strategy ${recipe.name}`}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="source">Up to {MAX_RECIPES} for each room.</p>
+            </>
+          )}
           {dialog?.kind === "save" && (
             <div className="recipe-form">
               <div>
@@ -385,7 +382,7 @@ export function RecipeLibrary({
                 />
               </div>
               <div>
-                <Label htmlFor="recipe-source">Source URL (optional)</Label>
+                <Label htmlFor="recipe-source">Web address (optional)</Label>
                 <Input
                   id="recipe-source"
                   type="url"
@@ -395,64 +392,54 @@ export function RecipeLibrary({
                   placeholder="https://…"
                 />
               </div>
-              <p className="muted small">
-                {dialog.plan.zones.length} zone schedules · {dialog.plan.profiles.length} endpoint
-                profiles
-                {dialog.imported ? " · imported" : " · copy of the current local draft"}.
+              <p className="source">
+                {facts(dialog.plan)}, {dialog.imported ? "from the file" : "as they stand here"}.
               </p>
             </div>
           )}
           {dialog?.kind === "preview" && (
             <div className="recipe-inspection">
-              <h3>{dialog.recipe.name}</h3>
               {dialog.recipe.notes && <p className="recipe-notes">{dialog.recipe.notes}</p>}
               {dialog.recipe.sourceUrl && (
-                <a href={dialog.recipe.sourceUrl} target="_blank" rel="noopener noreferrer">
-                  User-provided source
+                <a
+                  className="link-button"
+                  href={dialog.recipe.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Where it came from
                 </a>
               )}
-              <div
-                className="table-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Strategy zone schedules"
-              >
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Zone</th>
-                      <th>Start date kept</th>
-                      <th>Schedule</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dialog.recipe.plan.zones.map((zone) => (
-                      <tr key={zone.zone_id}>
-                        <td>Zone {zone.zone_id}</td>
-                        <td>
-                          {plan.zones.find((current) => current.zone_id === zone.zone_id)
-                            ?.start_date ?? "Not in this room"}
-                        </td>
-                        <td>
-                          {zone.schedule
-                            .map((block) => `Days ${block.start_day}-${block.end_day}`)
-                            .join(", ")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="rows recipe-zones" aria-label="Strategy zone schedules">
+                {dialog.recipe.plan.zones.map((zone) => {
+                  const kept = plan.zones.find((current) => current.zone_id === zone.zone_id);
+                  return (
+                    <li key={zone.zone_id}>
+                      <strong>Zone {zone.zone_id}</strong>
+                      <span>
+                        {zone.schedule
+                          .map((item) => `days ${item.start_day}-${item.end_day} at ${item.bias}%`)
+                          .join(", ")
+                          .replace(/^d/, "D") || "Nothing scheduled"}
+                        <small>
+                          {kept
+                            ? `Starts ${kept.start_date ? fullDate(`${kept.start_date}T12:00:00`) : "with no date yet"}`
+                            : "Not in this room"}
+                        </small>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
               <details>
-                <summary>Inspect saved profiles and schedules</summary>
+                <summary>Every value in it</summary>
                 <pre tabIndex={0} role="region" aria-label="Saved strategy JSON">
                   {JSON.stringify(dialog.recipe.plan, null, 2)}
                 </pre>
               </details>
               {!canLoad && (
-                <p className="workspace-message">
-                  Loading is unavailable while the strategy is active, armed, busy or disconnected.
-                  Exporting a saved strategy remains available.
+                <p className="callout" data-tone="info">
+                  Disarm the schedule before loading this one. It can still be exported.
                 </p>
               )}
               {dirty && (
@@ -462,50 +449,57 @@ export function RecipeLibrary({
                     checked={replace}
                     onChange={(event) => setReplace(event.target.checked)}
                   />
-                  Replace the current unsaved draft with this strategy.
+                  Replace my unsaved changes
                 </label>
               )}
             </div>
           )}
           {dialog?.kind === "remove" && (
             <p>
-              <strong>{dialog.recipe.name}</strong> will be removed. Export it first if you need a
-              backup.
+              <strong>{dialog.recipe.name}</strong> will be gone. Export it first if you want a
+              copy.
             </p>
           )}
-          {validation && dialog?.kind !== "remove" && (
-            <p className="workspace-message error" role="alert">
+          {notice && kind === "list" && (
+            <p className="success-text" role="status">
+              {notice}
+            </p>
+          )}
+          {validation && kind !== "remove" && (
+            <p className="callout" data-tone="critical" role="alert">
               {validation}
             </p>
           )}
           {message && (
-            <p className="workspace-message error" role="alert">
+            <p className="callout" data-tone="critical" role="alert">
               {message}
             </p>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialog(null)}>
-              {dialog?.kind === "preview" ? "Keep current draft" : "Cancel"}
-            </Button>
-            {dialog?.kind === "save" && (
-              <Button onClick={persistRecipe} disabled={blocked || !name.trim() || !!validation}>
-                Save to library
+          {kind !== "list" && (
+            <DialogFooter>
+              <Button variant="outline" onClick={back}>
+                {kind === "preview" ? "Back" : "Cancel"}
               </Button>
-            )}
-            {dialog?.kind === "preview" && (
-              <Button
-                onClick={loadRecipe}
-                disabled={!canLoad || !candidate || !!validation || (dirty && !replace)}
-              >
-                Load into local draft
-              </Button>
-            )}
-            {dialog?.kind === "remove" && (
-              <Button variant="destructive" onClick={deleteRecipe} disabled={blocked}>
-                Remove strategy
-              </Button>
-            )}
-          </DialogFooter>
+              {kind === "save" && (
+                <Button onClick={persistRecipe} disabled={blocked || !name.trim() || !!validation}>
+                  Save to library
+                </Button>
+              )}
+              {kind === "preview" && (
+                <Button
+                  onClick={loadRecipe}
+                  disabled={!canLoad || !candidate || !!validation || (dirty && !replace)}
+                >
+                  Load into the schedule
+                </Button>
+              )}
+              {kind === "remove" && (
+                <Button variant="destructive" onClick={deleteRecipe} disabled={blocked}>
+                  Remove strategy
+                </Button>
+              )}
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </>

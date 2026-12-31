@@ -443,7 +443,9 @@ export async function applyChanges(
       );
       const readback = await client.state(change.entityId);
       if (!isCurrent())
-        throw new Error("Room or connection changed during write; result is unconfirmed.");
+        throw new Error(
+          "The room or the connection changed while this was being saved. Check it before trying again.",
+        );
       const matches =
         typeof change.value === "number"
           ? numeric(readback) !== null && Math.abs(numeric(readback)! - change.value) < 1e-6

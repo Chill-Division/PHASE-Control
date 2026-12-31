@@ -112,7 +112,9 @@ describe("the demo's two-probe zone", () => {
     let demo = createDemo();
     const room = discoverRooms(demo).find((r) => r.id === "room:")!;
     const zone = buildRoom(demo, room).zones.find((z) => z.id === 1)!;
-    expect(zone.probes.vwc?.readings.map((r) => r.value)).toEqual([54, 58]);
+    // One probe reads two points under the zone's average, the other two over.
+    const reads = zone.vwc.value!;
+    expect(zone.probes.vwc?.readings.map((r) => r.value)).toEqual([reads - 2, reads + 2]);
     expect(zone.probes.vwc?.method).toBe("Average");
     const entityId = zone.probes.vwc!.entityId!;
     const view = buildRoom(demo, room);
@@ -124,7 +126,7 @@ describe("the demo's two-probe zone", () => {
       "Lowest",
     );
     const after = buildRoom(demo, room).zones.find((z) => z.id === 1)!;
-    expect(after.vwc.value).toBe(54);
+    expect(after.vwc.value).toBe(reads - 2);
     expect(after.probes.vwc?.method).toBe("Lowest");
   });
 });

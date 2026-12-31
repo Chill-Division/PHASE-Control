@@ -1,0 +1,18 @@
+.day-bars [data-bar] {
+  fill: var(--chart-context);
+}
+.day-bars [data-bar="key"] {
+  fill: var(--chart-key);
+}
+.day-bars [data-bar="partial"] {
+  opacity: 0.5;
+}
+.day-bars [data-pointed] {
+  filter: brightness(0.9);
+}
+.day-bars .bar-target {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}

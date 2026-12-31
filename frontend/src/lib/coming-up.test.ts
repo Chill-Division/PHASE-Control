@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { comingUp, dialZones } from "../components/overview-parts";
+import { comingUp } from "./coming-up";
+import { zoneDay } from "./zone-day";
 import type { Lane } from "../components/day-timeline";
 import type { GrowDay } from "./day-timeline";
 
@@ -254,7 +255,7 @@ describe("Coming up", () => {
     ]);
   });
   it("says a one-valve room's shots once, for all its zones", () => {
-    // Owner, 2026-10-22: one valve waters every zone at once, so the first zone's lane is the room's.
+    // One valve waters every zone at once, so the first zone's lane is the room's.
     const other = lane("Bench B", {
       projection: {
         points: [],
@@ -294,13 +295,13 @@ describe("Coming up", () => {
         item.text,
       ]),
     );
-    // The clock draws the shots ahead on every zone's ring, as one shot waters them all.
-    expect(dialZones(lanes, DAY, NOW, true).map((ring) => ring.planned?.length)).toEqual([4, 4]);
+    // Every zone's row draws the shots ahead, as one shot waters them all.
+    const ahead = (rows: Lane[]) =>
+      rows.map((row) => zoneDay(row, rows, DAY, NOW, true).ahead.length);
+    expect(ahead(lanes)).toEqual([4, 4]);
     // With its probe in the room's reading, the first zone's lane is still the room's.
     const first = lane("Bench 1", { ...day, projection: { points: [], shots: [] } });
-    expect(
-      dialZones([first, lane("Bench 2", day)], DAY, NOW, true).map((ring) => ring.planned?.length),
-    ).toEqual([0, 0]);
+    expect(ahead([first, lane("Bench 2", day)])).toEqual([0, 0]);
   });
   it("expects no shot from a zone that is stopped or held", () => {
     // Held, the controller still says what it waits for (here a P2 top-up under its trigger).
@@ -342,6 +343,12 @@ describe("Coming up", () => {
       ["18:09", "All zones", "Ramp-up shot 4 (predicted)"],
       ["18:24", "All zones", "Ramp-up shot 5 (predicted)"],
     ]);
+  });
+  it("names every zone of a shot they take together, so each zone's own next one is found", () => {
+    const later = lane("Zone 3", { projection: { points: [], shots: [] } });
+    const joined = comingUp([lane("Zone 1"), lane("Zone 2"), later], DAY, NOW);
+    expect(joined[0]).toMatchObject({ who: "Zone 1, Zone 2", zones: ["Zone 1", "Zone 2"] });
+    expect(joined.at(-1)).toMatchObject({ who: "Room", zones: [] });
   });
   it("promises P0's first ramp-up shot only for a zone under its peak", () => {
     // decide() fires no ramp shot in a P1 that starts at its peak (P0 timed out on a wet zone).

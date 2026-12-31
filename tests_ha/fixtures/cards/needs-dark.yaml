@@ -1,7 +1,7 @@
 type: markdown
 content: |-
   {%- set rooms = [{"name": "Room A", "px": ""}, {"name": "Room B", "px": "roomb_"}] %}
-  {%- set c = {"P0": "#e0a04a", "P1": "#45c29b", "P2": "#7aa5ec", "P3": "#9b98e3", "critical": "#f28b82", "warning": "#ff9800", "info": "#9aa5b1", "ok": "#81c995"} %}
+  {%- set c = {"P0": "#D9773A", "P1": "#5B8FD6", "P2": "#4FA873", "P3": "#A874E4", "critical": "#F4978E", "warning": "#D9773A", "info": "#B9B9B4", "ok": "#FFFFFF"} %}
   {%- macro ago(t) -%}
   {%- set m = ((now() - t).total_seconds() / 60) | int -%}
   {{ '<1 min' if m < 1 else m ~ ' min' if m < 120 else (m // 60) ~ ' h' if m < 2880 else (m // 1440) ~ ' d' }}
@@ -25,7 +25,7 @@ content: |-
   {%- endfor %}
   {%- endfor %}
   {%- if not ns.any %}
-  <font color="#81c995"><ha-icon icon="mdi:check-circle-outline"></ha-icon></font> Nothing needs you.
+  <font color="#FFFFFF"><ha-icon icon="mdi:check-circle-outline"></ha-icon></font> Nothing needs you.
   {%- endif %}
 
   [Open PHASE Control](/crop-steering)

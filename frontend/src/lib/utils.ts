@@ -23,3 +23,12 @@ export function errorText(e: unknown): string {
   }
   return String(e);
 }
+
+/** Text written with straight quotes, as the controller and the error codes write theirs, set as the
+ * rest of the dashboard is: "it’s", and ‘unavailable’ in quotes. */
+export const typeset = (text: string) =>
+  text
+    .replace(/(^|[\s(])'/g, "$1‘")
+    .replace(/'/g, "’")
+    .replace(/(^|[\s(])"/g, "$1“")
+    .replace(/"/g, "”");

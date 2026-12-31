@@ -1,0 +1,97 @@
+/* A zone's day as its targets make it. */
+.planning-side {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.planning-svg-wrap {
+  width: 100%;
+  min-width: 0;
+}
+/* A target to drag is a ring in the plan's colour. One Auto setpoints looks after is a dot. */
+.plan-ring {
+  fill: var(--surface);
+  stroke: var(--chart-plan);
+  stroke-width: 3;
+}
+.planning-handle {
+  cursor: ns-resize;
+  touch-action: none;
+}
+.planning-handle:focus {
+  outline: none;
+}
+.planning-handle:focus-visible {
+  outline: none;
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.plan-shot {
+  fill: none;
+  stroke: var(--chart-water);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.plan-shot.rescue {
+  stroke: var(--destructive);
+}
+.planning-says {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 12px;
+  font-size: 14.5px;
+}
+.planning-says svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+}
+.planning-advice,
+.planning-warnings {
+  margin-top: 14px;
+  padding: 12px 18px;
+  font-size: 14.5px;
+}
+.planning-warnings {
+  display: flex;
+  gap: 10px;
+}
+.planning-warnings svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+.planning-missing {
+  margin-top: 12px;
+}
+.planning-assumptions {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.planning-assumptions summary {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.planning-assumptions p,
+.planning-assumptions ul {
+  max-width: 88ch;
+  margin-top: 10px;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+.planning-assumptions ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+@media (max-width: 767px) {
+  .planning-side {
+    justify-items: start;
+  }
+}

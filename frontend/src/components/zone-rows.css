@@ -1,0 +1,224 @@
+/* The day, a row a zone: its reading, its day on the hours every row shares, and what it was given. */
+.zone-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr) 214px;
+  border-top: 1px solid var(--border);
+}
+.zone-row:first-child {
+  border-top: 0;
+}
+.zone-plot {
+  min-width: 0;
+}
+.zone-row-who {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 10px 0 24px;
+}
+/* The whole row opens the zone: its name is the button, stretched over the row. */
+.zone-row-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+.zone-row-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.zone-row-name:focus-visible {
+  outline: none;
+}
+.zone-row-name:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.zone-row:hover .zone-row-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.zone-row-vwc {
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.zone-row-vwc small {
+  font-size: max(0.6em, 14px);
+}
+.zone-row-vwc[data-stale] {
+  color: var(--muted-foreground);
+}
+.zone-row-none {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.zone-row-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 1.35em;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.zone-row-note svg {
+  flex: none;
+  margin-top: 1px;
+}
+.zone-row-note[data-tone="warning"] {
+  color: var(--warning-ink);
+}
+.zone-row-note[data-tone="critical"] {
+  color: var(--destructive);
+}
+.zone-row-empty {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.zone-row-facts {
+  align-content: center;
+  padding: 0 52px 0 22px;
+}
+.zone-row-facts [data-held],
+.zone-row-facts [data-share="full"] {
+  color: var(--destructive);
+}
+.zone-row-facts [data-share="high"] {
+  color: var(--warning-ink);
+}
+.zone-row-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.zone-rows-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 32px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}
+.legend i[data-key="held"] {
+  border-color: var(--destructive);
+  border-width: 4px;
+}
+
+/* The marks every day chart shares. */
+.chart-svg .night {
+  fill: var(--chart-night);
+}
+.chart-svg .band-fill {
+  fill: var(--chart-hold);
+}
+.chart-svg .band-edge {
+  fill: none;
+  stroke: var(--line-strong);
+}
+.chart-svg .shot-mark {
+  fill: var(--chart-water);
+}
+.chart-svg .shot-mark.ahead {
+  opacity: var(--chart-ahead);
+}
+/* A label at night keeps a halo of the night, whatever passes behind it. */
+.chart-svg .night-label {
+  paint-order: stroke;
+  stroke: var(--chart-night);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.chart-svg .held-mark {
+  fill: var(--destructive);
+}
+.chart-svg .now-pill {
+  fill: var(--ink);
+}
+.chart-svg text.now-pill-text {
+  fill: var(--on-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+/* A phase over is grey, the one now is the accent, and one to come is only an outline. */
+.phase-bar rect {
+  fill: var(--chart-grid);
+}
+.phase-bar text {
+  fill: var(--foreground) !important;
+  font-size: 12px !important;
+  font-weight: 600;
+}
+.phase-bar[data-state="now"] rect {
+  fill: var(--primary);
+}
+.phase-bar[data-state="now"] text {
+  fill: var(--primary-foreground) !important;
+}
+.phase-bar[data-state="ahead"] rect {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+}
+.phase-bar[data-state="ahead"] text {
+  fill: var(--muted-foreground) !important;
+}
+
+@media (max-width: 1060px) {
+  .zone-row {
+    grid-template-columns: 150px minmax(0, 1fr) 206px;
+  }
+  .zone-row-who {
+    padding-left: 18px;
+  }
+  .zone-row-facts {
+    padding: 0 40px 0 14px;
+  }
+}
+/* On a phone each zone is a card of its own, its readings over its chart. */
+@media (max-width: 767px) {
+  .zone-rows {
+    display: grid;
+    gap: 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .zone-row,
+  .zone-row:first-child {
+    grid-template-columns: minmax(0, 1fr) auto;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .zone-row-who {
+    justify-content: flex-start;
+    padding: 18px 12px 12px 18px;
+  }
+  .zone-row-facts {
+    grid-area: 1 / 2;
+    align-content: start;
+    padding: 18px 58px 12px 0;
+  }
+  .zone-row > .zone-plot {
+    grid-column: 1 / -1;
+  }
+  .zone-rows-foot {
+    padding: 4px 2px 0;
+    border-top: 0;
+  }
+}

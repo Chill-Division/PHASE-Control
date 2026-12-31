@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Beaker, Droplets, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +13,8 @@ import { number } from "@/components/dashboard";
 import { canRefill, duration, levelPct, type FeedDocument } from "@/lib/feed";
 import { fillRefusal, levelMm, readBatchStatus } from "@/lib/feed-status";
 import { descriptor } from "@/lib/model";
+import { jugWords } from "@/lib/setup-words";
+import { readTicks, saveTicks } from "@/lib/room-ticks";
 import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
 import "./room-tests.css";
@@ -39,11 +40,12 @@ export function testShotLitres(zone: TestZone): number | null {
 const clock = (iso: string | null | undefined) => {
   const at = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(at)
-    ? ` at ${new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    ? ` at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
     : "";
 };
 
-/** Settings → Rooms & hardware → Tests: check that the room's hardware works. Each test asks the
+/** Settings › Rooms & hardware: the steps that show a room's hardware works, to tick off for a new
+ * room or after changing a part of it. The ticks are kept on this device. Two steps ask the
  * controller app, as a button in Home Assistant does: a zone's Test Shot (test_shot), and a refill of
  * the reservoir (feed_mix). The controller refuses a refill asked for by hand that could overflow
  * the reservoir; a person who has checked that the fill fits may run it anyway. */
@@ -68,6 +70,7 @@ export function RoomTests({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [ticks, setTicks] = useState(() => readTicks(controller.roomId));
   const zone = (shared ? undefined : zones.find((z) => z.id === zoneId)) ?? zones[0];
   // One valve for every zone: the shot waters them all, each its own drippers' worth.
   const watered = shared ? zones : zone ? [zone] : [];
@@ -95,7 +98,7 @@ export function RoomTests({
       : null;
   // A refill holds this room's watering until it ends, and every other room's while its fresh water
   // or a doser runs (controller.py _batch_hold).
-  const waits = `This room's watering waits until it finishes.${controller.rooms.length > 1 ? " Other rooms wait while its fresh water or a doser runs." : ""}`;
+  const waits = `This room’s watering waits until it finishes.${controller.rooms.length > 1 ? " Other rooms wait while its fresh water or a doser runs." : ""}`;
   // What the controller checks before a refill asked for by hand (controller.py _fill_overflow).
   const sensor = attributes.reservoir_distance_sensor;
   // The controller's reading once it reports, as on the Reservoir page.
@@ -167,77 +170,151 @@ export function RoomTests({
     }
   }
 
+  const jug = jugWords(zones.map((item) => item.flowLph));
+  const steps: { id: string; flag?: "Check" | "Stop"; text: ReactNode; control?: ReactNode }[] = [
+    {
+      id: "jug",
+      text: "Put a jug under one dripper in each zone.",
+    },
+    {
+      id: "shot",
+      flag: "Check",
+      text: shared
+        ? `Run a ${TEST_SHOT_S} second test shot. Water should come out in every zone.`
+        : `Run a ${TEST_SHOT_S} second test shot in each zone. Water should come out in that zone and nowhere else.`,
+      control: (
+        <span className="room-test">
+          {!shared && zones.length > 1 && (
+            <select
+              id="room-test-zone"
+              aria-label="Zone to test"
+              value={zone?.id ?? ""}
+              disabled={!!why || busy}
+              onChange={(event) => setZoneId(Number(event.target.value))}
+            >
+              {zones.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!!why || busy || !zone}
+            onClick={() => {
+              setNotice("");
+              setError("");
+              setAsk("shot");
+            }}
+          >
+            Run a test shot
+          </Button>
+        </span>
+      ),
+    },
+    {
+      id: "minute",
+      flag: "Check",
+      text: `Open ${shared ? "the valve" : "each zone’s valve"} by hand for 60 seconds. ${jug ?? "Set each zone’s dripper flow below to know what the jug should hold."}`,
+    },
+    {
+      id: "out",
+      flag: "Stop",
+      text: "if a jug is more than 10% out. Clear the dripper, or change its flow under Zones, then do it again.",
+    },
+    {
+      id: "probe",
+      flag: "Check",
+      text: "Lift each probe out of its pot. That zone’s moisture should drop within a few minutes.",
+    },
+    { id: "back", text: "Put the probes back where the drippers wet the pot." },
+    ...(refillable
+      ? [
+          {
+            id: "refill",
+            flag: "Check" as const,
+            text: (
+              <>
+                Run a test refill. It fills, doses and mixes as an automatic one does. {waits}
+                {!why && refillWhy && <small>{refillWhy}</small>}
+              </>
+            ),
+            control: (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!!why || busy || !!refillWhy}
+                onClick={() => void openRefill()}
+              >
+                Run a test refill
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ];
+  const done = steps.filter((step) => ticks.includes(step.id)).length;
+  const tick = (ids: string[]) => {
+    setTicks(ids);
+    saveTicks(controller.roomId, ids);
+  };
   return (
-    <section className="panel workspace-card" data-room-tests ref={ref}>
-      <div className="workspace-section-heading">
-        <div>
-          <h2>Tests</h2>
-          <p className="muted">
-            Check that the hardware works. The controller app runs each test at its next pass,
-            through the same safety checks as everything it does, and Insights → Activity says how
-            it went.
-          </p>
-        </div>
+    <section className="sec" data-room-tests ref={ref} aria-labelledby="room-tests-title">
+      <div className="sec-head">
+        <h2 id="room-tests-title">Check it before it waters</h2>
+        <span className="muted">
+          {done} of {steps.length} ticked
+          {done > 0 && (
+            <>
+              {" "}
+              <button type="button" className="text-link" onClick={() => tick([])}>
+                Start again
+              </button>
+            </>
+          )}
+        </span>
+        <p>
+          {why ?? "Do this for a new room, and again after you change a valve, a pump or a probe."}
+        </p>
       </div>
-      {why && <p className="workspace-message">{why}</p>}
       {notice && (
-        <p className="workspace-message" role="status">
+        <p className="callout" role="status">
           {notice}
         </p>
       )}
-      <div className="room-tests">
-        <div className="room-test">
-          <h3>Test shot</h3>
-          <p className="muted small">
-            {shared
-              ? `Waters every zone for ${TEST_SHOT_S} seconds: the pump, then the valve for every zone, in the order a shot opens them.`
-              : `Waters one zone for ${TEST_SHOT_S} seconds: the pump, the mainline and the zone's valve, in the order a shot opens them.`}
-          </p>
-          <div className="room-test-controls">
-            {!shared && (
-              <div>
-                <Label htmlFor="room-test-zone">Zone</Label>
-                <select
-                  id="room-test-zone"
-                  value={zone?.id ?? ""}
-                  disabled={!!why || busy || !zones.length}
-                  onChange={(event) => setZoneId(Number(event.target.value))}
+      <div className="card flush">
+        <ol className="rows tick-steps">
+          {steps.map((step, index) => {
+            const ticked = ticks.includes(step.id);
+            return (
+              <li key={step.id} data-done={ticked || undefined} data-step={step.id}>
+                <button
+                  type="button"
+                  className="tick"
+                  aria-pressed={ticked}
+                  aria-label={`Step ${index + 1} done`}
+                  onClick={() =>
+                    tick(ticked ? ticks.filter((id) => id !== step.id) : [...ticks, step.id])
+                  }
                 >
-                  {zones.map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <Button
-              disabled={!!why || busy || !zone}
-              onClick={() => {
-                setNotice("");
-                setError("");
-                setAsk("shot");
-              }}
-            >
-              <Droplets size={16} /> Run a test shot
-            </Button>
-          </div>
-        </div>
-        {refillable && (
-          <div className="room-test">
-            <h3>Test refill</h3>
-            <p className="muted small">
-              Refills and mixes the reservoir now, as an automatic refill does: fresh water, then
-              the pump and recirculation, then each doser in turn. {waits}
-            </p>
-            <div className="room-test-controls">
-              <Button disabled={!!why || busy || !!refillWhy} onClick={() => void openRefill()}>
-                <Beaker size={16} /> Run a test refill
-              </Button>
-              {!why && refillWhy && <small className="muted">{refillWhy}</small>}
-            </div>
-          </div>
-        )}
+                  <Check aria-hidden="true" />
+                </button>
+                <p>
+                  <b>{index + 1}</b>
+                  {step.flag && (
+                    <span className="badge" data-flag={step.flag}>
+                      {step.flag}
+                    </span>
+                  )}{" "}
+                  {step.text}
+                </p>
+                {step.control}
+              </li>
+            );
+          })}
+        </ol>
       </div>
       {ask === "shot" && zone && (
         <Dialog open onOpenChange={(open) => !open && close()}>
@@ -247,31 +324,31 @@ export function RoomTests({
                 Water {named} for {TEST_SHOT_S} seconds now?
               </DialogTitle>
               <DialogDescription>
-                The controller app runs it at its next pass, within a minute. It doesn't run, and
-                Insights → Activity says why, while the room is Watching only or Room off, the zone
-                is off, a refill is running, a hardware fault is latched, the recirculation solenoid
-                is on, the reservoir is down to its minimum or the zone's daily water limit is
-                spent. It isn't kept for later, so ask again once that is sorted.
+                The controller app runs it at its next pass, within a minute. It doesn’t run while
+                the room is Watching only or Room off, the zone is off, a refill is running, a
+                hardware fault is latched, the recirculation solenoid is on, the reservoir is down
+                to its minimum or the zone’s daily water limit is spent. Insights → Activity says
+                which. It isn’t kept for later, so ask again once that’s sorted.
               </DialogDescription>
             </DialogHeader>
             <p>
               {litres === null
-                ? "This zone's plants, drippers and dripper flow are not all set, so the controller cannot size it."
+                ? "This zone’s plants, drippers and dripper flow are not all set, so the controller cannot size it."
                 : `About ${number(litres, 2)} L across ${plants} plants, ${number((litres * 1000) / plants, 0)} mL each.`}{" "}
-              Its water counts toward the zone's day, but it is not one of the day's shots, and Auto
+              Its water counts toward the zone’s day, but it is not one of the day’s shots, and Auto
               setpoints learns nothing from it.
             </p>
             {error && (
-              <p className="workspace-message error" role="alert">
+              <p className="field-error" role="alert">
                 {error}
               </p>
             )}
             <DialogFooter>
-              <Button variant="ghost" disabled={busy} onClick={close}>
+              <Button variant="outline" disabled={busy} onClick={close}>
                 Cancel
               </Button>
               <Button disabled={busy} onClick={() => void run()}>
-                {busy && <LoaderCircle className="spin" size={16} />} Run the test shot
+                {busy && <LoaderCircle className="spin" aria-hidden="true" />} Run the test shot
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -286,24 +363,21 @@ export function RoomTests({
               </DialogTitle>
               <DialogDescription>
                 {plan
-                  ? `The fresh water runs for ${duration(plan.fill_s)}, with the pump and recirculation from half-way${levelSetUp ? ", once the level reads at least 5 points higher (if it doesn't, the refill stops there)" : ""}. The dosers run one after another, and it recirculates for ${duration(plan.mix_s)}. ${waits}`
-                  : "Reading the room's feed recipe…"}
+                  ? `The fresh water runs for ${duration(plan.fill_s)}, with the pump and recirculation from half-way${levelSetUp ? ", once the level reads at least 5 points higher (if it doesn’t, the refill stops there)" : ""}. The dosers run one after another, and it recirculates for ${duration(plan.mix_s)}. ${waits}`
+                  : "Reading the room’s feed recipe…"}
               </DialogDescription>
             </DialogHeader>
             {plan && (
               <>
                 {!!plan.doses.length && (
-                  <table className="data-table res-plan" aria-label="This batch's doses">
+                  <table className="data-table room-test-doses" aria-label="This batch’s doses">
                     <tbody>
                       {plan.doses.map((dose) => (
                         <tr key={dose.doser}>
                           <td>
-                            {dose.label} <span className="muted small">doser {dose.doser}</span>
+                            <strong>{dose.label}</strong>, doser {dose.doser}
                           </td>
-                          <td className="numeric">
-                            {number(dose.ml, 0)}
-                            <span className="unit"> mL</span>
-                          </td>
+                          <td className="numeric">{number(dose.ml, 0)} mL</td>
                           <td className="numeric">{duration(dose.seconds)}</td>
                         </tr>
                       ))}
@@ -311,17 +385,17 @@ export function RoomTests({
                   </table>
                 )}
                 {plan.problem && (
-                  <p className="workspace-message error" role="alert">
+                  <p className="field-error" role="alert">
                     {plan.problem} The controller app will not start it.
                   </p>
                 )}
                 {!plan.problem && refusal && !forceable && (
-                  <p className="workspace-message error" role="alert">
+                  <p className="field-error" role="alert">
                     {refusal} The controller app will not start it until the level reads again.
                   </p>
                 )}
                 {!plan.problem && forceable && (
-                  <div className="workspace-message room-test-refusal">
+                  <div className="callout room-test-refusal" data-tone="warning">
                     <p>{refusal} The controller app will not start it on its own.</p>
                     <label>
                       <input
@@ -336,9 +410,9 @@ export function RoomTests({
                   </div>
                 )}
                 {!plan.problem && !levelSetUp && (
-                  <p className="workspace-message">
+                  <p className="callout" data-tone="warning">
                     {sensor
-                      ? "The reservoir's distances when full and when empty are not set"
+                      ? "The reservoir’s distances when full and when empty are not set"
                       : "No level sensor is mapped"}
                     , so nothing checks the level first. Make sure the fill fits, or it may overflow
                     the reservoir.
@@ -347,19 +421,19 @@ export function RoomTests({
               </>
             )}
             {error && (
-              <p className="workspace-message error" role="alert">
+              <p className="field-error" role="alert">
                 {error}
               </p>
             )}
             <DialogFooter>
-              <Button variant="ghost" disabled={busy} onClick={close}>
+              <Button variant="outline" disabled={busy} onClick={close}>
                 Cancel
               </Button>
               <Button
                 disabled={busy || !plan || !!plan.problem || (!!refusal && !(forceable && anyway))}
                 onClick={() => void run()}
               >
-                {busy && <LoaderCircle className="spin" size={16} />}{" "}
+                {busy && <LoaderCircle className="spin" aria-hidden="true" />}
                 {forceable && anyway ? "Refill and mix anyway" : "Refill and mix"}
               </Button>
             </DialogFooter>

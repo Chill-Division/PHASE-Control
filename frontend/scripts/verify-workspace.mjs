@@ -7,6 +7,15 @@ import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { fitsWidth } from "./fits-width.mjs";
 import { settled } from "./settled.mjs";
+import {
+  chooseRoom,
+  confirm,
+  currentRoom as current,
+  openSection,
+  openView,
+  runRoom,
+  saveBand,
+} from "./shell.mjs";
 const out = fileURLToPath(new URL("../../output/playwright/", import.meta.url));
 await mkdir(out, { recursive: true });
 // CI must exercise the checked-out artifact without relying on a developer's server.
@@ -72,41 +81,32 @@ async function fresh(route) {
   target.hash = "/" + route;
   await page.goto(target.toString(), { waitUntil: "networkidle" });
 }
-/** A section, by its short name in the rail: Overview, Strategy, Insights, Feed, Settings, Help. */
-async function navigate(label, target = page) {
-  await target.locator("nav.app-rail").getByRole("button", { name: label, exact: true }).click();
-}
+/** A section, by its short name in the top bar: Overview, Strategy, Insights, Feed, Settings, Help. */
+const navigate = (label, target = page) => openSection(target, label);
 async function navigateSchedule(target = page) {
   await navigate("Strategy", target);
-  await target
-    .getByRole("navigation", { name: "Irrigation strategy views" })
-    .getByRole("button", { name: "Schedule", exact: true })
-    .click();
+  await openView(target, "Schedule");
 }
 async function navigateSetup(target = page) {
   await navigate("Settings", target);
-  await target
-    .getByRole("navigation", { name: "Settings views" })
-    .getByRole("button", { name: "Rooms & hardware", exact: true })
-    .click();
+  await openView(target, "Rooms & hardware");
 }
-/** A room's card in the rooms column, which is how a desktop with more than one room picks one. */
-function roomCard(name, target = page) {
-  return target.locator("nav.rooms-column .room-card").filter({
-    has: target.locator(".room-card-head strong", { hasText: new RegExp(`^${name}$`) }),
-  });
-}
-/** The room the rooms column marks as the one on show. */
-async function currentRoom(target = page) {
-  return (
-    await target
-      .locator('nav.rooms-column .room-card[aria-current="page"] .room-card-head strong')
-      .innerText()
-  ).trim();
-}
-/** The Overview's heading, which is the room's name. */
+const currentRoom = (target = page) => current(target);
+/** The Overview's heading, which starts with the room's name and says what it is doing. */
 function overviewHeading(name, target = page) {
-  return target.locator("[data-overview]").getByRole("heading", { level: 1, name, exact: true });
+  return target
+    .locator("[data-room-status]")
+    .getByRole("heading", { level: 1, name: new RegExp(`^${name} `) });
+}
+/** Save and Discard at the foot of the screen, there while something isn't saved. */
+const save = (target = page) => saveBand(target).getByRole("button", { name: "Save", exact: true });
+const discard = (target = page) =>
+  saveBand(target).getByRole("button", { name: "Discard", exact: true });
+/** A group of settings that is shut away, opened: a zone ("zone-1") or the reservoir. */
+async function openGroup(id, target = page) {
+  const group = target.locator(`[data-setup-group="${id}"]`);
+  if ((await group.getAttribute("open")) === null) await group.locator(":scope > summary").click();
+  return group;
 }
 async function exported() {
   const download = page.waitForEvent("download");
@@ -118,6 +118,12 @@ function block(plan, zone, day) {
     .find((z) => z.zone_id === zone)
     .schedule.find((s) => day >= s.start_day && day <= s.end_day);
 }
+/** A week's or a day's balance on the grid, by the words it is read out with. */
+const dayCell = (zone, unit) =>
+  page.getByRole("textbox", {
+    name: `Zone ${zone}, ${unit}, steering balance percent generative`,
+    exact: true,
+  });
 async function setBalance(value) {
   await page.locator("#steering-balance").fill(String(value));
 }
@@ -150,23 +156,17 @@ async function check(name, run) {
     });
   }
 }
-/** Watering off: the Overview's mode pill, from Steering to Watching only (the engine switch off). */
+/** Watering off: the room put to Watching only (the engine switch off). */
 async function pause() {
   await navigate("Overview");
-  const pill = page.locator("button.mode-pill");
-  await visible(pill);
-  if ((await pill.getAttribute("data-mode")) === "steering") {
-    await pill.click();
-    await page.getByRole("radio", { name: /^Watching only/ }).click();
-    await page.getByRole("button", { name: /Apply \d+ change/ }).click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
-  }
+  await visible(page.locator("[data-change-mode]"));
+  if ((await page.locator(".band-runs").getAttribute("data-mode")) === "steering")
+    await runRoom(page, "Watching only");
 }
 async function saveSetup(target = page) {
-  await target.getByRole("button", { name: "Review configuration", exact: true }).click();
-  await visible(target.getByRole("heading", { name: "Review room configuration", exact: true }));
-  await target.getByRole("button", { name: "Save configuration", exact: true }).click();
-  await target.getByRole("dialog").waitFor({ state: "hidden", timeout: 10000 });
+  await save(target).click();
+  await visible(target.getByRole("dialog", { name: /^Save / }));
+  await confirm(target, "Save");
 }
 /** Mocked live Home Assistant with one room, so a check can read the exact setup_save payload.
  * `calls` records every service the page reached, which is how "never actuates" is proven. */
@@ -280,7 +280,7 @@ try {
       await fresh("grow-plan");
       await visible(page.locator("#steering-balance"));
       await page.getByRole("button", { name: "Days", exact: true }).click();
-      await page.locator("#preview-grow-day").fill("16");
+      await dayCell(1, "day 16").click();
       const initial = await exported(),
         oldVwc = await page.locator('[data-planning-line="vwc"]').getAttribute("d"),
         oldEc = await page
@@ -314,29 +314,24 @@ try {
       await fresh("grow-plan");
       await visible(page.locator("#steering-balance"));
       const initial = await exported();
-      const cell = (zone, unit) =>
-        page.getByRole("textbox", {
-          name: `Zone ${zone}, ${unit}, steering balance percent generative`,
-          exact: true,
-        });
-      const panel = page.locator(".plan-cell");
+      const cell = dayCell;
+      const panel = page.locator(".schedule-week");
       const message = page.locator("#plan-cell-message");
+      // The week in progress says how the zone reads now.
+      await cell(1, "week 3").click();
+      assert.match(
+        await panel.innerText(),
+        /It reads [\d.]+% and [\d.]+ mS\/cm now, with [\d.]+ L given today\./,
+      );
       // Week 5 is days 29–35, inside the demo's 70% block for days 15–35.
       await cell(1, "week 5").click();
       await page.keyboard.type("55");
-      assert.match(await panel.innerText(), /Preview at 55%, now 70%/);
-      // The panel shows the page's own interpolation: P1 64 → 60 % VWC at 55% is 62, now 61.
+      assert.match(await panel.innerText(), /Showing 55%, where it’s 70% now\. Enter sets it/);
+      // The table shows the page's own interpolation: P1 59 → 57 % VWC at 55% is 58, now 57.5.
       const p1 = panel.locator("tr").filter({ hasText: "Peak VWC target" });
-      assert.equal((await p1.locator(".plan-cell-at").innerText()).trim(), "62");
-      assert.match(await p1.innerText(), /% VWC\s+64\s+61\s+62\s+60/);
-      assert.match(await panel.innerText(), /P3 dryback target % below peak/);
-      assert.match(await panel.innerText(), /Week 4 → week 5: 70% → 55% \(−15 points\)/);
-      assert.match(
-        await panel.locator(".plan-cell-live").innerText(),
-        /VWC\s+[\d.]+%\s+EC\s+[\d.]+ mS\/cm\s+Water today\s+[\d.]+ L/,
-      );
-      // The whole-grow sparkline draws the typed week's seven days.
-      assert.equal(await panel.locator("rect.plan-cell-edit").count(), 7);
+      assert.equal((await p1.locator(".ends-at").innerText()).trim(), "58");
+      assert.match(await p1.innerText(), /% VWC\s+59\s+57\.5\s+58\s+57/);
+      assert.match(await panel.innerText(), /P3 dryback target\s+% below peak/);
       assert.equal(
         await page.locator("#steering-balance").inputValue(),
         "70",
@@ -347,7 +342,7 @@ try {
       await page.keyboard.type("150");
       await page.keyboard.press("Enter");
       assert.equal(await cell(1, "week 5").getAttribute("aria-invalid"), "true");
-      assert.equal(await message.innerText(), "150 is outside 0-100.");
+      assert.match(await message.innerText(), /^150 is outside 0/);
       await axe("grow-plan-cell-invalid");
       await page.keyboard.press("Escape");
       await page.keyboard.type("55");
@@ -378,7 +373,7 @@ try {
         await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
         "Zone 2, week 7, steering balance percent generative",
       );
-      assert.match(await message.innerText(), /Zone 2, week 6: “4\.5” was not applied/);
+      assert.match(await message.innerText(), /Zone 2, week 6: “4\.5” wasn[’']t set/);
       assert.equal(await cell(2, "week 6").inputValue(), "40%");
       // A day edit makes week 3 Mixed; one entry then sets exactly its seven days.
       await page.getByRole("button", { name: "Days", exact: true }).click();
@@ -409,10 +404,7 @@ try {
       await fresh("grow-plan");
       await visible(page.locator("#steering-balance"));
       await setBalance(83);
-      await page
-        .getByRole("navigation", { name: "Irrigation strategy views" })
-        .getByRole("button", { name: "Today", exact: true })
-        .click();
+      await openView(page, "Today");
       await visible(page.getByRole("heading", { name: "Discard unsaved workspace changes?" }));
       await page.getByRole("button", { name: "Keep editing" }).click();
       assert.equal(new URL(page.url()).hash, "#/grow-plan");
@@ -426,7 +418,7 @@ try {
       await page.getByRole("button", { name: "Keep editing" }).click();
       assert.equal(new URL(page.url()).hash, "#/grow-plan");
       assert.equal(await currentRoom(), "Flower 2");
-      await roomCard("Flower 1").click();
+      await page.locator("nav.room-chips .room-chip", { hasText: "Flower 1" }).click();
       await visible(page.getByRole("heading", { name: "Discard unsaved workspace changes?" }));
       await page.getByRole("button", { name: "Keep editing" }).click();
       assert.equal(await currentRoom(), "Flower 2", "Keep editing stays in the room");
@@ -447,12 +439,12 @@ try {
     async () => {
       await fresh("grow-plan");
       await visible(page.locator("#steering-balance"));
-      await page.getByRole("tab", { name: "Endpoint profiles" }).click();
+      await page.getByRole("button", { name: "Edit the endpoints", exact: true }).click();
       await page.getByRole("button", { name: "Duplicate profile" }).click();
       await page.locator("#profile-name").fill("Verification profile");
       await page.locator("#vegetative-p1_target_vwc").fill("66");
       await page.locator("#generative-p1_target_vwc").fill("62");
-      await page.getByRole("tab", { name: "Schedule & curve" }).click();
+      await page.getByRole("button", { name: "Close the endpoints", exact: true }).click();
       const handle = page.getByRole("slider", { name: "Maintenance shot when below", exact: true });
       const before = Number(await handle.getAttribute("aria-valuenow"));
       await handle.focus();
@@ -462,26 +454,27 @@ try {
         profile = plan.profiles.find((p) => p.name === "Verification profile");
       assert.equal(profile.vegetative.p2_vwc_threshold, profile.generative.p2_vwc_threshold);
       assert.equal(profile.vegetative.p1_target_vwc, 66);
-      await page.getByRole("button", { name: "Review & save", exact: true }).click();
-      await visible(page.getByRole("heading", { name: "Review strategy", exact: true }));
-      assert.match(await page.getByRole("dialog").innerText(), /Flower 2 only/);
-      await page.getByRole("button", { name: "Save draft", exact: true }).click();
-      await visible(page.getByRole("button", { name: "Arm strategy", exact: true }));
-      assert.equal(
-        await page.getByRole("button", { name: "Arm strategy", exact: true }).isEnabled(),
-        true,
-      );
-      await page.getByRole("button", { name: "Arm strategy", exact: true }).click();
-      await page.getByRole("button", { name: "Arm for next lights-on", exact: true }).click();
-      await visible(page.getByRole("button", { name: "Disarm strategy", exact: true }));
+      await save().click();
+      const review = page.getByRole("dialog", { name: "Save this schedule?", exact: true });
+      await visible(review);
+      assert.match(await review.innerText(), /Flower 2 only/);
+      await confirm(page, "Save");
+      // Saved, the same place at the foot of the screen has Arm, and Disarm once it is armed.
+      const status = page.getByRole("region", { name: "Schedule status", exact: true });
+      const arm = status.getByRole("button", { name: "Arm schedule", exact: true });
+      await visible(arm);
+      assert.equal(await arm.isEnabled(), true);
+      await arm.click();
+      await confirm(page, "Arm it");
+      const disarm = status.getByRole("button", { name: "Disarm", exact: true });
+      await visible(disarm);
+      await visible(status.getByText("This schedule is armed", { exact: true }));
       assert.equal(await page.locator("#steering-balance").isDisabled(), true);
-      const gridCell = page.getByRole("textbox", {
-        name: "Zone 1, week 2, steering balance percent generative",
-      });
+      const gridCell = dayCell(1, "week 2");
       assert.equal(await gridCell.isEditable(), false, "An armed plan's grid is read only");
-      await page.getByRole("button", { name: "Disarm strategy", exact: true }).click();
-      await page.getByRole("button", { name: "Confirm disarm", exact: true }).click();
-      await visible(page.getByRole("button", { name: "Arm strategy", exact: true }));
+      await disarm.click();
+      await confirm(page, "Disarm it");
+      await visible(arm);
       assert.equal(await page.locator("#steering-balance").isEnabled(), true);
       assert.equal(await gridCell.isEditable(), true);
     },
@@ -492,11 +485,11 @@ try {
       await fresh("setup");
       await visible(page.locator("#room-name"));
       await page.locator("#room-name").fill("Must be discarded");
-      await roomCard("Flower 1").click();
+      await page.locator("nav.room-chips .room-chip", { hasText: "Flower 1" }).click();
       await visible(page.getByRole("heading", { name: "Discard unsaved workspace changes?" }));
       await page.getByRole("button", { name: "Discard and continue" }).click();
-      assert.equal(await page.locator("#room-name").inputValue(), "Flower 1");
-      assert.equal(await page.locator("#setup-room option:checked").innerText(), "Flower 1");
+      await page.waitForFunction(() => document.querySelector("#room-name")?.value === "Flower 1");
+      assert.equal(await currentRoom(), "Flower 1");
     },
   );
   await check(
@@ -508,6 +501,7 @@ try {
       await navigateSetup();
       await visible(page.locator("#room-name"));
       await page.getByRole("button", { name: "Add zone", exact: true }).click();
+      await openGroup("zone-4");
       await page.getByRole("button", { name: "Map Zone 4 valve", exact: true }).click();
       await page
         .getByRole("textbox", { name: "Search Zone 4 valve entities" })
@@ -525,40 +519,30 @@ try {
       await page.locator("#zone-4-plant_count").fill("12");
       await page.locator("#zone-4-substrate_volume").fill("8");
       await saveSetup();
-      assert.equal(
-        await page.getByRole("textbox", { name: "Zone 4 name", exact: true }).count(),
-        1,
-      );
-      const zone = page
-        .locator(".setup-zone")
-        .filter({ has: page.getByRole("textbox", { name: "Zone 4 name", exact: true }) });
-      await zone.getByRole("button", { name: "Remove zone", exact: true }).click();
+      assert.equal(await page.locator('input[aria-label="Zone 4 name"]').count(), 1);
+      await openGroup("zone-4");
+      await page.getByRole("button", { name: "Remove Zone 4", exact: true }).click();
       await saveSetup();
-      assert.equal(
-        await page.getByRole("textbox", { name: "Zone 4 name", exact: true }).count(),
-        0,
-      );
-      await page.locator(".archived-zones summary").click();
-      await page.getByRole("button", { name: "Restore zone", exact: true }).click();
+      assert.equal(await page.locator('input[aria-label="Zone 4 name"]').count(), 0);
+      const removed = await openGroup("archived-zones");
+      await removed.getByRole("button", { name: /^Restore/ }).click();
       await saveSetup();
       assert.equal(await page.locator("#zone-4-plant_count").inputValue(), "12");
-      await page.locator("#setup-room").selectOption({ label: "Flower 1" });
-      assert.equal(
-        await page.getByRole("textbox", { name: "Zone 4 name", exact: true }).count(),
-        0,
-      );
+      await chooseRoom(page, "Flower 1");
+      await page.waitForFunction(() => document.querySelector("#room-name")?.value === "Flower 1");
+      assert.equal(await page.locator('input[aria-label="Zone 4 name"]').count(), 0);
       assert.equal(await page.locator("#zone-1-plant_count").inputValue(), "36");
+      await chooseRoom(page, "Flower 2");
       await navigateSchedule();
       await visible(page.locator("#steering-balance"));
-      await page.getByRole("button", { name: "Update zones from setup", exact: true }).click();
+      await page.getByRole("button", { name: "Match the room’s zones", exact: true }).click();
       assert.equal(
-        await page.locator(".calendar-label").filter({ hasText: "Zone 4" }).count(),
+        await page.locator(".grow-zone").filter({ hasText: "Zone 4" }).count(),
         1,
         "A new active setup zone must be configurable in an existing plan",
       );
-      await page.getByRole("button", { name: "Review & save", exact: true }).click();
-      await page.getByRole("button", { name: "Save draft", exact: true }).click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await save().click();
+      await confirm(page, "Save");
       const synced = await exported();
       assert.equal(synced.zones.length, 4);
     },
@@ -568,24 +552,26 @@ try {
     async () => {
       await fresh("setup");
       await visible(page.locator("#room-name"));
-      await page.getByRole("button", { name: "Add room", exact: true }).first().click();
+      await page.getByRole("button", { name: "Add a room", exact: true }).click();
+      await page.getByRole("heading", { name: "A new room", exact: true }).waitFor();
       await page.locator("#room-name").fill("Verification room");
+      await openGroup("zone-1");
       await page.getByRole("button", { name: "Map Zone 1 valve", exact: true }).click();
       await page
         .getByRole("textbox", { name: "Search Zone 1 valve entities" })
         .fill("switch.demo_spare_2");
       await page.locator(".mapping-result").filter({ hasText: "switch.demo_spare_2" }).click();
       // A new room has to SAY how it is plumbed; nothing is guessed from empty fields.
-      const review = page.getByRole("button", { name: "Review configuration", exact: true });
-      await visible(page.getByText("Choose how this room is plumbed.", { exact: true }));
-      assert.ok(await review.isDisabled(), "A room with no plumbing answer must not be reviewable");
+      const band = saveBand(page);
+      await visible(band.getByText(/Choose how this room is plumbed\./));
+      assert.ok(await save().isDisabled(), "A room with no plumbing answer can't be saved");
       // "It has a pump" with no pump chosen is the mistake 2.18.0 saved and then ran dry.
       await page.locator("#room-plumbing").selectOption("pump_valves");
-      await visible(page.getByText(/plumbed with a pump: choose the pump switch/));
-      assert.ok(await review.isDisabled(), "A pumped room with no pump must not be reviewable");
+      await visible(band.getByText(/plumbed with a pump: choose the pump switch/));
+      assert.ok(await save().isDisabled(), "A pumped room with no pump can't be saved");
       await visible(page.getByRole("button", { name: "Map Room pump", exact: true }));
       assert.equal(
-        await page.getByRole("button", { name: "Map Mainline valve", exact: true }).count(),
+        await page.getByRole("button", { name: "Map Main-line valve", exact: true }).count(),
         0,
         "A layout without a main-line valve must not offer one",
       );
@@ -595,27 +581,23 @@ try {
         await page.getByRole("button", { name: "Map Room pump", exact: true }).count(),
         0,
       );
-      await page.getByRole("button", { name: "Review configuration", exact: true }).click();
-      await visible(page.getByText("Plumbing: Zone valves only", { exact: true }));
-      await page.getByRole("button", { name: "Save configuration", exact: true }).click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await save().click();
+      const review = page.getByRole("dialog", { name: "Save Verification room?", exact: true });
+      await visible(review.getByText("Zone valves only"));
+      await confirm(page, "Save");
       assert.equal(await page.locator("#room-plumbing").inputValue(), "valves_only");
-      const id = await page.locator("#setup-room").inputValue();
-      assert.ok(id);
-      await page.getByRole("button", { name: "Archive room", exact: true }).click();
+      assert.equal(await page.locator("#room-name").inputValue(), "Verification room");
+      await page.getByRole("button", { name: "Archive room…", exact: true }).click();
       await page
-        .getByRole("textbox", { name: "Type the room name to confirm" })
+        .getByRole("textbox", { name: "Type the room’s name to confirm" })
         .fill("Verification room");
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Archive room", exact: true })
-        .click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
-      assert.equal(await page.locator("#setup-room").inputValue(), id);
+      await confirm(page, "Archive room");
+      await visible(page.getByText("Verification room is archived.", { exact: true }));
+      assert.equal(await page.locator("#room-name").inputValue(), "Verification room");
       await page.getByRole("button", { name: "Restore room", exact: true }).click();
       await saveSetup();
-      assert.equal(await page.locator("#setup-room").inputValue(), id);
       assert.equal(await page.locator("#room-name").inputValue(), "Verification room");
+      assert.equal(await page.getByText("Verification room is archived.").count(), 0);
     },
   );
   await check(
@@ -625,23 +607,26 @@ try {
       await visible(page.locator("#steering-balance"));
       await pause();
       await navigateSetup();
-      const name = page.getByRole("textbox", { name: "Zone 1 name", exact: true });
+      await openGroup("zone-1");
+      const name = page.locator('input[aria-label="Zone 1 name"]');
       await visible(name);
       const was = await name.inputValue();
       await name.fill("Bench A");
-      await page.getByRole("button", { name: "Review configuration", exact: true }).click();
-      const dialog = page.getByRole("dialog");
-      await visible(dialog.getByText("1 change", { exact: true }));
+      await save().click();
+      const dialog = page.getByRole("dialog", {
+        name: "Save this change to Flower 2?",
+        exact: true,
+      });
+      await visible(dialog);
       // What the logbook will record for the save (setup_api.setup_changes), and nothing else.
-      assert.deepEqual(await dialog.locator(".setup-review-changes li").allInnerTexts(), [
+      assert.deepEqual(await dialog.locator(".setup-changes li").allInnerTexts(), [
         `Zone 1 renamed from “${was}” to “Bench A”`,
       ]);
-      const plumbing = dialog.getByText(/^Plumbing: /);
+      const plumbing = dialog.getByText("A pump, a main-line valve, then zone valves");
       assert.equal(await plumbing.isVisible(), false, "The rest of the room starts folded away");
-      await dialog.locator(".setup-review-room summary").click();
+      await dialog.locator(".setup-all > summary").click();
       await visible(plumbing);
-      await dialog.getByRole("button", { name: "Save configuration", exact: true }).click();
-      await dialog.waitFor({ state: "hidden", timeout: 10000 });
+      await confirm(page, "Save");
       assert.equal(await name.inputValue(), "Bench A");
     },
   );
@@ -650,11 +635,12 @@ try {
     async () => {
       await fresh("setup");
       await visible(page.locator("#room-name"));
+      await openGroup("zone-1");
       const preset = page.locator("#zone-1-substrate-preset");
       assert.equal(await preset.inputValue(), "custom", "6 L is not a preset");
       const options = await preset.locator("option").allInnerTexts();
       assert.deepEqual(options, [
-        "Custom · type the pot volume",
+        "Custom, type its volume",
         "Rockwool 4 in cube · 10 × 10 × 6.5 cm · 0.65 L",
         "Rockwool Hugo · 15 × 15 × 14.2 cm · 3.2 L",
         "Nutrifield 0.9 gal · 15 × 15 × 16 cm · 3.37 L",
@@ -669,14 +655,15 @@ try {
         "15 L pot · 15 L",
         "20 L pot · 20 L",
       ]);
+      await page.getByRole("button", { name: "About pots", exact: true }).first().click();
       await visible(
         page
           .getByText(
-            "Nursery “trade” pots often hold less than their nominal gallons, and shot sizes are a percentage of this volume, so measure it if unsure.",
-            { exact: true },
+            /^Nursery “trade” pots often hold less than their nominal gallons\. Shot sizes/,
           )
           .first(),
       );
+      await page.keyboard.press("Escape");
       await axe("setup-sizing-helpers");
       assert.deepEqual(
         await preset.locator("optgroup").evaluateAll((groups) => groups.map((g) => g.label)),
@@ -697,10 +684,15 @@ try {
       await page.locator("#zone-1-substrate_volume").fill("20");
       assert.equal(await preset.inputValue(), "custom", "A typed volume never names a pot");
       await liveSetup(async (lp, calls) => {
+        await openGroup("zone-1", lp);
         await lp.locator("#zone-1-substrate-preset").selectOption("pot-5gal");
         assert.equal(await lp.locator("#zone-1-substrate_volume").inputValue(), "18.9");
         await saveSetup(lp);
         assert.equal(savedZone(calls).substrate_volume, 18.9, "Nominal 5 gal pot is 18.9 L");
+        // The panel it was changed in stays open once it is saved.
+        await saveBand(lp).waitFor({ state: "detached" });
+        const panel = lp.locator('[data-setup-group="zone-1"]');
+        assert.equal(await panel.evaluate((item) => item.open), true, "Saving shuts nothing");
         await lp.locator("#zone-1-substrate-preset").selectOption("rockwool-hugo");
         await saveSetup(lp);
         assert.equal(savedZone(calls).substrate_volume, 3.2, "Hugo block is 3.2 L");
@@ -708,6 +700,7 @@ try {
         // Opened again, the saved 3.2 L is as likely a coco bag as a Hugo block: it reads
         // Custom, and Custom chosen by hand stays chosen with the volume as it was.
         await lp.reload({ waitUntil: "networkidle" });
+        await openGroup("zone-1", lp);
         const saved = lp.locator("#zone-1-substrate-preset");
         await visible(saved);
         assert.equal(await saved.inputValue(), "custom", "3.2 L is not read as a Hugo block");
@@ -722,6 +715,7 @@ try {
   await check("An entity's reading in the picker shows at most three decimals", async () => {
     await fresh("setup");
     await visible(page.locator("#room-name"));
+    await openGroup("zone-1");
     await page.getByRole("button", { name: "Map Zone 1 EC probes", exact: true }).click();
     await page
       .getByRole("textbox", { name: "Search Zone 1 EC probes entities" })
@@ -734,16 +728,14 @@ try {
     await page.keyboard.press("Escape");
   });
   await check("The EC picker asks for pore-water EC, and lists it before bulk EC", async () => {
-    // Owner, 2026-10-22: a probe gives a raw conductivity, a bulk EC and an estimated pwEC, and they
-    // differ a lot. The EC targets are pwEC; the picker said nothing and listed the bulk ones first.
+    // A probe gives a raw conductivity, a bulk EC and an estimated pwEC, and they differ a lot. The EC
+    // targets are pwEC. The picker said nothing and listed the bulk ones first.
     await fresh("setup");
     await visible(page.locator("#room-name"));
+    await openGroup("zone-1");
     const map = page.getByRole("button", { name: "Map Zone 1 EC probes", exact: true });
     const hint = page.locator(`[id="${await map.getAttribute("aria-describedby")}"]`);
-    assert.equal(
-      await hint.innerText(),
-      "Pore-water EC (pwEC), not bulk EC or a raw conductivity.",
-    );
+    assert.match(await hint.innerText(), /Pore-water EC \(pwEC\), not bulk EC\.$/);
     await map.click();
     const dialog = page.getByRole("dialog");
     assert.match(
@@ -775,6 +767,8 @@ try {
       await visible(page.locator("#room-name"));
       await noOverflow();
       await axe("setup-mobile");
+      await openGroup("zone-1");
+      await noOverflow();
       await page.getByRole("button", { name: "Map Zone 1 VWC probes", exact: true }).click();
       await page.getByRole("textbox", { name: "Search Zone 1 VWC probes entities" }).fill("vwc");
       await noOverflow();
@@ -1013,35 +1007,38 @@ try {
         await lp.goto(origin + "/dashboard.html?room=room:f1_#/grow-plan");
         await visible(lp.locator("#steering-balance"));
         await lp.locator("#steering-balance").fill("80");
-        await lp.getByRole("button", { name: "Review & save", exact: true }).click();
+        const review = lp.getByRole("dialog");
+        await save(lp).click();
         failSave = true;
-        await lp.getByRole("button", { name: "Save draft", exact: true }).click();
-        await visible(lp.getByRole("dialog").getByRole("alert"));
-        assert.match(await lp.getByRole("dialog").innerText(), /revision changed/);
-        await lp.getByRole("button", { name: "Back to editing", exact: true }).click();
+        await review.getByRole("button", { name: "Save", exact: true }).click();
+        await visible(review.getByRole("alert"));
+        assert.match(await review.innerText(), /revision changed/);
+        await confirm(lp, "Cancel");
         assert.equal(await lp.locator("#steering-balance").inputValue(), "80");
         failSave = false;
-        await lp.getByRole("button", { name: "Review & save", exact: true }).click();
-        await lp.getByRole("button", { name: "Save draft", exact: true }).click();
-        await lp.getByRole("dialog").waitFor({ state: "hidden" });
-        await lp.getByRole("button", { name: "Arm strategy", exact: true }).click();
-        await lp.getByRole("button", { name: "Arm for next lights-on", exact: true }).click();
-        await visible(lp.getByRole("button", { name: "Disarm strategy", exact: true }));
-        await lp.locator("#preview-grow-day").fill("22");
+        await save(lp).click();
+        await confirm(lp, "Save");
+        const status = lp.getByRole("region", { name: "Schedule status", exact: true });
+        await status.getByRole("button", { name: "Arm schedule", exact: true }).click();
+        await confirm(lp, "Arm it");
+        const disarm = status.getByRole("button", { name: "Disarm", exact: true });
+        await visible(disarm);
+        const weekFour = lp.getByRole("textbox", {
+          name: "Zone 1, week 4, steering balance percent generative",
+        });
+        const shown = lp.locator("#schedule-week-title");
+        await weekFour.click();
+        await visible(shown.getByText("Zone 1 in week 4", { exact: true }));
         document.status = "active";
         document.revision++;
-        await lp
-          .locator(".plan-state")
-          .filter({ hasText: /^Running$/ })
-          .waitFor({ state: "visible" });
+        await visible(status.getByText(/^The schedule is running/));
         assert.equal(
-          await lp.locator("#preview-grow-day").inputValue(),
-          "22",
-          "Background status must retain the preview day",
+          await shown.innerText(),
+          "Zone 1 in week 4",
+          "Background status must retain the week on show",
         );
-        await lp.getByRole("button", { name: "Disarm strategy", exact: true }).click();
-        await lp.getByRole("button", { name: "Confirm disarm", exact: true }).click();
-        await lp.getByRole("dialog").waitFor({ state: "hidden" });
+        await disarm.click();
+        await confirm(lp, "Disarm it");
         assert.deepEqual(apiCalls.find((c) => c.action === "strategy_disarm").data, {
           room_id: "room:f1_",
         });
@@ -1067,21 +1064,18 @@ try {
           "91",
           "A late background response must not overwrite edits",
         );
-        assert.equal(await lp.locator("#preview-grow-day").inputValue(), "22");
-        await lp.getByRole("button", { name: "Discard draft", exact: true }).click();
+        assert.equal(await shown.innerText(), "Zone 1 in week 4");
+        await discard(lp).click();
         document.status = "error";
         document.error = "Fixture invalid snapshot";
         await lp.reload();
         await visible(lp.locator("#steering-balance"));
         assert.equal(await lp.locator("#steering-balance").isDisabled(), true);
         assert.equal(
-          await lp.getByRole("button", { name: "Arm strategy", exact: true }).count(),
+          await status.getByRole("button", { name: "Arm schedule", exact: true }).count(),
           0,
         );
-        assert.equal(
-          await lp.getByRole("button", { name: "Disarm strategy", exact: true }).isEnabled(),
-          true,
-        );
+        assert.equal(await disarm.isEnabled(), true);
         put("sensor.crop_steering_f1_strategy_plan", "active", {
           enabled: true,
           snapshot_version: 1,
@@ -1098,55 +1092,37 @@ try {
         });
         await navigate("Overview", lp);
         await lp.getByRole("button", { name: "Refresh controller data" }).click();
-        await visible(lp.getByText("The irrigation strategy controls this room", { exact: true }));
-        // A zone's target is in its details sheet, opened from its card on the Overview: the
-        // Moisture fact names the target and its value.
-        const zoneTarget = async () => {
-          await lp.locator('[data-zone-card="1"] .zone-card-name').click();
-          const sheet = lp.getByRole("dialog");
-          const target = sheet
-            .locator(".detail-metrics > div")
-            .filter({ has: lp.locator("span", { hasText: /^Moisture$/ }) })
-            .locator("small")
-            .filter({ hasText: "Strategy · " });
-          await visible(target);
-          const text = await target.innerText();
-          await lp.keyboard.press("Escape");
-          await sheet.waitFor({ state: "hidden" });
-          return text;
+        // Insights holds each zone's readings against the schedule's levels while it runs.
+        const zoneTargets = async () => {
+          await lp.evaluate(() => (location.hash = "#/insights"));
+          const said = lp.getByText(/^(Moisture is|Substrate EC is) .* now\./);
+          await lp.getByRole("heading", { name: "What that means", exact: true }).waitFor();
+          return (await said.count()) ? (await said.locator("..").allInnerTexts()).join("\n") : "";
         };
-        assert.match(await zoneTarget(), /77/);
+        assert.match(await zoneTargets(), /maintenance trigger, 77%/);
         const mutations = () =>
           apiCalls.filter(
             (call) => !["setup_read", "strategy_get", "strategy_preview"].includes(call.action),
           );
         const writesBeforeToday = structuredClone(mutations());
         await navigate("Strategy", lp);
-        const today = lp
-          .getByRole("navigation", { name: "Irrigation strategy views" })
-          .getByRole("button", { name: "Today", exact: true });
-        await visible(today);
-        assert.equal(await today.getAttribute("aria-current"), "page");
-        await visible(lp.locator('.targets-banner[data-source="schedule"]'));
-        await visible(lp.getByText("The schedule’s targets today · read only", { exact: true }));
-        await visible(lp.getByRole("link", { name: "Open schedule", exact: true }));
-        const activeTargets = lp.locator(".phase-card.scheduled-targets").filter({
-          has: lp.locator("strong", { hasText: /^The schedule’s targets today$/ }),
-        });
-        const scheduledVwc = activeTargets
-          .locator(".setting-field")
-          .filter({ hasText: /maintenance shot when below/i });
-        const scheduledEc = activeTargets
-          .locator(".setting-field")
-          .filter({ hasText: /substrate ec target, p2/i });
-        assert.equal((await scheduledVwc.locator("strong").innerText()).trim(), "77");
-        assert.equal((await scheduledEc.locator("strong").innerText()).trim(), "4.2 mS/cm");
+        await visible(
+          lp.locator('nav.section-tabs button[aria-current="page"]', { hasText: /^Today$/ }),
+        );
+        await visible(
+          lp.getByRole("heading", { name: "The schedule’s targets today", exact: true, level: 1 }),
+        );
+        await visible(lp.getByText(/These are read only here\. Edit them in the Schedule\./));
+        const targets = lp.locator(".scheduled-targets .setting-field");
+        const target = (name) => targets.filter({ hasText: name }).locator("strong").innerText();
+        assert.match(await target(/maintenance shot when below/i), /^77\b/);
+        assert.match(await target(/substrate ec target, p2/i), /^4\.2\s+mS\/cm/);
         assert.equal(await lp.locator('input[id^="setting-"], select[id^="choice-"]').count(), 0);
-        // "Review and apply" lives in the draft bar, which only a draft brings up: none can be made.
+        // Save is on the band only a draft brings up: none can be made.
         assert.equal(
-          await lp.getByRole("button", { name: "Review and apply", exact: true }).count(),
+          await saveBand(lp).count(),
           0,
-          "Nothing can be reviewed or applied while the schedule is in charge",
+          "Nothing can be reviewed or saved while the schedule is in charge",
         );
         assert.deepEqual(
           mutations(),
@@ -1158,12 +1134,12 @@ try {
         ).toISOString();
         await lp.getByRole("button", { name: "Refresh controller data" }).click();
         await visible(
-          activeTargets.getByText(
+          lp.getByText(
             "Scheduled targets are unavailable. Reconnect to verify the active schedule.",
             { exact: true },
           ),
         );
-        assert.equal(await activeTargets.locator(".setting-field").count(), 0);
+        assert.equal(await targets.count(), 0);
         assert.equal(await lp.locator('input[id^="setting-"], select[id^="choice-"]').count(), 0);
         assert.deepEqual(
           mutations(),
@@ -1172,15 +1148,15 @@ try {
         );
         await navigate("Overview", lp);
         await lp.getByRole("button", { name: "Refresh controller data" }).click();
-        await visible(lp.getByText("Irrigation strategy snapshot unavailable", { exact: true }));
-        assert.doesNotMatch(await zoneTarget(), /77|54/);
+        await visible(
+          lp.getByRole("heading", { name: /^Irrigation strategy snapshot unavailable/ }),
+        );
         await lp.screenshot({ path: out + "workspace-stale-plan.png", fullPage: true });
+        assert.doesNotMatch(await zoneTargets(), /77%|54%/);
         await navigateSetup(lp);
         await visible(lp.locator("#room-name"));
         await lp.locator("#room-name").fill("Flower 1 verified");
-        await lp.getByRole("button", { name: "Review configuration", exact: true }).click();
-        await lp.getByRole("button", { name: "Save configuration", exact: true }).click();
-        await lp.getByRole("dialog").waitFor({ state: "hidden" });
+        await saveSetup(lp);
         assert.equal(await lp.locator("#room-name").inputValue(), "Flower 1 verified");
         assert.equal(setupRoom.revision, 2);
         assert.equal(
@@ -1194,7 +1170,7 @@ try {
   );
 
   await check(
-    "Same-origin Home Assistant theme inheritance, live palette changes, explicit override and the dashboard’s own font",
+    "Same-origin Home Assistant theme: light or dark and its accent, live changes, an explicit override and the dashboard’s own colours and font",
     async () => {
       const themed = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       await themed.addInitScript(() => localStorage.setItem("irrigation-theme", "auto"));
@@ -1223,14 +1199,14 @@ try {
             document.documentElement.dataset.themeSource === "home-assistant" &&
             document.documentElement.classList.contains("dark"),
         );
-        assert.equal(
-          await frame.evaluate(() =>
-            getComputedStyle(document.documentElement)
-              .getPropertyValue("--ha-native-canvas")
-              .trim(),
-          ),
-          "#111111",
-        );
+        // Home Assistant's theme says dark, and its accent. The page keeps its own near-black.
+        const style = (name) =>
+          frame.evaluate(
+            (key) => getComputedStyle(document.documentElement).getPropertyValue(key).trim(),
+            name,
+          );
+        assert.equal(await style("--ha-native-primary"), "#03a9f4");
+        assert.equal(await style("--background"), "#0d0d0d");
         assert.equal(
           await frame.evaluate(async () => {
             await document.fonts.ready;
@@ -1252,16 +1228,10 @@ try {
         await tp.screenshot({ path: out + "ha-native-dark-overview.png" });
         await navigateSchedule(frame);
         await visible(frame.locator("#steering-balance"));
-        assert.equal(await frame.locator('[data-planning-cadence="p1"]').count(), 1);
-        const panel = frame
-          .locator(".workspace-card")
-          .filter({ has: frame.locator(".planning-curve") });
-        await tp.evaluate(() => (document.querySelector("iframe").style.height = "3000px"));
-        await panel.screenshot({ path: out + "ha-native-dark-grow-plan.png" });
-        await tp.evaluate(() => (document.querySelector("iframe").style.height = "100vh"));
+        assert.equal(await frame.locator("[data-planning-cadence]").count(), 1);
         await tp.screenshot({ path: out + "workspace-ha-native-dark.png", fullPage: true });
         await navigateSetup(frame);
-        await visible(frame.locator("#setup-room"));
+        await visible(frame.locator("#room-name"));
         await settled(frame); // the tabs ease between their colours
         await tp.screenshot({ path: out + "ha-native-dark-rooms-setup.png" });
         await navigate("Overview", frame);
@@ -1276,13 +1246,8 @@ try {
           s.setProperty("--card-background-color", "#ffffff");
           s.setProperty("--primary-text-color", "#212121");
         });
-        await frame.waitForFunction(
-          () =>
-            !document.documentElement.classList.contains("dark") &&
-            getComputedStyle(document.documentElement)
-              .getPropertyValue("--ha-native-canvas")
-              .trim() === "#fafafa",
-        );
+        await frame.waitForFunction(() => !document.documentElement.classList.contains("dark"));
+        assert.equal(await style("--background"), "#f5f5f2");
         await navigate("Settings", frame);
         await frame.getByRole("button", { name: "Light", exact: true }).click();
         await frame.waitForFunction(
@@ -1307,68 +1272,23 @@ try {
     },
   );
 
-  await check(
-    "README screenshots: the dashboard as it opens, light, on a laptop and on a phone",
-    async () => {
-      const light = await browser.newContext({
+  await check("The dashboard opens light with nothing saved, whatever the device", async () => {
+    for (const colorScheme of ["light", "dark"]) {
+      const first = await browser.newContext({
         viewport: { width: 1440, height: 1000 },
-        colorScheme: "light",
+        colorScheme,
       });
-      await light.route("**/*", (route) => {
-        const u = new URL(route.request().url());
-        if (u.origin !== origin || u.pathname.startsWith("/api/")) {
-          forbidden.push(u.origin + u.pathname);
-          return route.abort();
-        }
-        return route.continue();
-      });
-      const lp = await light.newPage();
+      const lp = await first.newPage();
       lp.on("pageerror", (e) => pageErrors.push(e.message));
-      const img = (name) => fileURLToPath(new URL(`../../img/${name}`, import.meta.url));
-      const open = async (route) => {
-        await lp.goto(url + "#/" + route, { waitUntil: "networkidle" });
-        await visible(lp.locator("#main-content"));
-      };
-      try {
-        await mkdir(fileURLToPath(new URL("../../img/", import.meta.url)), { recursive: true });
-        await open("overview");
-        // The zones' day charts draw once the day's history has loaded.
-        await lp.locator(".zone-mini-chart").first().waitFor();
-        // Light with nothing saved: the default.
-        assert.equal(
-          await lp.evaluate(() => document.documentElement.classList.contains("dark")),
-          false,
-        );
-        await settled(lp);
-        await lp.screenshot({ path: img("operator-dashboard.png") });
-        await navigateSchedule(lp);
-        await visible(lp.locator("#steering-balance"));
-        await settled(lp);
-        await lp
-          .locator(".workspace-card")
-          .filter({ has: lp.locator(".planning-curve") })
-          .screenshot({ path: img("grow-plan.png") });
-        await navigateSetup(lp);
-        await visible(lp.locator("#setup-room"));
-        await settled(lp);
-        await lp.screenshot({ path: img("rooms-setup.png") });
-        // On a phone: the Overview, the Reservoir and today's plan.
-        await lp.setViewportSize({ width: 390, height: 844 });
-        for (const [route, name, ready] of [
-          ["overview", "mobile-overview.png", ".zone-mini-chart"],
-          ["reservoir", "mobile-reservoir.png", "[data-batch-status]"],
-          ["strategy", "mobile-plan.png", ".planning-curve"],
-        ]) {
-          await open(route);
-          await lp.locator(ready).first().waitFor();
-          await settled(lp);
-          await lp.screenshot({ path: img(name) });
-        }
-      } finally {
-        await light.close();
-      }
-    },
-  );
+      await lp.goto(url + "#/overview", { waitUntil: "networkidle" });
+      await visible(overviewHeading("Flower 2", lp));
+      assert.equal(
+        await lp.evaluate(() => document.documentElement.classList.contains("dark")),
+        false,
+      );
+      await first.close();
+    }
+  });
 
   assert.deepEqual(forbidden, [], "Demo unexpectedly attempted API/external traffic");
   assert.deepEqual(pageErrors, [], "Browser exceptions");

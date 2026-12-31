@@ -7,17 +7,18 @@ import {
   Ellipsis,
   House,
   Menu,
+  Moon,
   RefreshCw,
   Settings2,
+  Sun,
 } from "lucide-react";
 import { ActivityPanel } from "@/components/activity-panel";
-import { BrandGlyph } from "@/components/brand-glyph";
-import { DayDial, phaseColor } from "@/components/day-dial";
+import { BrandGlyph, ChillDivisionLogo } from "@/components/brand-glyph";
 import { time } from "@/components/dashboard";
 import { ageText } from "@/lib/controller-health";
 import { roomStatus, runningVersions } from "@/lib/model";
-import { MODE_WORDS, onHold, roomClock, roomMode, zoneColor } from "@/lib/room-mode";
-import type { Controller, Room } from "@/lib/types";
+import { MODE_WORDS, roomMode, type RoomMode } from "@/lib/room-mode";
+import type { Controller, RoomStatus } from "@/lib/types";
 import "./shell.css";
 
 export type SectionId = "overview" | "plan" | "insights" | "feed" | "settings" | "help";
@@ -29,7 +30,7 @@ const ICONS: Record<SectionId, typeof House> = {
   settings: Settings2,
   help: CircleHelp,
 };
-/** The rail's and the phone tabs' short names. */
+/** The bar's and the phone tabs' short names. */
 export const SHORT: Record<SectionId, string> = {
   overview: "Overview",
   plan: "Strategy",
@@ -38,77 +39,105 @@ export const SHORT: Record<SectionId, string> = {
   settings: "Settings",
   help: "Help",
 };
+const SECTIONS = Object.keys(SHORT) as SectionId[];
 
-function Badge({ count }: { count: number }) {
+function DraftCount({ count }: { count: number }) {
   if (!count) return null;
   return (
-    <i className="rail-badge" aria-label={`${count} unsaved ${count === 1 ? "change" : "changes"}`}>
+    <i
+      className="draft-count"
+      aria-label={`${count} unsaved ${count === 1 ? "change" : "changes"}`}
+    >
       {count}
     </i>
   );
 }
 
-/** The sections down the left of a tablet or a desktop: Overview, Strategy, Insights and Feed, then
- * Settings and Help, and Home Assistant's own menu when the dashboard is inside it. */
-export function Rail({
+/** The bar across the top, as Chill Division's other apps have it: the app and its maker, the
+ * sections, and light or dark. Home Assistant's own menu comes first when the dashboard is inside
+ * it, where Home Assistant keeps it. On a phone the sections are tabs at the foot instead. */
+export function AppBar({
+  controller,
   section,
   open,
   drafts,
   haMenu,
+  dark,
+  setDark,
 }: {
-  section: SectionId;
+  controller: Controller;
+  section: SectionId | null;
   open: (id: SectionId) => void;
   drafts: number;
   haMenu: (() => void) | null;
+  dark: boolean;
+  setDark: (dark: boolean) => void;
 }) {
-  const item = (id: SectionId) => {
-    const Icon = ICONS[id];
-    return (
-      <button
-        key={id}
-        type="button"
-        className="rail-item"
-        aria-current={section === id ? "page" : undefined}
-        onClick={() => open(id)}
-      >
-        <span className="rail-icon">
-          <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
-          {id === "plan" && <Badge count={drafts} />}
-        </span>
-        {SHORT[id]}
-      </button>
-    );
-  };
+  const version = runningVersions(controller.states, controller.room.room).integration;
   return (
-    <nav className="app-rail" aria-label="Sections">
-      {/* The column runs the page's full height; what is in it stays put while the page scrolls. */}
-      <div className="app-rail-inner">
+    <header className="app-bar">
+      <div className="app-bar-inner">
+        {haMenu && (
+          <button
+            type="button"
+            className="btn ha-menu"
+            data-variant="ghost"
+            data-size="icon"
+            onClick={haMenu}
+            aria-label="Home Assistant’s menu"
+            title="Home Assistant’s menu"
+          >
+            <Menu aria-hidden="true" />
+          </button>
+        )}
         <a
           href="#/overview"
-          className="rail-brand"
-          aria-label="PHASE Control: Overview"
+          className="app-brand"
+          aria-label="PHASE Control, Overview"
           onClick={(event) => {
             event.preventDefault();
             open("overview");
           }}
         >
-          <span className="brand-mark">
-            <BrandGlyph />
+          <span className="brand-mark" aria-hidden="true">
+            <BrandGlyph size={25} />
+          </span>
+          <span>
+            <strong>PHASE Control</strong>
+            <small>{controller.demo ? "Demo" : version ? `v${version}` : "Crop steering"}</small>
           </span>
         </a>
-        {(["overview", "plan", "insights", "feed"] as const).map(item)}
-        <span className="rail-spacer" />
-        {(["settings", "help"] as const).map(item)}
-        {haMenu && (
-          <button type="button" className="rail-item rail-ha" onClick={haMenu}>
-            <span className="rail-icon">
-              <Menu size={22} strokeWidth={1.8} aria-hidden="true" />
-            </span>
-            Home Assistant
-          </button>
-        )}
+        <span className="app-maker">
+          <span aria-hidden="true">by</span>
+          <ChillDivisionLogo />
+        </span>
+        <nav className="app-nav" aria-label="Sections">
+          {SECTIONS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              data-name={SHORT[id]}
+              aria-current={section === id ? "page" : undefined}
+              onClick={() => open(id)}
+            >
+              {SHORT[id]}
+              {id === "plan" && <DraftCount count={drafts} />}
+            </button>
+          ))}
+        </nav>
+        <button
+          type="button"
+          className="btn theme-toggle"
+          data-variant="outline"
+          data-size="icon"
+          aria-label={`Switch to the ${dark ? "light" : "dark"} theme`}
+          title={dark ? "Light theme" : "Dark theme"}
+          onClick={() => setDark(!dark)}
+        >
+          {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </button>
       </div>
-    </nav>
+    </header>
   );
 }
 
@@ -128,7 +157,9 @@ export function PhoneTabs({
 }) {
   const tab = (id: SectionId | "more") => {
     const Icon = id === "more" ? Ellipsis : ICONS[id];
-    const current = id === "more" ? more : !more && section === id;
+    // Settings and Help are under More.
+    const under = section === "settings" || section === "help";
+    const current = id === "more" ? more || under : !more && section === id;
     return (
       <button
         key={id}
@@ -138,8 +169,8 @@ export function PhoneTabs({
         onClick={() => (id === "more" ? openMore() : open(id))}
       >
         <span className="phone-tab-icon">
-          <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
-          {id === "plan" && <Badge count={drafts} />}
+          <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
+          {id === "plan" && <DraftCount count={drafts} />}
         </span>
         {id === "more" ? "More" : SHORT[id]}
       </button>
@@ -152,48 +183,7 @@ export function PhoneTabs({
   );
 }
 
-/** A room's mini clock: its lights and each zone's phase now. */
-export function MiniDial({
-  controller,
-  room,
-  size,
-  now,
-}: {
-  controller: Controller;
-  room: Room;
-  size: number;
-  now: number;
-}) {
-  const clock = roomClock(controller.states, room, now);
-  if (clock.hours === null || clock.photoperiod === null)
-    return (
-      <span className="mini-dial-none" style={{ width: size, height: size }} aria-hidden="true" />
-    );
-  return (
-    <DayDial
-      size={size}
-      mini
-      photoperiod={clock.photoperiod}
-      now={clock.hours}
-      label={`${room.name}: ${Math.floor(clock.hours)} h into its grow-day`}
-      zones={clock.zones.map((zone, index) => ({
-        id: zone.id,
-        name: zone.name,
-        color: zoneColor(index),
-        bands: [],
-        shots: [],
-        phase: zone.phase,
-      }))}
-    />
-  );
-}
-
-const MODE_DOT: Record<string, string> = {
-  steering: "var(--good)",
-  watching: "var(--muted-foreground)",
-  off: "var(--muted-foreground)",
-};
-function useTick(ms: number) {
+export function useTick(ms: number) {
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => tick((value) => value + 1), ms);
@@ -201,145 +191,63 @@ function useTick(ms: number) {
   }, [ms]);
 }
 
-/** Every room, as a place: its clock, how it runs and whether anything needs doing. A desktop's
- * second column; hidden with one room. */
-export function RoomsColumn({
+/** What a room is doing, in the two or three words its chip has room for. */
+export function roomWord(status: RoomStatus, mode: RoomMode | null): string {
+  if (status.tone === "off") return "Off";
+  if (status.tone === "stale") return "Not reporting";
+  if (status.tone === "watering") return "Watering now";
+  // Watching only on purpose is a choice, not a hold.
+  if (status.tone === "stopped" && mode === "watching" && status.action?.mode === "steering")
+    return MODE_WORDS.watching.label;
+  return status.text;
+}
+
+/** Every room, on every page: what each is doing, and the one on show. With one room, only what is
+ * beside them: the connection, a refresh and the latest records. */
+export function RoomBar({
   controller,
   choose,
+  utilities,
 }: {
   controller: Controller;
   choose: (id: string) => void;
+  utilities: ReactNode;
 }) {
   useTick(15_000);
   const now = Date.now();
   const offline = controller.connection === "offline";
-  return (
-    <nav className="rooms-column" aria-label="Rooms" data-offline={offline || undefined}>
-      <div className="rooms-column-inner">
-        <div className="rooms-column-head">
-          <h2>Rooms</h2>
-          <span>{controller.rooms.length}</span>
-        </div>
-        {controller.rooms.map((room) => {
-          const status = roomStatus(controller.states, room, now);
-          const { mode } = roomMode(controller.states, room);
-          const held = onHold(mode, status.tone);
-          return (
-            <button
-              key={room.id}
-              type="button"
-              className="room-card"
-              data-tone={status.tone}
-              aria-current={room.id === controller.roomId ? "page" : undefined}
-              onClick={() => choose(room.id)}
-            >
-              <MiniDial controller={controller} room={room} size={44} now={now} />
-              <span className="room-card-text">
-                <span className="room-card-head">
-                  <strong>{room.name}</strong>
-                  {mode && (
-                    <span className="room-card-mode" data-held={held || undefined}>
-                      <i
-                        style={{ background: held ? "var(--warning)" : MODE_DOT[mode] }}
-                        aria-hidden="true"
-                      />
-                      {MODE_WORDS[mode].label}
-                      {held && " · on hold"}
-                    </span>
-                  )}
-                </span>
-                <span className="room-card-line">
-                  {/* Home Assistant out of reach: what each room last said, and said so. */}
-                  {offline ? "Last known: " : ""}
-                  {status.text}
-                  {status.tone === "watering" || status.tone === "holding"
-                    ? ""
-                    : ` · ${status.detail}`}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-        <p className="rooms-column-foot">
-          Each room’s clock shows where its day is: lights on top, one ring a zone, the hand at now.
-        </p>
-      </div>
-    </nav>
-  );
-}
-
-/** The rooms as chips, on a phone or a tablet: hidden with one room. */
-export function RoomChips({
-  controller,
-  choose,
-}: {
-  controller: Controller;
-  choose: (id: string) => void;
-}) {
-  useTick(30_000);
-  if (controller.rooms.length < 2) return null;
-  const now = Date.now();
-  return (
-    <nav className="room-chips" aria-label="Rooms">
-      {controller.rooms.map((room) => {
-        const status = roomStatus(controller.states, room, now);
-        return (
-          <button
-            key={room.id}
-            type="button"
-            className="room-chip"
-            data-tone={status.tone}
-            aria-current={room.id === controller.roomId ? "page" : undefined}
-            onClick={() => choose(room.id)}
-          >
-            <MiniDial controller={controller} room={room} size={28} now={now} />
-            <span>{room.name}</span>
-            <i aria-label={status.text} />
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** The top of a phone's page: Home Assistant's menu at the top left, where Home Assistant keeps its
- * own on a phone, then the rooms, or with one room the brand. A tablet and a computer have the rail's
- * button instead, so there the row is just the rooms. Nothing at all with one room outside Home
- * Assistant. */
-export function PhoneTop({
-  controller,
-  choose,
-  haMenu,
-}: {
-  controller: Controller;
-  choose: (id: string) => void;
-  haMenu: (() => void) | null;
-}) {
   const rooms = controller.rooms.length > 1;
-  if (!rooms && !haMenu) return null;
   return (
-    <div className="phone-top">
-      {haMenu && (
-        <button
-          type="button"
-          className="phone-ha"
-          onClick={haMenu}
-          aria-label="Home Assistant’s menu"
-          title="Home Assistant’s menu"
-        >
-          <Menu size={22} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+    <div className="room-bar" data-rooms={rooms || undefined}>
+      {rooms && (
+        <nav className="room-chips" aria-label="Rooms" data-offline={offline || undefined}>
+          {controller.rooms.map((room) => {
+            const status = roomStatus(controller.states, room, now);
+            const word = roomWord(status, roomMode(controller.states, room).mode);
+            // Watching only is a choice, not something that needs anyone.
+            const tone = word === MODE_WORDS.watching.label ? "off" : status.tone;
+            return (
+              <button
+                key={room.id}
+                type="button"
+                className="room-chip"
+                data-tone={tone}
+                aria-current={room.id === controller.roomId ? "page" : undefined}
+                onClick={() => choose(room.id)}
+              >
+                <i aria-hidden="true" />
+                <span>{room.name}</span>
+                {/* Home Assistant out of reach: what each room last said, and said so. */}
+                <small>
+                  {offline ? "Last known: " : ""}
+                  {word}
+                </small>
+              </button>
+            );
+          })}
+        </nav>
       )}
-      {rooms ? (
-        <RoomChips controller={controller} choose={choose} />
-      ) : (
-        <span className="phone-brand">
-          <span className="brand-mark" aria-hidden="true">
-            <BrandGlyph />
-          </span>
-          PHASE Control
-        </span>
-      )}
+      {utilities}
     </div>
   );
 }
@@ -351,23 +259,22 @@ export function LiveStatus({ controller }: { controller: Controller }) {
   const age = at ? Date.now() - new Date(at).getTime() : null;
   const text =
     controller.connection === "live"
-      ? `Live · updated ${time(at)}`
+      ? `Live, updated ${time(at)}`
       : controller.connection === "demo"
-        ? `Demo data · ${time(at)}`
+        ? `Demo data, ${time(at)}`
         : controller.connection === "connecting"
           ? "Connecting…"
           : at
-            ? `Offline · last ${time(at)}${age !== null ? ` (${ageText(age)} ago)` : ""}`
+            ? `Offline, last ${time(at)}${age !== null ? ` (${ageText(age)} ago)` : ""}`
             : "Offline";
   return (
     <span className="live-status" data-connection={controller.connection}>
-      <i aria-hidden="true" />
       {text}
     </span>
   );
 }
 
-/** What every page's header ends with: the connection, a refresh, and the latest records. */
+/** Beside the rooms on every page: the connection, a refresh, and the latest records. */
 export function Utilities({
   controller,
   refresh,
@@ -384,57 +291,20 @@ export function Utilities({
       <LiveStatus controller={controller} />
       <button
         type="button"
-        className="icon-button"
+        className="btn"
+        data-variant="ghost"
+        data-size="icon"
         aria-label="Refresh controller data"
         title="Refresh"
         disabled={refreshing || controller.connection === "connecting"}
         onClick={refresh}
       >
-        <RefreshCw size={18} className={refreshing ? "spin" : ""} aria-hidden="true" />
+        <RefreshCw className={refreshing ? "spin" : ""} aria-hidden="true" />
       </button>
       <ActivityPanel controller={controller} openLog={openLog} />
     </div>
   );
 }
-
-/** A section's header: its name, its tabs as one control, and the utilities. */
-export function SectionHeader({
-  title,
-  tabs,
-  current,
-  choose,
-  utilities,
-}: {
-  title: string;
-  tabs: readonly { id: string; label: string }[];
-  current: string;
-  choose: (id: string) => void;
-  utilities: ReactNode;
-}) {
-  return (
-    <header className="section-header">
-      <h1 className="section-title">{title}</h1>
-      {tabs.length > 1 && (
-        <div className="segmented section-tabs" role="navigation" aria-label={`${title} views`}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-current={current === tab.id ? "page" : undefined}
-              onClick={() => choose(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <span className="section-header-gap" />
-      {utilities}
-    </header>
-  );
-}
-
-export { phaseColor };
 
 /** The versions the running integration and controller report, to quote in a problem report. Not in
  * the demo, which runs neither. */

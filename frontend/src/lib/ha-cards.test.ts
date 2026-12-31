@@ -57,7 +57,8 @@ describe("cards for Home Assistant", () => {
   it("says nothing the writing rules keep out", () => {
     for (const kind of CARD_KINDS) {
       expect(kind.about).not.toMatch(/[;—–]/);
-      for (const look of CARD_LOOKS) expect(cardYaml(kind.id, look.id, ROOMS, true)).not.toMatch(/[;—–]/);
+      for (const look of CARD_LOOKS)
+        expect(cardYaml(kind.id, look.id, ROOMS, true)).not.toMatch(/[;—–]/);
     }
   });
 });

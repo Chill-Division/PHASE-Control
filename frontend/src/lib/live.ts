@@ -54,10 +54,12 @@ export async function liveNotifications(connection: LiveConnection): Promise<HaN
   });
   return (Array.isArray(result) ? result : []).flatMap((item: unknown) => {
     if (!item || typeof item !== "object") return [];
-    const { notification_id: id, title, message, created_at: created } = item as Record<
-      string,
-      unknown
-    >;
+    const {
+      notification_id: id,
+      title,
+      message,
+      created_at: created,
+    } = item as Record<string, unknown>;
     if (typeof id !== "string" || !id) return [];
     const raised = typeof created === "string" ? Date.parse(created) : NaN;
     return [

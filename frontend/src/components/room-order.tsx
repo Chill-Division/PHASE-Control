@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { SettingRow } from "@/components/setting-row";
 import { Button } from "@/components/ui/button";
 import { roomOrderOffered } from "@/lib/model";
 import type { Controller } from "@/lib/types";
 import { errorText } from "@/lib/utils";
 import "./room-order.css";
 
-/** Settings › Room order: the order the rooms are listed in, for everyone, one place at a time.
- * Owner, 2026-10-22: a room set up after another was listed second with no way to move it. */
+/** Settings › Room order: the order the rooms are listed in, for everyone, one place at a time. */
 export function RoomOrder({ controller }: { controller: Controller }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,48 +28,44 @@ export function RoomOrder({ controller }: { controller: Controller }) {
     }
   }
   return (
-    <div className="room-order">
-      <h3 id="room-order-label">Room order</h3>
-      <ol aria-labelledby="room-order-label">
-        {rooms.map((room, index) => (
-          <li key={room.id}>
-            <span className="room-order-place" aria-hidden="true">
-              {index + 1}
-            </span>
-            <span className="room-order-name">{room.name}</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              aria-label={`Move ${room.name} up`}
-              disabled={!able || index === 0}
-              onClick={() => void move(index, -1)}
-            >
-              <ArrowUp size={16} aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              aria-label={`Move ${room.name} down`}
-              disabled={!able || index === rooms.length - 1}
-              onClick={() => void move(index, 1)}
-            >
-              <ArrowDown size={16} aria-hidden="true" />
-            </Button>
-          </li>
-        ))}
-      </ol>
-      {error && (
-        <p className="small error-text" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="small muted mt-3">
-        {offered
-          ? "The order the rooms are listed in, for everyone who opens the dashboard, on every device. Changing it needs a Home Assistant administrator."
-          : "This needs the updated PHASE Control integration."}
-      </p>
-    </div>
+    <SettingRow
+      id="room-order"
+      name="Room order"
+      error={error}
+      control={
+        <ol className="room-order" aria-labelledby="room-order-label">
+          {rooms.map((room, index) => (
+            <li key={room.id}>
+              <span aria-hidden="true">{index + 1}</span>
+              <strong>{room.name}</strong>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Move ${room.name} up`}
+                disabled={!able || index === 0}
+                onClick={() => void move(index, -1)}
+              >
+                <ArrowUp aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Move ${room.name} down`}
+                disabled={!able || index === rooms.length - 1}
+                onClick={() => void move(index, 1)}
+              >
+                <ArrowDown aria-hidden="true" />
+              </Button>
+            </li>
+          ))}
+        </ol>
+      }
+    >
+      {offered
+        ? "The order the rooms are listed in, on every device."
+        : "This needs the updated PHASE Control integration."}
+    </SettingRow>
   );
 }

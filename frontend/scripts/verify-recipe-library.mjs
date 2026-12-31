@@ -5,12 +5,14 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
-import { lightShot } from "./light-shot.mjs";
 import { settled } from "./settled.mjs";
 import { fitsWidth } from "./fits-width.mjs";
+import { chooseRoom, saveBand } from "./shell.mjs";
 const out = fileURLToPath(new URL("../../output/playwright/", import.meta.url));
 await mkdir(out, { recursive: true });
-const html = await readFile(new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url));
+const html = await readFile(
+  new URL("../../addons/f2_control/www/public/dashboard.html", import.meta.url),
+);
 const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html" });
   res.end(html);
@@ -28,8 +30,8 @@ const context = await browser.newContext({
 });
 // Follows the device's colour scheme, as the dashboard did by default before it defaulted to light.
 await context.addInitScript(() => {
-    if (!localStorage.getItem("irrigation-theme")) localStorage.setItem("irrigation-theme", "auto");
-  });
+  if (!localStorage.getItem("irrigation-theme")) localStorage.setItem("irrigation-theme", "auto");
+});
 // HTTP LAN installations lack randomUUID; keep getRandomValues available.
 await context.addInitScript(() =>
   Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true }),
@@ -48,22 +50,20 @@ await context.route("**/*", (route) => {
 const page = await context.newPage();
 page.setDefaultTimeout(10000);
 page.on("pageerror", (error) => errors.push(error.message));
-const library = () => page.locator("[data-recipe-library]");
-/** Shows `name`'s room the way a person picks one on a desktop: its card in the rooms column. */
-async function chooseRoom(name) {
-  const card = page
-    .locator("nav.rooms-column button.room-card")
-    .filter({ has: page.getByText(name, { exact: true }) });
-  await card.click();
-  await page
-    .locator('nav.rooms-column button.room-card[aria-current="page"]')
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .waitFor();
-}
+/** The library: a dialog from the Schedule's Library button, its strategies listed. */
+const library = () => page.locator('[data-recipe-library="list"]');
+const strategies = () => library().locator(".recipe-list li");
 async function openLibrary() {
-  if ((await library().getAttribute("open")) === null)
-    await library().locator("summary").first().click();
+  if (!(await library().count()))
+    await page.getByRole("button", { name: "Library", exact: true }).click();
+  await library().waitFor();
 }
+async function closeLibrary() {
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+}
+const open = (name) => page.getByRole("button", { name: `Open ${name}`, exact: true });
+const remove = (name) => page.getByRole("button", { name: `Remove strategy ${name}`, exact: true });
 let downloaded = "";
 async function downloadPlan(button) {
   const pending = page.waitForEvent("download");
@@ -97,7 +97,7 @@ async function axe(name) {
 }
 try {
   await page.goto(origin + "/dashboard.html?demo=1#/grow-plan", { waitUntil: "networkidle" });
-  await library().waitFor();
+  await page.getByRole("button", { name: "Library", exact: true }).waitFor();
   await check(
     "Named recipes persist without randomUUID; draft replacement retains current dates",
     async () => {
@@ -105,41 +105,38 @@ try {
       // Named for the room and its profiles.
       assert.match(downloaded, /^crop-steering-strategy-flower-2-zone-1-demo-endpoints-.+\.json$/);
       await openLibrary();
-      assert.equal(await library().locator(".recipe-list li").count(), 2);
-      await page
-        .getByRole("button", { name: "Preview strategy Demo • steady schedule", exact: true })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Preview strategy Demo • week-by-week changes", exact: true })
-        .waitFor();
+      assert.equal(await strategies().count(), 2);
+      await open("Demo • steady schedule").waitFor();
+      await open("Demo • week-by-week changes").waitFor();
       assert.equal(
         await page.evaluate(() =>
           localStorage.getItem("crop-steering.recipe-library.v1:live:room%3A"),
         ),
         null,
       );
-      await page.getByRole("button", { name: "Save current as a strategy", exact: true }).click();
+      await page.getByRole("button", { name: "Save this schedule", exact: true }).click();
       await page.getByLabel("Strategy name", { exact: true }).fill("My saved plan");
       await page
         .getByLabel("Notes (optional)", { exact: true })
         .fill("User-authored example for the browser demo.");
       await page.getByRole("button", { name: "Save to library", exact: true }).click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
-      assert.equal(await library().locator(".recipe-list li").count(), 3);
+      await library().waitFor();
+      assert.equal(await strategies().count(), 3);
       const saved = await downloadPlan(
         page.getByRole("button", { name: "Export strategy My saved plan", exact: true }),
       );
       assert.equal(downloaded, "crop-steering-strategy-my-saved-plan.json");
       assert.deepEqual(saved.plan, initial.plan);
+      await closeLibrary();
+      // Loading one over a draft asks first, and keeps the dates of the draft it goes over.
       await page.locator("#zone-start-date").fill("2026-08-01");
-      await page.getByRole("button", { name: "Preview strategy My saved plan", exact: true }).click();
-      const load = page.getByRole("button", { name: "Load into local draft", exact: true });
+      await openLibrary();
+      await open("My saved plan").click();
+      const load = page.getByRole("button", { name: "Load into the schedule", exact: true });
       assert.equal(await load.isDisabled(), true);
-      await page
-        .getByLabel("Replace the current unsaved draft with this strategy.", { exact: true })
-        .check();
+      await page.getByLabel("Replace my unsaved changes", { exact: true }).check();
       await load.click();
-      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await page.getByRole("dialog").waitFor({ state: "detached" });
       assert.equal(await page.locator("#zone-start-date").inputValue(), "2026-08-01");
       const loaded = await downloadPlan(page.getByRole("button", { name: "Export", exact: true }));
       assert.deepEqual(loaded.plan.profiles, initial.plan.profiles);
@@ -148,46 +145,35 @@ try {
         initial.plan.zones.map((z) => z.schedule),
       );
       assert.ok((await page.locator('[data-planning-line="vwc"]').count()) > 0);
-      await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+      await saveBand(page).getByRole("button", { name: "Discard", exact: true }).click();
+      await saveBand(page).waitFor({ state: "detached" });
       await page.reload({ waitUntil: "networkidle" });
       await openLibrary();
-      assert.equal(await library().locator(".recipe-list li").count(), 3);
+      assert.equal(await strategies().count(), 3);
       await axe("recipe library desktop");
-      await page.evaluate(() => {
-        document.activeElement?.blur();
-        window.scrollTo(0, 0);
-      });
-      await lightShot(page, library(), {
-        path: fileURLToPath(new URL("../../img/recipe-library.png", import.meta.url)),
-      });
     },
   );
   await check("Library isolates rooms and confirms removal; imports remain local", async () => {
     const exported = await downloadPlan(
       page.getByRole("button", { name: "Export strategy My saved plan", exact: true }),
     );
-    await chooseRoom("Flower 1");
+    await closeLibrary();
+    await chooseRoom(page, "Flower 1");
     assert.equal(new URL(page.url()).searchParams.get("room"), "room:f1_");
-    await library().waitFor();
     await openLibrary();
-    assert.equal(await library().locator(".recipe-list li").count(), 2);
-    await chooseRoom("Flower 2");
+    assert.equal(await strategies().count(), 2);
+    await closeLibrary();
+    await chooseRoom(page, "Flower 2");
     assert.equal(new URL(page.url()).searchParams.get("room"), "room:");
-    await library().waitFor();
     await openLibrary();
-    await page.getByRole("button", { name: "Remove strategy My saved plan", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
-    assert.equal(await library().locator(".recipe-list li").count(), 3);
-    await page.getByRole("button", { name: "Remove strategy My saved plan", exact: true }).click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Remove strategy", exact: true })
-      .click();
-    assert.equal(await library().locator(".recipe-list li").count(), 2);
-    assert.equal(
-      await page.getByRole("button", { name: "Preview strategy My saved plan", exact: true }).count(),
-      0,
-    );
+    await remove("My saved plan").click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal(await strategies().count(), 3);
+    await remove("My saved plan").click();
+    await page.getByRole("button", { name: "Remove strategy", exact: true }).click();
+    await library().waitFor();
+    assert.equal(await strategies().count(), 2);
+    assert.equal(await open("My saved plan").count(), 0);
     await page.locator('input[type="file"][aria-label="Import strategy file"]').setInputFiles({
       name: "own-plan.json",
       mimeType: "application/json",
@@ -195,13 +181,15 @@ try {
     });
     await page.getByLabel("Strategy name", { exact: true }).fill("Imported copy");
     await page.getByRole("button", { name: "Save to library", exact: true }).click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await library().waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await fitsWidth(page);
     await axe("recipe library mobile");
-    await page.getByRole("button", { name: "Preview strategy Imported copy", exact: true }).click();
+    await open("Imported copy").click();
     await axe("recipe preview mobile");
-    await page.getByRole("button", { name: "Keep current draft", exact: true }).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await library().waitFor();
+    await closeLibrary();
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
   await check(
@@ -221,7 +209,7 @@ try {
       await page.getByRole("heading", { name: "Compare runs", exact: true }).waitFor();
       await page.waitForFunction(() =>
         document
-          .querySelector('[aria-label="Current run"]')
+          .querySelector("#compare-current")
           ?.selectedOptions?.[0]?.textContent?.includes("Demo • current run"),
       );
       assert.match(
@@ -232,7 +220,7 @@ try {
         /Demo • previous run/,
       );
       for (const period of ["day", "week", "month", "run"]) {
-        await page.getByLabel("Comparison history range", { exact: true }).selectOption(period);
+        await page.getByLabel("Covering", { exact: true }).selectOption(period);
         await page.waitForFunction(() => {
           const button = [...document.querySelectorAll("button")].find((item) =>
             item.textContent.includes("Refresh history"),
@@ -287,18 +275,27 @@ try {
       await page.evaluate(() => {
         window.location.hash = "#/grow-plan";
       });
-      await library().waitFor();
       await openLibrary();
-      assert.equal(await library().locator(".recipe-list li").count(), 3);
+      assert.equal(await strategies().count(), 3);
     },
   );
   await check("Corrupt browser storage is retained and blocks replacement", async () => {
     const key = "crop-steering.recipe-library.v1:demo:room%3A";
+    // Open already, the library still has what it read: saving into it finds the storage broken, says
+    // so and writes nothing over it.
     await page.evaluate((key) => localStorage.setItem(key, "{broken"), key);
-    await page.getByRole("button", { name: "Reload library", exact: true }).click();
+    await remove("Imported copy").click();
+    await page.getByRole("button", { name: "Remove strategy", exact: true }).click();
+    await page.getByRole("dialog").getByRole("alert").first().waitFor();
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), "{broken");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    // Opened afresh, it can't be read at all: nothing can be saved over it, and it can be kept.
+    await closeLibrary();
+    await page.reload({ waitUntil: "networkidle" });
+    await openLibrary();
     await library().getByRole("alert").waitFor();
     assert.equal(
-      await page.getByRole("button", { name: "Save current as a strategy", exact: true }).isDisabled(),
+      await page.getByRole("button", { name: "Save this schedule", exact: true }).isDisabled(),
       true,
     );
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), "{broken");

@@ -7,12 +7,7 @@ const files = (dir: string, ext: string) =>
   readdirSync(`${src}${dir}`)
     .filter((file) => file.endsWith(ext))
     .map((file) => `${dir}/${file}`);
-const sheets = [
-  "styles.css",
-  "workspace.css",
-  ...files("components", ".css"),
-  ...files("pages", ".css"),
-];
+const sheets = ["styles.css", ...files("components", ".css"), ...files("pages", ".css")];
 const read = (file: string) => readFileSync(`${src}${file}`, "utf8");
 
 describe("type scale", () => {

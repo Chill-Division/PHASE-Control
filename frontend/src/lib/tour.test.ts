@@ -5,7 +5,7 @@ import { textPieces, tourSteps } from "./tour";
 import { readWhatsNew } from "./whats-new";
 
 describe("the first-run tour", () => {
-  it("walks Overview, Irrigation plan, Feed and Settings, and ends on how the room runs", () => {
+  it("walks Overview, Strategy, Feed and Settings, and ends on switching the room on", () => {
     const steps = tourSteps(true);
     expect(steps.map((step) => step.page)).toEqual([
       null,
@@ -15,7 +15,7 @@ describe("the first-run tour", () => {
       "setup",
       "overview",
     ]);
-    expect(steps.at(-1)!.target).toEqual([".mode-pill"]);
+    expect(steps.at(-1)!.target[0]).toBe("[data-change-mode]");
     expect(steps[0].target).toEqual([]); // the welcome points at nothing
   });
   it("says how many stops it has, as its counter does (1 of 6)", () => {
@@ -25,10 +25,17 @@ describe("the first-run tour", () => {
       expect(steps[0].text).toContain(`in ${words[steps.length - 1]} stops`);
     }
   });
-  it("opens Feed on the stock tanks in a room without a reservoir, as the menu does", () => {
-    const feed = tourSteps(false).find((step) => step.id === "feed")!;
-    expect(feed.page).toBe("stock");
-    expect(feed.text).toMatch(/its \*\*Reservoir\*\* page appears here/);
+  it("says what Feed is for in a room without a reservoir", () => {
+    const [with_, without] = [true, false].map((reservoir) =>
+      tourSteps(reservoir).find((step) => step.id === "feed")!,
+    );
+    expect(without.page).toBe("reservoir");
+    expect(without.text).toMatch(/^For a tank the controller fills and doses by itself\./);
+    expect(without.text).not.toBe(with_.text);
+  });
+  it("says nothing the writing rules keep out", () => {
+    for (const step of [...tourSteps(true), ...tourSteps(false)])
+      expect(`${step.title} ${step.text}`, step.id).not.toMatch(/[;—–']/);
   });
   it("marks every name it bolds at both ends", () => {
     for (const step of [...tourSteps(true), ...tourSteps(false)])

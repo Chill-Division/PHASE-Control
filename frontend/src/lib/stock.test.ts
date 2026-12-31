@@ -4,7 +4,9 @@ import {
   draftErrors,
   onDoser,
   stockShare,
+  stockTitle,
   stockTone,
+  type StockTank,
   type StockTankDraft,
 } from "./stock";
 import { StockDemo } from "./stock-demo";
@@ -36,12 +38,37 @@ describe("stock helpers", () => {
     expect(stockShare({ level_l: 5, capacity_l: 0 })).toBe(0);
   });
 
+  it("says over the table which tank runs out first, or how long they all last", () => {
+    const tank = (name: string, level_l: number, low_l = 2): StockTank => ({
+      ...draft({ name, level_l, low_l }),
+      id: name,
+      refilled_at: null,
+      updated_at: "",
+    });
+    const doses = { Core: 500, Bloom: 1000 };
+    const title = (...tanks: StockTank[]) => stockTitle(tanks, doses);
+    expect(title(tank("Core", 10), tank("Bloom", 12))).toBe(
+      "Enough stock for about 12 more batches",
+    );
+    expect(title(tank("Core", 10), tank("Bloom", 2))).toBe("Bloom is down to its last two batches");
+    expect(title(tank("Core", 0.5), tank("Bloom", 12))).toBe("Core is down to its last batch");
+    expect(title(tank("Core", 0.4), tank("Bloom", 12))).toBe("Core won’t last another batch");
+    // At its low mark with plenty of batches in it still.
+    expect(title(tank("Core", 10, 10), tank("Bloom", 12))).toBe("Core is running low");
+    expect(title(tank("Core", 1), tank("Bloom", 1))).toBe("Core and Bloom are running low");
+    // On no doser, nothing is taken from it to count by.
+    expect(title(tank("Cleaner", 10))).toBe("Stock tanks");
+    expect(title()).toBe("Stock tanks");
+  });
+
   it("says what the integration would refuse before it is sent", () => {
     expect(draftErrors([draft()])).toEqual([]);
     expect(draftErrors([draft({ name: " " })])).toContain(
       "Each tank needs a name of 1 to 40 characters.",
     );
-    expect(draftErrors([draft(), draft({ name: "bloom" })])).toContain("Two tanks are called bloom.");
+    expect(draftErrors([draft(), draft({ name: "bloom" })])).toContain(
+      "Two tanks are called bloom.",
+    );
     expect(draftErrors([draft({ level_l: 60 })]).join()).toMatch(/level must be between/);
     expect(draftErrors([draft({ capacity_l: Number.NaN })]).join()).toMatch(/capacity/);
   });
@@ -70,7 +97,11 @@ describe("demo stock services", () => {
     });
     expect(doc.tanks.map((t) => t.id)).toEqual(["bloom", "part_a"]);
     expect(doc.low).toEqual(["bloom"]);
-    doc = stock.call("stock_refill", { room_id: room, expected_revision: doc.revision, id: "bloom" });
+    doc = stock.call("stock_refill", {
+      room_id: room,
+      expected_revision: doc.revision,
+      id: "bloom",
+    });
     expect(doc.tanks[0].level_l).toBe(50);
     expect(doc.low).toEqual([]);
     doc = stock.call("stock_refill", {
