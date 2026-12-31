@@ -16,6 +16,7 @@ import {
   joinRows,
   levels,
   dayDryback,
+  riseSince,
   morningDryback,
   nextShot,
   laneStop,
@@ -1274,6 +1275,15 @@ describe("how today is tracking", () => {
     expect(tonight.dryback).toBeCloseTo(((86.5 - 60.1) / 86.5) * 100, 6); // 30.5%: the target met
     expect(dayDryback(points, START, null)).toBeNull();
     expect(dayDryback([], START, 60.1)).toBeNull();
+  });
+  it("says how far a reading has risen since a shot began", () => {
+    const at = (minute: number, value: number) => ({ time: START + minute * 60_000, value });
+    const points = [at(0, 55.6), at(10, 55.4), at(12, 55.4), at(14, 56.3)];
+    expect(riseSince(points, START + 11 * 60_000)).toBeCloseTo(0.9);
+    expect(riseSince(points.slice(0, 3), START + 11 * 60_000)).toBe(0);
+    // It went on falling, or nothing was read before the shot.
+    expect(riseSince(points.slice(0, 2), START + 60_000)).toBe(0);
+    expect(riseSince(points, START - 60_000)).toBe(0);
   });
   it("a controller not reporting gets no projection, only when it last reported", () => {
     const now = at("03:00:00");

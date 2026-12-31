@@ -380,7 +380,8 @@ export function createDemo(now = Date.now()): States {
       // and how pore EC sizes its shots (ec_sizing): the zone's steering mode's EC targets, below.
       const ecTarget = index ? 3.5 : 3;
       put(`${base}${key}waiting_for_app`, phase, {
-        at: new Date(now).toISOString(),
+        // Said at the controller's last pass, which for a zone being watered was before its shot.
+        at: new Date(open ? now - RUNNING_MS - 2_000 : now).toISOString(),
         conditions: demoWaiting(phase, {
           vwc: reads,
           ec,

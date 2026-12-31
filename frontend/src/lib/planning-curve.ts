@@ -458,6 +458,9 @@ function projectionInputs(options: { rates?: DryRates; retention?: number | null
     retention: usable(options.retention) ? Math.min(1.5, options.retention) : 1,
   };
 }
+/** How far a shot lifts a zone's VWC, in points. */
+const liftOf = (size: number | null | undefined, retention: number) =>
+  usable(size) ? Math.max(0.1, size * retention) : 0;
 interface PhaseRun {
   /** The phase the run starts in and the VWC it starts at. */
   phase: PlanningPhaseId;
@@ -489,7 +492,7 @@ function runPhases(
 ) {
   const target = parameters.p1_target_vwc,
     threshold = parameters.p2_vwc_threshold;
-  const lift = (size: number) => (usable(size) ? Math.max(0.1, size * retention) : 0);
+  const lift = (size: number) => liftOf(size, retention);
   const [p0, p1, p2, p3] = run.phases;
   const floor = plan.emergencyFloor;
   const order = ["P0", "P1", "P2", "P3"].indexOf(run.phase);
@@ -675,6 +678,10 @@ export function projectFrom(
     /** P1's additional runoff still to go through past the peak, % of the substrate (the
      * controller's p1_runoff): the ramp carries on at its peak until it is through. */
     runoffLeft?: number | null;
+    /** A shot that is running, which the reading has yet to show in full: its size, % of the
+     * substrate, and the points the reading has risen since it began. The day carries on from where
+     * it leaves the zone, or the same shot would be forecast again. */
+    running?: { size: number | null; shown: number } | null;
   },
   options: { rates?: DryRates; retention?: number | null; end?: number } = {},
 ): PlanningProjection | null {
@@ -690,6 +697,12 @@ export function projectFrom(
   )
     return null;
   const { rates, measured, retention } = projectionInputs(options);
+  const coming = now.running
+    ? Math.max(0, liftOf(now.running.size, retention) - now.running.shown)
+    : 0;
+  // It fills no further than full saturation.
+  const full = usable(parameters.field_capacity) ? parameters.field_capacity : Infinity;
+  const value = Math.max(now.value, Math.min(full, now.value + coming));
   const hours = (key: string) => (usable(parameters[key]) ? parameters[key] / 60 : null);
   const interval = hours("p1_time_between_shots"),
     maxShots = usable(parameters.p1_maximum_shots) ? Math.floor(parameters.p1_maximum_shots) : null;
@@ -715,11 +728,11 @@ export function projectFrom(
     // Only moisture under the rescue level skips P0, as in the engine's decide().
     const rescue = parameters.p3_emergency_vwc_threshold;
     p1Start = at(
-      usable(rescue) && now.value < rescue
+      usable(rescue) && value < rescue
         ? now.hour
         : Math.min(
             since + (hours("p0_maximum_wait_time") ?? 1),
-            level === null ? Infinity : now.hour + Math.max(0, now.value - level) / rates.day,
+            level === null ? Infinity : now.hour + Math.max(0, value - level) / rates.day,
           ),
     );
   }
@@ -727,7 +740,7 @@ export function projectFrom(
   // additional runoff to go through (`runoffLeft`, which the controller gives only once the peak is
   // reached, wherever the reading has drained to since): then a runoff shot each interval from the
   // last shot, the ramp's next size and never more than is left, until it is through (as decide()).
-  const rampFrom = phase === "P0" ? now.value - rates.day * (p1Start - now.hour) : now.value;
+  const rampFrom = phase === "P0" ? value - rates.day * (p1Start - now.hour) : value;
   const runoffWindows: { hour: number; size: number }[] = [];
   if (phase === "P1" && usable(now.runoffLeft) && interval !== null) {
     const initial = parameters.p1_initial_shot_size;
@@ -768,7 +781,7 @@ export function projectFrom(
   const p2Start = phase === "P2" ? now.hour : p1End;
   const run = runPhases(plan, parameters, rates, retention, {
     phase,
-    value: now.value,
+    value,
     phases: [
       { start: now.hour, end: p1Start },
       { start: phase === "P1" ? now.hour : p1Start, end: p1End },

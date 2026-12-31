@@ -688,6 +688,13 @@ export function morningDryback(points: readonly Reading[], band: Span): number |
   return dryback;
 }
 
+/** How far the reading has risen since `start`, when a shot began: 0 where it hasn't. */
+export function riseSince(points: readonly Reading[], start: number): number {
+  const before = points.filter((point) => point.time <= start).at(-1),
+    newest = points.at(-1);
+  return before && newest ? Math.max(0, newest.value - before.value) : 0;
+}
+
 /** How far the zone has dried since today's peak, as the engine measures dryback and as the P3
  * dryback target reads: (peak − VWC) / peak × 100, the peak being the highest reading since
  * lights-on (`since`, where the controller starts its peak). Null without a reading. */

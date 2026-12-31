@@ -519,6 +519,41 @@ describe("the projected day: every phase drawn the way the engine runs it", () =
     const evening = new Set(from(10.5, 10).points.map((point) => point.phase));
     expect([...evening]).toEqual(["P3"]);
   });
+  // A zone at its trigger with its top-up going in: the reading has yet to show it. The Overview said
+  // the next shot was 4 minutes away, which was the same shot over again.
+  it("carries on from where the shot that is running leaves the zone", () => {
+    const parameters = {
+      ...live,
+      p2_vwc_threshold: 34,
+      p2_shot_size: 3,
+      field_capacity: 60,
+      dryback_target: 20,
+    };
+    const next = (running: { size: number | null; shown: number } | null, change = {}) => {
+      const now = {
+        hour: 5,
+        phase: "P2",
+        since: 2,
+        value: 34.02,
+        p1Shots: 6,
+        lastShot: 5,
+      } as const;
+      return projectFrom(
+        buildPlanningCurve({ ...parameters, ...change }, 10, 22),
+        { ...parameters, ...change },
+        { ...now, peak: null, running },
+        { rates: { day: 2, night: 1 }, retention: 1 },
+      )!;
+    };
+    expect(next(null).shots[0].hour).toBeCloseTo(5, 1); // its last point's worth of drying
+    expect(next({ size: 3, shown: 0 }).shots[0].hour).toBeCloseTo(6.5, 1); // 3 points at 2 an hour
+    // Part of it already shows, or all of it.
+    expect(next({ size: 3, shown: 2 }).shots[0].hour).toBeCloseTo(5.5, 1);
+    expect(next({ size: 3, shown: 5 }).shots[0].hour).toBeCloseTo(5, 1);
+    // Its size isn't known, so nothing is added. It fills no further than full saturation.
+    expect(next({ size: null, shown: 0 }).shots[0].hour).toBeCloseTo(5, 1);
+    expect(next({ size: 3, shown: 0 }, { field_capacity: 35 }).points[0].value).toBe(35);
+  });
   it("holds a projection from now at the dryback measured from the day's own peak", () => {
     const parameters = { ...live, dryback_target: 20 };
     const from = projectFrom(

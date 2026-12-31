@@ -114,6 +114,9 @@ export function controllerShot(
 ): { time: number | null; text: string; trigger: number } | null {
   const waiting = lane.zone.waiting;
   if (!waiting || lane.zone.phase !== lane.phase) return null;
+  // What it said before the zone's last shot began was about that shot.
+  const last = lane.shots.at(-1);
+  if (last && waiting.at < last.start) return null;
   const find = (rule: string) => waiting.conditions.find((item) => item.rule === rule);
   // No moisture reading: watered on a timer, whatever the phase (no reading to compare, no trigger).
   const timer = find("blind_timer");

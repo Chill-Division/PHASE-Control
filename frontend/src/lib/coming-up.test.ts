@@ -18,6 +18,7 @@ function lane(name: string, extra: Partial<Record<keyof Lane, unknown>> = {}): L
     stopped: null,
     target: 78.2,
     p1Shots: 6,
+    shots: [],
     phase: "P2",
     next: { at: null, basis: "settling" },
     projection: {
@@ -54,6 +55,30 @@ describe("Coming up", () => {
       ["01:00", "Bench A", "Into P3, the overnight dryback (predicted)"],
       ["01:00", "Room", "Lights off"],
     ]);
+  });
+  it("doesn't count the shot that is running as the next one", () => {
+    // The controller said the zone was under its trigger, then opened its valve. Until its next pass
+    // that is still what it says, and the zone read as due another shot while it was being watered.
+    const watering = (start: number) =>
+      lane("Bench A", {
+        shots: [{ start, end: NOW, open: true, phase: "P2", reason: null }],
+        next: { at: null, basis: "firing" },
+        zone: {
+          name: "Bench A",
+          phase: "P2",
+          waiting: {
+            at: NOW - 60_000,
+            conditions: [{ rule: "p2_topup", shot: true, value: 78.4, now: 78.3, in_min: 0 }],
+          },
+        },
+      });
+    expect(rows([watering(NOW - 58_000)])[0]).toEqual([
+      "19:36",
+      "Bench A",
+      "Maintenance shot (predicted)",
+    ]);
+    // What it says after the shot began is about the next one.
+    expect(rows([watering(NOW - 62_000)])[0][0]).toBe("17:52");
   });
   it("lists the next runoff shot of a zone past its peak, as the controller says it", () => {
     const runoff = lane("Bench A", {
