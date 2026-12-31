@@ -14,11 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A room with a pump but no reservoir now says so on the Overview. Its last number was a dash with "Not
   mapped" beside it, and nothing said what wasn't.
+- The time over the Overview's zones no longer covers half of "Lights off". From an hour before the
+  lights go off until an hour after, only its last letters showed.
 
 ### 🔧 Technical notes
 
 - Dashboard: `ReservoirStat` no longer counts the room pump as a reservoir, and `noLevelWords` names
   what is missing where there is no level to show.
+- Dashboard: `lightsLabels` places both labels clear of the pill at now, or leaves one out.
 
 ## [2.0.0] - 2026-12-31
 

@@ -3,7 +3,7 @@ import { CirclePause, TriangleAlert } from "lucide-react";
 import { number, time as clock, ZoneActions, type Page } from "@/components/dashboard";
 import { nextText, type Lane } from "@/components/day-timeline";
 import { useWidth } from "@/components/use-layout";
-import { columnPath, hourLabel, hourTicks, linePath, px } from "@/lib/chart";
+import { columnPath, hourLabel, hourTicks, lightsLabels, linePath, px } from "@/lib/chart";
 import type { GrowDay } from "@/lib/day-timeline";
 import { readingsPath } from "@/lib/day-timeline";
 import type { DrybackTrend } from "@/lib/dryback";
@@ -15,6 +15,12 @@ import { zoneDay } from "@/lib/zone-day";
 import { typeset } from "@/lib/utils";
 import "./zone-rows.css";
 
+/** What the pill at now says, and where it sits. */
+function nowPill(x: number, width: number, now: number) {
+  const text = `Now ${clock(now)}`;
+  const w = text.length * 6.9 + 16;
+  return { text, w, left: Math.max(0, Math.min(width - w, x - w / 2)) };
+}
 /** The pill that says the time over the line at now. */
 export function NowPill({
   x,
@@ -27,9 +33,7 @@ export function NowPill({
   now: number;
   y?: number;
 }) {
-  const text = `Now ${clock(now)}`;
-  const w = text.length * 6.9 + 16;
-  const left = Math.max(0, Math.min(width - w, x - w / 2));
+  const { text, w, left } = nowPill(x, width, now);
   return (
     <>
       <rect x={px(left)} y={y} width={px(w)} height={21} rx={10.5} className="now-pill" />
@@ -46,6 +50,12 @@ function DayAxis({ day, now }: { day: GrowDay; now: number }) {
   const w = useWidth(box);
   const x = (time: number) => ((time - day.start) / (day.end - day.start)) * w;
   const H = 60;
+  const pill = nowPill(x(now), w, now);
+  const lights = lightsLabels(x(day.lightsOff), w, {
+    left: pill.left,
+    right: pill.left + pill.w,
+    at: x(now),
+  });
   return (
     <div className="zone-plot" ref={box} style={{ height: H }}>
       {w > 0 && (
@@ -72,12 +82,16 @@ function DayAxis({ day, now }: { day: GrowDay; now: number }) {
               {hourLabel(time)}
             </text>
           ))}
-          <text x={0} y={22.8} className="ink">
-            Lights on
-          </text>
-          <text x={px(x(day.lightsOff) + 10)} y={22.8} className="ink">
-            Lights off
-          </text>
+          {lights.on !== null && (
+            <text x={lights.on} y={22.8} className="ink">
+              Lights on
+            </text>
+          )}
+          {lights.off !== null && (
+            <text x={px(lights.off)} y={22.8} className="ink">
+              Lights off
+            </text>
+          )}
           <NowPill x={x(now)} width={w} now={now} />
           <path d={`M${px(x(now))} 29V38M${px(x(now))} 56V${H}`} className="now-line" />
         </svg>
