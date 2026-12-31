@@ -23,6 +23,7 @@ import {
   justWatered,
   listOf,
   nextWords,
+  noLevelWords,
   nothingToSay,
   opening,
   runningShot,
@@ -720,14 +721,14 @@ function ReservoirStat({
   const level = tank.level.value;
   const refillBy = useRefillBy(controller, source, level);
   const connected = live(controller);
-  const mapped = !!(tank.level.entityId || tank.pump.entityId || refill);
   // A grow, 4 Nov 2026: watering waited for it at 4% all evening, and nothing here said so.
   const held = reservoirHold(states, room) !== null;
   const remind = source?.remindPct ?? null;
   // The controller reminds in a Watching only room too, though not in one that is off.
   const soon =
     remind !== null && level !== null && level <= remind && reservoirStopped(controller) !== "off";
-  if (!mapped)
+  // A pump on its own is no reservoir: most rooms have one.
+  if (!tank.level.entityId && !refill)
     return (
       <div className="stat" data-stat="reservoir" data-tank-status>
         <dt>None</dt>
@@ -751,7 +752,6 @@ function ReservoirStat({
           : estimate !== null && estimate !== Infinity
             ? `${refillBy!.selfRefilling ? "refill due" : "needs a refill"} ${refillByWords(estimate, refillBy!.now)}`
             : null;
-  const own = !!(tank.level.entityId || refill);
   return (
     <div
       className="stat"
@@ -772,16 +772,15 @@ function ReservoirStat({
         )}
       </dt>
       <dd>
-        {level === null
-          ? `${tank.level.issue ?? "No reading"}. `
-          : `left in the reservoir${words ? ", " : ""}`}
+        {level === null ? noLevelWords(tank.level.issue) : "left in the reservoir"}
+        {words && ", "}
         {words && <span className="stat-note">{words}</span>}
         {connected ? "" : " (last known)"}
         <button
           type="button"
           className="stat-cover"
-          aria-label={own ? "Open Feed" : "Map the reservoir’s sensors"}
-          onClick={() => navigate(own ? "reservoir" : "setup")}
+          aria-label="Open Feed"
+          onClick={() => navigate("reservoir")}
         />
       </dd>
     </div>

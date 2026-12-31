@@ -8,6 +8,7 @@ import {
   justWatered,
   listOf,
   nextWords,
+  noLevelWords,
   nothingToSay,
   opening,
   runningShot,
@@ -225,5 +226,15 @@ describe("the heading over the zones", () => {
   it("only names the probes in a room that is watered by hand", () => {
     expect(zonesHeading(zones({}), true, String)).toBe("What the probes read");
     expect(zonesHeading([], false, String)).toBe("Zones");
+  });
+});
+
+describe("the reservoir's number without a level", () => {
+  // A room with a pump and nothing else showed a dash and "Not mapped.", without a word of what.
+  it("says what is missing", () => {
+    expect(noLevelWords("Not mapped")).toBe("the reservoir’s level isn’t mapped");
+    expect(noLevelWords("Not set up")).toBe("the reservoir’s level isn’t set up");
+    expect(noLevelWords("Unavailable")).toBe("the reservoir’s level isn’t reading");
+    expect(noLevelWords(null)).toBe("the reservoir’s level isn’t reading");
   });
 });

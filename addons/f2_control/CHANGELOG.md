@@ -1,3 +1,7 @@
+# Unreleased
+
+- A room with a pump but no reservoir now says so on the Overview. Its last number was a dash with "Not mapped" beside it, and nothing said what wasn't.
+
 # 2.0.0
 
 Pair with integration 2.0.0.

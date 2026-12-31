@@ -108,6 +108,18 @@ export function opening(text: string, least = 60): string {
   return said.trim();
 }
 
+/** The reservoir's number where there is no level to show, by what is missing (its reading's issue). A
+ * dash with "Not mapped" beside it never said what wasn't. */
+export function noLevelWords(issue: string | null): string {
+  const what =
+    issue === "Not mapped"
+      ? "isn’t mapped"
+      : issue === "Not set up"
+        ? "isn’t set up"
+        : "isn’t reading";
+  return `the reservoir’s level ${what}`;
+}
+
 /** What each shot of a phase is. */
 export const SHOT_WORDS: Record<string, string> = {
   P1: "ramp-up shot",

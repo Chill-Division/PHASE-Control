@@ -10,6 +10,16 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- A room with a pump but no reservoir now says so on the Overview. Its last number was a dash with "Not
+  mapped" beside it, and nothing said what wasn't.
+
+### 🔧 Technical notes
+
+- Dashboard: `ReservoirStat` no longer counts the room pump as a reservoir, and `noLevelWords` names
+  what is missing where there is no level to show.
+
 ## [2.0.0] - 2026-12-31
 
 Integration and controller **2.0.0**.
