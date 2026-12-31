@@ -895,6 +895,22 @@ try {
       await words(page.locator('[data-stat="next"]')),
       /^None no shots while it isn’t steering$/,
     );
+    // Nothing draws on its reservoir either, so no refill is due.
+    await chooseRoom("Flower 2");
+    assert.match(
+      await words(page.locator('[data-stat="reservoir"]')),
+      /refill due (today|tomorrow)/,
+    );
+    await runRoom("Room off");
+    assert.equal(await words(page.locator('[data-stat="reservoir"]')), "29% left in the reservoir");
+    await openView("Feed", "Reservoir");
+    await expectVisible(
+      page.getByText(
+        "The room is switched off, so nothing draws on it and it won’t refill itself.",
+      ),
+    );
+    await chooseRoom("Flower 1");
+    await hash("overview");
     // Its chip says so on every page, without the colour of something wrong.
     const chip = page.locator("nav.room-chips .room-chip", { hasText: "Flower 1" });
     assert.match(await words(chip), /Watching only$/);

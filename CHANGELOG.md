@@ -66,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again within minutes. `projectFrom` takes the shot that is running (`running`, its size and how far
   the reading has risen since it began), and `controllerShot` leaves out what the controller said
   before that shot.
+- A room that is switched off or Watching only no longer says when its reservoir will refill. Nothing
+  draws on it then, and the controller doesn't refill it. `useRefillBy` gives no estimate while
+  `roomMode` is off or watching, and `reservoirText` says why.
 - The dashboard is set in Inter, whichever font the Home Assistant theme names.
   `@fontsource-variable/inter` replaces `@fontsource-variable/roboto`. Its Latin and extended Latin
   files are in the bundle, which grows by about 120 KB, and its licence with them. `--ha-native-font`

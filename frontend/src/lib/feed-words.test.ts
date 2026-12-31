@@ -21,6 +21,7 @@ const state = (change: Partial<ReservoirState> = {}): ReservoirState => ({
   minimum: 5,
   remind: null,
   selfRefilling: true,
+  stopped: null,
   status: idle,
   left: null,
   estimate: { at: now + 4 * 3_600_000, perDay: 76, reason: null },
@@ -49,6 +50,14 @@ describe("what the reservoir says over its page", () => {
     );
     expect(reservoirText({ ...by, minimum: 0, pct: 3, due: true })).toBe(
       "It needs refilling by hand now. The next shots would empty it.",
+    );
+  });
+  it("expects no refill in a room nothing is watered in", () => {
+    expect(reservoirText(state({ stopped: "off" }))).toBe(
+      "The room is switched off, so nothing draws on it and it won’t refill itself.",
+    );
+    expect(reservoirText(state({ stopped: "watching", selfRefilling: false, due: true }))).toBe(
+      "The room is Watching only, so nothing draws on it.",
     );
   });
   it("says a refill under way, and that watering waits for it", () => {

@@ -3,6 +3,7 @@ import type { Controller, Series } from "@/lib/types";
 import { levelReadings, type LevelSource } from "@/lib/tank-telemetry";
 import { refillEstimate, type RefillEstimate } from "@/lib/refill-estimate";
 import { readBatchStatus } from "@/lib/feed-status";
+import { roomMode } from "@/lib/room-mode";
 import { whileVisible } from "@/lib/live";
 
 /** How often the estimate reads the level's history again while it shows. */
@@ -27,8 +28,15 @@ export interface RefillBy {
   now: number;
 }
 
+/** Why nothing draws on a room's reservoir, and nothing refills it: the room is switched off, or
+ * Watching only. */
+export function reservoirStopped({ states, room }: Controller): "off" | "watching" | null {
+  const { mode } = roomMode(states, room.room);
+  return mode === "off" || mode === "watching" ? mode : null;
+}
+
 /** The reservoir's estimated refill (lib/refill-estimate), from its recorded level; null while that
- * has not been read, or with no level to read. */
+ * has not been read, with no level to read, or while nothing is watered in its room. */
 export function useRefillBy(
   controller: Controller,
   source: LevelSource | null,
@@ -55,7 +63,7 @@ export function useRefillBy(
       abort.abort();
     };
   }, [controller.roomId, controller.connection, entityId, tick]);
-  if (!source || loaded?.entityId !== entityId) return null;
+  if (!source || loaded?.entityId !== entityId || reservoirStopped(controller)) return null;
   const now = Date.now();
   const minimum = source.minPct ?? 0;
   const readings = levelReadings(loaded.points, source);

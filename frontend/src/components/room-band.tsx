@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { number, ReviewDialog, time as clock, type Page } from "@/components/dashboard";
 import type { Lane } from "@/components/day-timeline";
-import { refillNow, useRefillBy } from "@/components/refill-estimate";
+import { refillNow, reservoirStopped, useRefillBy } from "@/components/refill-estimate";
 import { useTick } from "@/components/shell";
 import { scheduleDays } from "@/components/targets-banner";
 import { inTime, type Upcoming } from "@/lib/coming-up";
@@ -724,7 +724,9 @@ function ReservoirStat({
   // A grow, 4 Nov 2026: watering waited for it at 4% all evening, and nothing here said so.
   const held = reservoirHold(states, room) !== null;
   const remind = source?.remindPct ?? null;
-  const soon = remind !== null && level !== null && level <= remind;
+  // The controller reminds in a Watching only room too, though not in one that is off.
+  const soon =
+    remind !== null && level !== null && level <= remind && reservoirStopped(controller) !== "off";
   if (!mapped)
     return (
       <div className="stat" data-stat="reservoir" data-tank-status>

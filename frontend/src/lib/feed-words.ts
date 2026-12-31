@@ -16,6 +16,9 @@ export interface ReservoirState {
   remind: number | null;
   /** The controller refills it by itself. */
   selfRefilling: boolean;
+  /** Nothing is watered in its room, which is switched off or Watching only: no shots draw on it, and
+   * the controller refills nothing there. */
+  stopped: "off" | "watching" | null;
   status: BatchStatus | null;
   /** "3 min 20 s left" of the step running now. */
   left: string | null;
@@ -47,6 +50,7 @@ export function reservoirText(state: ReservoirState): string {
     minimum,
     remind,
     selfRefilling,
+    stopped,
     status,
     left,
     estimate,
@@ -68,6 +72,8 @@ export function reservoirText(state: ReservoirState): string {
       : levelSet
         ? "Nothing keeps it above its minimum until the sensor reads again."
         : "Set the sensor’s distances when it’s full and when it’s empty, below.";
+  if (stopped)
+    return `The room is ${stopped === "off" ? "switched off" : "Watching only"}, so nothing draws on it${selfRefilling ? " and it won’t refill itself" : ""}.`;
   const floor = minimum > 0 ? `its ${whole(minimum)} minimum` : "empty";
   if (due)
     return selfRefilling
