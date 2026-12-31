@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## 2.0.1 - 2026-12-31
+
+- Bug fixes and improvements.
+
 ## 2.0.0 - 2026-12-31
 
 - PHASE Control has a refined look across both light/dark modes, dropping the Dial for a traditional chart. The Overview now quickly summarises what your room is currently doing.
