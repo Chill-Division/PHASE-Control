@@ -1,6 +1,9 @@
 # Unreleased
 
-- The dashboard is set in Inter, whichever font the Home Assistant theme names.
+- PHASE Control has a refined look across both light/dark modes, dropping the Dial for a traditional chart. The Overview now quickly summarises what your room is currently doing.
+- Each zone has a page of its own, with a chart each for its moisture, its EC and its shots, improving readability.
+- Save is in the same place on every page, at the bottom of the screen.
+- Stock tanks have moved to Feed → Reservoir, and the feed schedule to Feed → Recipes.
 
 # 1.13.5
 

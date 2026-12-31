@@ -11,7 +11,7 @@ PHASE Control waters a grow room automatically. Every minute it reads each zone'
 
 **Deterministic, sensor-driven crop steering.** No AI makes any decision. Every shot comes from a published rule and your setpoints: the same readings, settings and day so far always give the same decision, and the dashboard shows the numbers behind each one. Nothing guesses, nothing makes up a reading, and nothing apologises after the fact.
 
-![The Overview: the room's grow day on its clock, what comes next, and each zone's day](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/operator-dashboard.png)
+![The Overview: what the room is doing now, four numbers, and each zone's day from lights-on to lights-on](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/operator-dashboard.png)
 
 > **Safety first.** This switches real pumps and valves, unattended, on living plants. Set each room up with watering switched off, check every probe and switch it uses, and do a catch test (measure what the drippers actually deliver) before you let it water. It does not replace physical safety devices: use valves that close when power is lost, and a float switch or timer that can stop a pump on its own.
 
@@ -20,7 +20,7 @@ PHASE Control waters a grow room automatically. Every minute it reads each zone'
 - **The four-phase day, for every zone.** P0: the morning dryback. P1: small shots, a few minutes apart, up to your peak target. P2: a top-up whenever moisture falls to your trigger. P3: the overnight dryback, held at your dryback target, with a rescue shot if a zone still gets too dry. The day's counters start again at lights-on.
 - **Shots sized from your hardware.** Each zone's pot size, plant count, drippers and dripper flow turn a shot's percentage into litres and seconds, within a daily water limit and a maximum shot length.
 - **An irrigation strategy for the whole grow.** Steer each zone week by week, or day by day, between vegetative and generative; the targets change at lights-on. Keep the strategies that worked in a library.
-- **The grow day at a glance.** The room's day as a clock, with what comes next, and a card for each zone with its own day. A zone's details chart its phases, shots, holds and setting changes since lights-on, against its targets, yesterday and the projected rest of the day. Every setting change says who made it and what it replaced.
+- **The grow day at a glance.** What the room is doing in a sentence, what needs you, and a row for each zone with its day drawn from lights-on to lights-on. A zone's own page charts its moisture, EC and shots, each on its own scale, against its targets, yesterday and the projected rest of the day. Every setting change says who made it and what it replaced.
 - **One page for a phone, a tablet and a computer.** How a room runs is one choice (Steering, Watching only or Room off), and the Overview, Today and the Schedule say whether the room follows its schedule or Today's targets.
 - **Water use and runs compared.** Litres per zone by day, week and grow, today's water per plant, and this run lined up against an earlier one at the same age.
 - **It fails safe.** Every switch it turns off is read back, and one that stays on holds the room and alerts you. A zone whose probe dies follows a working zone, or a cautious timer. An empty room switches off: no watering, no alerts.
@@ -31,7 +31,7 @@ PHASE Control waters a grow room automatically. Every minute it reads each zone'
 
 | Today's targets on the zone's own readings | A strategy for the whole grow | Water use per zone |
 | --- | --- | --- |
-| ![Today's targets on the zone's recorded moisture and EC, with the projected day](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/plan-graph.png) | ![A zone's strategy for its days: its steering between vegetative and generative, and the day's moisture and EC targets](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/grow-plan.png) | ![Today, this week, this grow and an estimate for the whole grow, with litres per grow week](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/water-use.png) |
+| ![Today's targets: the day they make, over the zone's recorded moisture and yesterday's](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/plan-graph.png) | ![The Schedule: each zone's steering between vegetative and generative, week by week](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/grow-plan.png) | ![Litres since the grow started, a plant today and for the whole grow, with each zone's weeks](https://raw.githubusercontent.com/Chill-Division/PHASE-Control/main/img/water-use.png) |
 
 | On a phone: the Overview | Today's targets |
 | --- | --- |
@@ -62,7 +62,7 @@ PHASE Control comes in two parts, and watering needs both: the **integration** k
    [![Open your Home Assistant instance and start setting up PHASE Control.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=crop_steering)
 3. **Add the controller app's repository**, then install and start **PHASE Controller**.
    [![Open your Home Assistant instance and add this app repository.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FChill-Division%2FPHASE-Control)
-4. **Open PHASE Control in the sidebar.** Map your valves, pump and probes in **Settings, Rooms & hardware**, check the readings on the **Overview**, and keep watering switched off until everything reads correctly.
+4. **Open PHASE Control in the sidebar.** Map your valves, pump and probes in **Settings → Rooms & hardware**, work down its **Check it before it waters** list, and keep watering switched off until everything reads correctly.
 
 **Updating:** both parts carry one version number; update them together. Update the integration (Settings → Updates, from the Marketplace or HACS) and restart Home Assistant, then press **Update** on the controller app (restarting it alone keeps the old version). Updates keep your rooms, settings, strategies and history. The [install guide](https://github.com/Chill-Division/PHASE-Control/blob/main/docs/INSTALL.md) covers manual installs, upgrades and rolling back.
 
