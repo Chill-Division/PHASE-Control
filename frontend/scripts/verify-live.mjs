@@ -85,11 +85,19 @@ for (const prefix of ["", "f1_"]) {
     // The f1_ room runs a matching pair that reports its versions. The default room models an older
     // pair that does not.
     ...(prefix ? { integration_version: "1.9.1" } : {}),
-    // The f1_ room's pump is mapped, so the Overview's reservoir card shows a reading that can go
-    // stale.
-    ...(prefix ? { pump: "switch.f1_irrigation_pump" } : {}),
+    // The f1_ room has a pump and a reservoir whose distances aren't set, so the Overview's reservoir
+    // number says something that can go stale.
+    ...(prefix
+      ? {
+          pump: "switch.f1_irrigation_pump",
+          reservoir_distance_sensor: "sensor.f1_reservoir_distance",
+        }
+      : {}),
   });
-  if (prefix) put("switch.f1_irrigation_pump", "off");
+  if (prefix) {
+    put("switch.f1_irrigation_pump", "off");
+    put("sensor.f1_reservoir_distance", 640, { unit_of_measurement: "mm" });
+  }
   put(`sensor.crop_steering_${prefix}ai_heartbeat`, "online", {
     enable_flag: flag,
     last_beat: new Date().toISOString(),
@@ -674,7 +682,10 @@ try {
       assert.match(await status.innerText(), /^Offline, last \d{1,2}:\d{2}.* \(.+ ago\)$/);
       for (const word of await page.locator("nav.room-chips .room-chip small").allInnerTexts())
         assert.match(word, /^Last known: /);
-      assert.match(await page.locator('[data-stat="reservoir"]').innerText(), /\(last known\)/);
+      assert.match(
+        await page.locator('[data-stat="reservoir"]').innerText(),
+        /the reservoir’s level isn’t set up \(last known\)/,
+      );
       await openSection("Strategy");
       assert.equal(await field("p1_target_vwc").isDisabled(), true);
       assert.equal(await page.locator(".demo-banner").count(), 0);

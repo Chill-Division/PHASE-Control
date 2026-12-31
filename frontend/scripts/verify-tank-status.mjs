@@ -232,12 +232,12 @@ try {
   await page.goto(`${origin}/dashboard.html?demo=1#/overview`);
   await chooseRoom(page, "Flower 1");
   await page.waitForFunction(
-    (selector) => /Not mapped/.test(document.querySelector(selector)?.textContent ?? ""),
+    (selector) =>
+      /no reservoir is mapped/.test(document.querySelector(selector)?.textContent ?? ""),
     STAT,
   );
-  assert.equal(await stat.getAttribute("data-tank-level"), "unknown");
-  assert.doesNotMatch(await stat.innerText(), /refill|left in the reservoir/);
-  await stat.getByRole("button", { name: "Map the reservoir’s sensors", exact: true }).click();
+  assert.match(await stat.innerText(), /^None\s+no reservoir is mapped\. Map its sensors$/);
+  await stat.getByRole("button", { name: "Map its sensors", exact: true }).click();
   await page.waitForFunction(() => location.hash === "#/setup");
   await openSection(page, "Feed");
   await page.getByText("No reservoir is mapped", { exact: true }).waitFor();
