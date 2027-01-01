@@ -49,7 +49,7 @@ Nobody can review a minified bundle by eye, so nobody is asked to: review `front
 Open these as their own pull request, never mixed into a feature, and read every line:
 
 - anything under `.github/` (a workflow runs with the repository's token);
-- `Dockerfile`, `build.yaml`, `requirements*.txt`, `package.json`, `package-lock.json` (what gets installed onto every box and every CI run);
+- `Dockerfile`, `requirements*.txt`, `package.json`, `package-lock.json` (what gets installed onto every box and every CI run);
 - `addons/f2_control/config.yaml` (what the controller is allowed to touch on the host);
 - anything that adds a network call, a new outbound address, or a new credential.
 

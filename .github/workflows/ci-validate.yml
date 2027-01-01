@@ -104,27 +104,37 @@ jobs:
           # since hacs/integration#5128 (February 2026).
 
   addon-build:
-    name: Build f2-control add-on image (amd64)
-    runs-on: ubuntu-latest
+    name: Controller app image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Build the app's image
+        # As a box does: from a clean checkout, on the base image the Dockerfile names. No push.
+        run: docker build -t phase-controller:ci addons/f2_control
 
-      - name: Build the add-on image
-        # Proves the Dockerfile builds from a clean checkout (COPY www/public, apk deps,
-        # vendored engine). Uses the amd64 base from build.yaml; no push.
-        uses: docker/build-push-action@v6
-        with:
-          context: addons/f2_control
-          push: false
-          build-args: |
-            BUILD_FROM=ghcr.io/home-assistant/amd64-base-python:3.12-alpine3.20
+      - name: Pytest (add-on controller, on the image's own Python)
+        # The image brings Alpine's Python and requests, newer than the ones the lint job sets up.
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src --entrypoint /bin/sh \
+            -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 phase-controller:ci -c \
+            'apk add --no-cache -q py3-pytest py3-yaml &&
+             python3 -m pytest addons/f2_control/tests -q -p no:cacheprovider'
+
+      - name: Start it, stop it and kill it
+        run: python3 scripts/try_app_image.py phase-controller:ci
 
   dependency-review:
     name: Dependency Review (PR only)

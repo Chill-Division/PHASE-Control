@@ -15,7 +15,7 @@ Install the integration and controller together. The Marketplace (HACS before Ho
 
 - Home Assistant OS, running Home Assistant 2026.5 or newer.
 - For the guided integration download, the Marketplace (Settings → Marketplace), built into Home Assistant 2026.11 and newer, or HACS on an older Home Assistant. Otherwise, access to copy a custom integration manually.
-- The controller app installs from Settings → Apps. It is built for amd64 or aarch64 (64-bit only) and brings its own Python 3.12.
+- The controller app installs from Settings → Apps. It is built for amd64 or aarch64 (64-bit only) and brings its own Python.
 - An HA administrator account for Settings → Rooms & hardware and its configuration services.
 - Existing HA entities for the actual pump and zone valves, fresh VWC/EC probes and any configured interlocks. This integration maps entities; it does not provision sensor firmware or pair devices.
 

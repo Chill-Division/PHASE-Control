@@ -69,18 +69,17 @@ def test_every_tested_home_assistant_is_named():
         assert leg["homeassistant"] in table, leg["homeassistant"]
 
 
-def test_the_controller_python_is_the_one_its_image_is_built_on():
-    build = yaml.safe_load(
-        (ROOT / "addons" / "f2_control" / "build.yaml").read_text(encoding="utf-8")
+def test_the_controller_is_built_on_one_release_of_home_assistants_base():
+    """Every box builds the app itself. The Supervisor passes no base image, so the Dockerfile's own is
+    what they get, and a moving tag would give each box whatever it stood for that day.
+    """
+    addon = ROOT / "addons" / "f2_control"
+    dockerfile = (addon / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(
+        r"^ARG BUILD_FROM=ghcr\.io/home-assistant/base:\d+\.\d+$", dockerfile, re.M
     )
-    pythons = {
-        re.search(r"base-python:(\d+\.\d+)-", image).group(1)
-        for image in build["build_from"].values()
-    }
-    assert len(pythons) == 1, pythons
-    assert (
-        f"brings its own Python {pythons.pop()}" in INSTALL
-    ), "docs/INSTALL.md: Requirements"
+    assert not (addon / "build.yaml").exists(), "the Supervisor is dropping build.yaml"
+    assert "brings its own Python" in INSTALL, "docs/INSTALL.md: Requirements"
 
 
 def test_the_controller_architectures_are_the_ones_it_is_built_for():

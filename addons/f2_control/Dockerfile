@@ -1,12 +1,13 @@
-ARG BUILD_FROM
+# Home Assistant's base image, the same one for both architectures, with Alpine's own Python and
+# requests. Named by its Alpine release, so every box builds on the one that was tested. Alpine 3.24
+# gets security fixes until June 2028: move to a newer one before then.
+ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
 FROM ${BUILD_FROM}
 
 # nginx serves the bundled crop-steering dashboards on the ingress port (8420);
 # tzdata lets the container honour the Supervisor-injected TZ so the photoperiod /
 # dryback / daily-reset windows run on real local time, not UTC.
-RUN apk add --no-cache nginx tzdata && rm -rf /var/cache/apk/* /etc/nginx/http.d/*
-
-RUN pip3 install --no-cache-dir requests
+RUN apk add --no-cache python3 py3-requests nginx tzdata && rm -rf /etc/nginx/http.d/*
 
 # vendored: the pure engine package + the IO-shell controller, and the licence they are under
 COPY f2_control /app

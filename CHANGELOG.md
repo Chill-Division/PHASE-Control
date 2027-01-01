@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The log now has the traceback, and after three in a row CS-208 (urgent) names the room and the error.
   No value Home Assistant stores is known to cause one.
 - Docs: CS-208 in `docs/error-codes.json` and `docs/ERROR_CODES.md` (the dashboard's Help, rebuilt).
+- App: built on `ghcr.io/home-assistant/base:3.24` with Alpine's own Python 3.14, requests and nginx. It
+  was on Python 3.12 and Alpine 3.20, whose security fixes ended in April 2026. The base is named in the
+  `Dockerfile`, as the Supervisor is dropping `build.yaml`.
+- CI: the app's image is built, tested and tried on amd64 and aarch64 (`scripts/try_app_image.py`).
 
 ## [2.0.1] - 2026-12-31
 
