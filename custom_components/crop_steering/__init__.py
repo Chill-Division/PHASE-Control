@@ -257,19 +257,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Setup health checks -> Home Assistant Repairs (read-only diagnostics)
     from datetime import timedelta
 
-    from homeassistant.helpers.event import async_call_later, async_track_time_interval
+    from homeassistant.helpers.event import (
+        async_call_later,
+        async_track_state_change_event,
+        async_track_time_interval,
+    )
 
-    from .health import phone_watch, run_health_check
+    from .health import heartbeat_id, offline_raised, phone_watch, run_health_check
 
     @callback
     def _hc(_now=None):
         run_health_check(hass, entry)
+
+    @callback
+    def _heard(event):
+        # CS-602 goes as soon as the controller is heard from, not at the next round of checks: every
+        # first install has it up while the controller app is being installed.
+        if event.data["new_state"] is not None and offline_raised(hass, entry):
+            _hc()
 
     # From now, CS-601 and CS-602 reach a phone only after 15 minutes (health.py).
     phone_watch(hass, entry)
     hass.data[DOMAIN].setdefault("_hc_unsubs", {})[entry.entry_id] = [
         async_call_later(hass, 60, _hc),  # first check once the add-on has booted
         async_track_time_interval(hass, _hc, timedelta(minutes=5)),  # then periodically
+        async_track_state_change_event(hass, [heartbeat_id(entry)], _heard),
     ]
 
     # Reload the entry when its data/options change (e.g. via the options flow) so
