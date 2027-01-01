@@ -2,5 +2,8 @@
   "name": "PHASE Control",
   "hacs": "1.6.0",
   "homeassistant": "2026.5.0",
-  "render_readme": true
+  "render_readme": true,
+  "zip_release": true,
+  "filename": "crop_steering.zip",
+  "hide_default_branch": true
 }

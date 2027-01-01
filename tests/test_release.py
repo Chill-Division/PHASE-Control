@@ -1,17 +1,22 @@
 """One command releases the repository (scripts/release.py): it dates the Unreleased notes, sets
 every version and checks the result before anything is committed, pushed or published.
 
-Only the pure part is tested here: what the release commit will contain, and when to refuse. The
-version files are the repository's own, so a change to their format that the release would miss
-fails here first.
+First the pure part: what the release commit will contain, and when to refuse. The version files are
+the repository's own, so a change to their format that the release would miss fails here first. Then
+whole releases, from a small clone to an origin beside it, with only GitHub stood in for: the zip the
+Marketplace installs from has to be right and has to be there, or no box can update.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -264,3 +269,159 @@ def test_the_second_step_is_gone_and_says_so(argv, capsys):
     with pytest.raises(SystemExit):
         release.main(argv)
     assert "--public and --sync are gone" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ the zip, and whole releases
+def _git(*args, cwd=ROOT):
+    done = subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    )
+    return done.stdout.strip()
+
+
+def _names(package):
+    with zipfile.ZipFile(package) as built:
+        return {name for name in built.namelist() if not name.endswith("/")}
+
+
+@pytest.fixture
+def clone(tmp_path, monkeypatch):
+    """A clone of a repository with what a release reads and the whole integration, ready to release,
+    and its origin. `gh` is the only program stood in for: `published` gets what it was given, and
+    what was on origin by then. With `online` False it fails, as gh does without a network.
+    """
+    origin, clone = tmp_path / "origin.git", tmp_path / "clone"
+    _git("init", "--quiet", "--bare", "-b", "main", str(origin), cwd=tmp_path)
+    _git("init", "--quiet", "-b", "main", str(clone), cwd=tmp_path)
+    for name, value in (("user.name", "Test"), ("user.email", "test@example.com")):
+        _git("config", name, value, cwd=clone)
+    _git("remote", "add", "origin", str(origin), cwd=clone)
+    notes = {
+        release.CHANGELOG: CHANGELOG,
+        release.ADDON_CHANGELOG: ADDON,
+        release.WHATS_NEW: WHATS_NEW,
+    }
+    shutil.copytree(
+        ROOT / release.INTEGRATION,
+        clone / release.INTEGRATION,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    for path in (*release.FILES, release.HACS):
+        (clone / path).parent.mkdir(parents=True, exist_ok=True)
+        if path in notes:
+            (clone / path).write_text(notes[path], encoding="utf-8", newline="\n")
+        else:
+            shutil.copy(ROOT / path, clone / path)
+    _git("add", "--all", cwd=clone)
+    _git("commit", "--quiet", "-m", "ready", cwd=clone)
+    _git("push", "--quiet", "origin", "main", cwd=clone)
+    made = SimpleNamespace(path=clone, origin=origin, published=[], online=True)
+    real = release.run
+
+    def run(*cmd, check=True):
+        if cmd[0] != "gh":
+            return real(*cmd, check=check)
+        if not made.online:
+            raise release.Refused("gh: no network")
+        package = Path(cmd[4])
+        with zipfile.ZipFile(package) as built:
+            manifest = json.loads(built.read("manifest.json"))
+        made.published.append(
+            {
+                "command": cmd,
+                "zip": package.name,
+                "names": _names(package),
+                "version": manifest["version"],
+                "notes": Path(cmd[cmd.index("--notes-file") + 1]).read_text("utf-8"),
+                "on origin": _git("tag", "--list", cwd=origin),
+            }
+        )
+        return f"https://github.com/{release.REPOSITORY}/releases/tag/{cmd[3]}"
+
+    monkeypatch.setattr(release, "ROOT", clone)
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "slug_of", lambda url: release.REPOSITORY)
+    monkeypatch.setattr(release, "require_ci", lambda slug, sha: None)
+    monkeypatch.setattr(release, "checks_pass", lambda: True)
+    monkeypatch.setattr(release, "release_exists", lambda *_: bool(made.published))
+    return made
+
+
+def test_the_zip_is_the_integrations_folder_as_committed(clone):
+    """The Marketplace unpacks the zip into custom_components/crop_steering, so that folder's files are
+    at its top: inside custom_components/crop_steering they would end up in a folder of the folder.
+    """
+    _git("tag", "v1.2.3", cwd=clone.path)
+    working = clone.path / release.MANIFEST
+    committed = working.read_bytes()
+    working.write_text("changed since, and not committed", encoding="utf-8")
+    package = release.integration_zip("v1.2.3", clone.path.parent)
+    folder = _git("ls-files", release.INTEGRATION, cwd=clone.path).splitlines()
+    assert _names(package) == {
+        path.removeprefix(f"{release.INTEGRATION}/") for path in folder
+    }
+    assert {"manifest.json", "__init__.py", "www/dashboard.html"} <= _names(package)
+    with zipfile.ZipFile(package) as built:
+        assert built.read("manifest.json") == committed
+        for path in ("__init__.py", "www/dashboard.html", "brand/icon.png"):
+            assert (
+                built.read(path)
+                == (clone.path / release.INTEGRATION / path).read_bytes()
+            ), path
+
+
+def test_a_release_is_published_with_the_zip_of_that_release(clone, capsys):
+    release.release_here("99.0.0", dry_run=False)
+    (sent,) = clone.published
+    assert (
+        sent["zip"] == json.loads((ROOT / release.HACS).read_text("utf-8"))["filename"]
+    )
+    assert (
+        sent["version"] == "99.0.0"
+    )  # the release commit's files, not the ones before it
+    assert sent["on origin"] == "v99.0.0"
+    assert "**A thing.** It is better." in sent["notes"]
+    command = " ".join(sent["command"])
+    assert command.startswith("gh release create v99.0.0 ")
+    assert f"--repo {release.REPOSITORY} --title 99.0.0 " in command
+    assert command.endswith(" --latest --verify-tag")
+    assert "/releases/tag/v99.0.0" in capsys.readouterr().out
+
+
+def test_a_version_that_cannot_be_packed_never_reaches_origin(clone, monkeypatch):
+    before = _git("rev-parse", "HEAD", cwd=clone.path)
+
+    def broken(tag, folder):
+        raise release.Refused("no zip")
+
+    monkeypatch.setattr(release, "integration_zip", broken)
+    with pytest.raises(release.Refused, match="no zip"):
+        release.release_here("99.0.0", dry_run=False)
+    assert clone.published == []
+    assert _git("tag", "--list", cwd=clone.origin) == ""
+    assert _git("rev-parse", "main", cwd=clone.origin) == before
+    # and this clone is as it was, so the command can run again once it is fixed
+    assert _git("rev-parse", "HEAD", cwd=clone.path) == before
+    assert _git("tag", "--list", cwd=clone.path) == ""
+    assert _git("status", "--porcelain", cwd=clone.path) == ""
+
+
+def test_a_release_stopped_after_its_push_goes_out_with_its_zip_the_next_time(clone):
+    clone.online = False
+    with pytest.raises(release.Refused, match="no network"):
+        release.release_here("99.0.0", dry_run=False)
+    assert _git("tag", "--list", cwd=clone.origin) == "v99.0.0"
+    clone.online = True
+    release.release_here("99.0.0", dry_run=False)
+    (sent,) = clone.published
+    assert (sent["zip"], sent["version"]) == ("crop_steering.zip", "99.0.0")
+    with pytest.raises(release.Refused, match="already released"):
+        release.release_here("99.0.0", dry_run=False)
+
+
+def test_it_says_so_when_hacs_json_names_no_zip(clone):
+    hacs = clone.path / release.HACS
+    hacs.write_text('{"name": "PHASE Control"}', encoding="utf-8")
+    _git("commit", "--quiet", "--all", "-m", "no zip", cwd=clone.path)
+    with pytest.raises(release.Refused, match="names no file"):
+        release.integration_zip("HEAD", clone.path.parent)

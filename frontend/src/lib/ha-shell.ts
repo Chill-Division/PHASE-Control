@@ -2,6 +2,18 @@ import { useEffect, useRef, useState } from "react";
 
 type HaHost = HTMLElement & { hass?: { kioskMode?: boolean } };
 
+/** Where Home Assistant opens the dashboard, for a card's link. It is /phase-control, unless somebody
+ * else's dashboard already has that and ours kept its old address (setup_panel.py), which is then the
+ * one it is open at. */
+export function dashboardAddress(win: Window = window): string {
+  try {
+    if (win.parent.location.pathname.split("/")[1] === "crop-steering") return "/crop-steering";
+  } catch {
+    /* Inside another origin's page, which doesn't say. */
+  }
+  return "/phase-control";
+}
+
 /** HA's temporary kiosk event and ingress messaging, also used by Music Assistant.
  * No persisted sidebar preference or parent styles are changed.
  */

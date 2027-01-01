@@ -13,6 +13,7 @@ import {
   type CardKind,
   type CardLook,
 } from "@/lib/ha-cards";
+import { dashboardAddress } from "@/lib/ha-shell";
 import "./cards.css";
 
 /** Who keeps what a card reads up to date (cardSensors lists the room's own sensors, not the zones'). */
@@ -74,7 +75,7 @@ export function Cards({ controller, dark }: { controller: Controller; dark: bool
   }, [controller.rooms, controller.states]);
   const offered = (room: Room) => kind !== "refill" || !!reservoir.get(room.id)?.level;
   const rooms = controller.rooms.filter((room) => picked.includes(room.id) && offered(room));
-  const yaml = rooms.length ? cardYaml(kind, look, rooms, browserHour12()) : "";
+  const yaml = rooms.length ? cardYaml(kind, look, rooms, browserHour12(), dashboardAddress()) : "";
   const about = CARD_KINDS.find((item) => item.id === kind)?.about ?? "";
   const choose = (next: () => void) => {
     setCopied(null);

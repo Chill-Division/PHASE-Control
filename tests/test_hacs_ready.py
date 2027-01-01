@@ -67,6 +67,16 @@ def test_the_manifest_says_what_the_integration_is_for():
     assert manifest.get("categories") == ["garden_plants"]
 
 
+def test_it_installs_from_the_zip_on_the_release():
+    """Without `zip_release` every install and update downloads the whole repository. The zip is made
+    by scripts/release.py, which tests/test_release.py covers."""
+    hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
+    assert hacs.get("zip_release") is True
+    assert hacs.get("filename", "").endswith(".zip")  # it unpacks nothing else
+    # A branch has no release to take a zip from, so `main` is not offered as a version
+    assert hacs.get("hide_default_branch") is True
+
+
 def test_hacs_json_names_the_integration():
     hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
     assert hacs.get("name")

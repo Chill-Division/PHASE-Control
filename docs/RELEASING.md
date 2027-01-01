@@ -24,11 +24,20 @@ that way, and both repositories' `main` were the same commit when that second st
 
 | Half | Delivered by | What offers an update |
 | --- | --- | --- |
-| Integration (`custom_components/`) | The Marketplace (HACS before Home Assistant 2026.11) | A **GitHub release** on the repository the box added. |
+| Integration (`custom_components/`) | The Marketplace (HACS before Home Assistant 2026.11), from the zip attached to the release | A **GitHub release** on the repository the box added. |
 | Controller (`addons/f2_control/`) | Supervisor's app store | A new `version:` in `addons/f2_control/config.yaml` on the branch the box tracks. `config.yaml` has no `image:`, so Supervisor builds the controller on the box from that branch. |
 
-What follows from that (checked against the Supervisor source):
+What follows from that (checked against the source of the Supervisor and the Marketplace):
 
+- **The Marketplace installs `crop_steering.zip`, attached to the release** (`zip_release` and
+  `filename` in `hacs.json`). It unpacks the zip into the integration's folder, so the integration's
+  files are at its top. A release without the zip is offered to every box and installs on none (the
+  box keeps the version it had), so releases are made by `scripts/release.py` alone, never on
+  GitHub's own page. Each version installs the way its own `hacs.json` says, so 2.0.1 and older still
+  come from GitHub's archive of the whole repository, and going back to one works.
+- **The Marketplace shows GitHub's download count for the newest release's zip.** It goes up with
+  installs and updates since that release, but only roughly. GitHub adds a download about 11 minutes
+  later, and leaves some out (in a test, three of five had shown after half an hour).
 - **A box follows the branch it was installed from, for life.** A plain repository address means
   `main`. Never rename or delete `main`.
 - **The repository address is the controller's identity.** The same controller installed from
@@ -88,9 +97,10 @@ it:
    "Bug fixes and improvements.");
 2. sets `2.26.0` in `manifest.json`, `const.py`, the controller's `config.yaml` and the README badge;
 3. runs the version and notes tests on the result (it needs pytest);
-4. commits `release: 2.26.0`, tags `v2.26.0`, pushes both;
-5. publishes the GitHub release, its notes the changelog entry up to its technical notes, linking to
-   those at the tag.
+4. commits `release: 2.26.0`, tags `v2.26.0`, packs the integration from that commit into the zip
+   the Marketplace installs, and pushes the commit and the tag.
+5. publishes the GitHub release with the zip, its notes the changelog entry up to its technical
+   notes, linking to those at the tag. It stays a draft until the zip is uploaded.
 
 Every box is then offered the pair: the Marketplace (or HACS) offers the integration and Supervisor
 the controller. Update your own rooms first, confirm the versions and a current controller

@@ -1,3 +1,7 @@
+# Unreleased
+
+- PHASE Control now opens at /phase-control in Home Assistant. Your bookmarks, cards and notifications with the old address still open it.
+
 # 2.0.1
 
 Pair with integration 2.0.1.

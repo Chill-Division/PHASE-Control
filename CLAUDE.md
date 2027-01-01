@@ -139,7 +139,8 @@ the shot. Lives in the f2-control add-on (`addons/f2_control/`).
   to be released is merged into `main`, `python scripts/release.py X.Y.Z` releases it when
   Validate has passed on it. The script dates the Unreleased notes, sets the one version number
   (`manifest.json`, `const.py`, the app's `config.yaml`, the README badge), commits, tags, pushes
-  and publishes the GitHub release, for every box at once. It refuses when `origin` is any other
+  and publishes the GitHub release, for every box at once, with the zip the Marketplace installs the
+  integration from (`hacs.json`). It refuses when `origin` is any other
   repository, and `--dry-run` changes nothing. Until December 2026 releases went to
   `ChillingSilence/PHASE-Control` first, where the maintainer's rooms tried them, and `--public`
   then took them here. That step is gone.

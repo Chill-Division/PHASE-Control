@@ -233,7 +233,7 @@ const NOTICES = `{%- set why = down(r) | trim %}
 {%- set n = states.sensor['crop_steering_' ~ r.px ~ 'needs_you'] %}
 {%- set notices = [{'severity': 'critical', 'title': why}] if why else (n.attributes.get('notices') or [] if n is not none else []) %}`;
 
-function needsBody(colours: Colours | null): string {
+function needsBody(colours: Colours | null, address: string): string {
   return `{%- set ns = namespace(any=false) %}
 {%- for r in rooms %}
 ${NOTICES}
@@ -246,7 +246,7 @@ ${NOTICES}
 ${colours ? `<font color="${colours.ok}"><ha-icon icon="mdi:check-circle-outline"></ha-icon></font> ` : ""}Nothing needs you.
 {%- endif %}
 
-[Open PHASE Control](/crop-steering)`;
+[Open PHASE Control](${address})`;
 }
 
 function glanceBody(colours: Colours | null): string {
@@ -309,12 +309,14 @@ function waterBody(): string {
 {%- endfor %}`;
 }
 
-/** The card, ready to paste into a Home Assistant dashboard (Add card → Manual). */
+/** The card, ready to paste into a Home Assistant dashboard (Add card → Manual). `address` is where
+ * its link opens PHASE Control (dashboardAddress). */
 export function cardYaml(
   kind: CardKind,
   look: CardLook,
   rooms: CardRoom[],
   hour12: boolean,
+  address = "/phase-control",
 ): string {
   const colours = look === "plain" ? null : COLOURS[look];
   const clock = clockMacro(hour12);
@@ -331,7 +333,7 @@ export function cardYaml(
     glance: glanceBody,
     needs: needsBody,
     water: waterBody,
-  }[kind](colours);
+  }[kind](colours, address);
   const { title, icon } = TITLES[kind];
   const lines = [
     prelude(rooms, colours, macros[kind]),

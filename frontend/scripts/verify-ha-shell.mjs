@@ -1,6 +1,7 @@
 /** HA shell contract fixture: temporary kiosk state, recovery, no preference writes. The dashboard is
  * a custom panel (setup_panel.py): Home Assistant loads its module (www/panel.js) and puts its element
- * in the page, which holds the dashboard in a frame; Home Assistant draws no title bar above it. */
+ * in the page, which holds the dashboard in a frame; Home Assistant draws no title bar above it. Its
+ * old address is a second panel, which goes on to it. */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -22,12 +23,24 @@ window.addEventListener('hass-kiosk-mode',e=>{host.hass.kioskMode=e.detail.enabl
 main.addEventListener('hass-toggle-menu',()=>events.push(['menu']));
 </script><script type="module">
 await import('/crop_steering/panel.js');
-const panel=document.createElement('ha-panel-custom');
-const element=document.createElement('crop-steering-panel');
-element.panel={config:{url:'/dashboard.html?demo=1'}};
-element.hass=document.querySelector('home-assistant').hass;
-panel.append(element);
-document.querySelector('home-assistant').append(panel);
+const url='/dashboard.html?demo=1';
+const panels={'/phase-control':{url},'/crop-steering':{url,moved_to:'/phase-control'}};
+const host=document.querySelector('home-assistant');
+let open;
+const route=()=>{
+  const config=panels[location.pathname];
+  if(!config||open===location.pathname)return;
+  open=location.pathname;
+  document.querySelector('ha-panel-custom')?.remove();
+  const panel=document.createElement('ha-panel-custom');
+  const element=document.createElement('crop-steering-panel');
+  element.panel={config};
+  element.hass=host.hass;
+  panel.append(element);
+  host.append(panel);
+};
+window.addEventListener('location-changed',route);
+route();
 </script></body></html>`;
 const server = createServer((req, res) => {
   if (req.url.startsWith("/crop_steering/panel.js")) {
@@ -35,7 +48,7 @@ const server = createServer((req, res) => {
     return res.end(panelJs);
   }
   res.writeHead(200, { "Content-Type": "text/html" });
-  res.end(req.url.startsWith("/crop-steering") ? shell : html);
+  res.end(/^\/(phase-control|crop-steering)\b/.test(req.url) ? shell : html);
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -51,7 +64,7 @@ await context.route("**/*", (route) =>
   new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
 );
 try {
-  await page.goto(origin + "/crop-steering");
+  await page.goto(origin + "/phase-control");
   const frame = page.frameLocator("crop-steering-panel iframe");
   // The panel's element holds the dashboard in a frame filling the panel: no title bar above it.
   // The Overview's heading says what the room is doing.
@@ -102,7 +115,7 @@ try {
     await page.evaluate(() => document.querySelector("home-assistant").hass.kioskMode),
     false,
   );
-  await page.goto(origin + "/crop-steering?existing=1");
+  await page.goto(origin + "/phase-control?existing=1");
   // The menu's button comes once the dashboard has reached Home Assistant.
   await haButton.waitFor();
   await page.evaluate(() => {
@@ -114,6 +127,15 @@ try {
     true,
   );
   await page.goto(origin + "/dashboard.html?demo=1");
+  await page.getByRole("heading", { name: /^Flower 2 /, level: 1 }).waitFor();
+  // The old address opens the dashboard at its own, with whatever followed it, and takes no place of
+  // its own in the history: Back goes to the page before.
+  await page.goto(origin + "/crop-steering?kiosk=1#now");
+  await heading.waitFor();
+  assert.equal(page.url(), origin + "/phase-control?kiosk=1#now");
+  assert.equal(await page.locator("crop-steering-panel iframe").count(), 1);
+  await page.goBack();
+  assert.equal(page.url(), origin + "/dashboard.html?demo=1");
   await page.getByRole("heading", { name: /^Flower 2 /, level: 1 }).waitFor();
   // On its own, the dashboard has no way to Home Assistant's menu: not in the top bar, not on More.
   assert.equal(await page.getByRole("button", { name: /Home Assistant’s menu/ }).count(), 0);
@@ -134,6 +156,7 @@ try {
           "leaving restores previous state",
           "preexisting kiosk preserved",
           "standalone unchanged",
+          "the old address goes on to the dashboard's own, and Back never returns to it",
         ],
         errors,
       },
@@ -141,7 +164,7 @@ try {
       2,
     ),
   );
-  console.log("6 HA shell browser checks passed.");
+  console.log("7 HA shell browser checks passed.");
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

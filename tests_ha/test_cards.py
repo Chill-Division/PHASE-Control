@@ -108,7 +108,7 @@ async def test_needs_you_lists_what_needs_someone(hass, rooms, look):
     text = _render(hass, f"needs-{look}")
     assert "**Room A** · Bench B has no moisture reading" in text
     assert "**Room B** · Controller not running, last report 25 min ago" in text
-    assert "Nothing needs you." not in text and "[Open PHASE Control](/crop-steering)" in text
+    assert "Nothing needs you." not in text and "[Open PHASE Control](/phase-control)" in text
     hass.states.async_set("sensor.crop_steering_roomb_ai_heartbeat", "healthy", {"last_beat": "y"})
     hass.states.async_set("sensor.crop_steering_needs_you", 0, {"notices": []})
     assert "Nothing needs you." in _render(hass, f"needs-{look}")

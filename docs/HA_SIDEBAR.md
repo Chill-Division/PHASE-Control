@@ -4,6 +4,14 @@ When opened inside a compatible Home Assistant shell, PHASE Control temporarily 
 
 Leaving PHASE Control restores the prior kiosk state. This does not change Home Assistant's saved sidebar preference. Standalone tabs and unsupported or cross-origin embeddings retain their normal navigation.
 
+## Its address
+
+Home Assistant opens the dashboard at `/phase-control`. Up to 2.0.1 it was at `/crop-steering`. That address still opens it, so bookmarks, wall tablets, cards and notifications from before keep working, and it goes on to the new one.
+
+Home Assistant remembers a sidebar's order, and what somebody hid from it, by address. If you had moved or hidden PHASE Control, do that once more after updating from 2.0.1 or older.
+
+Home Assistant also makes a dashboard's address from its title, so a dashboard of your own called PHASE Control already has `/phase-control`. It keeps it, and PHASE Control stays at `/crop-steering`.
+
 ## Verified native panel behavior
 
 Opening the native panel hides the Home Assistant sidebar, and the **☰** button brings it back. This was checked on a real installation. Companion apps and third-party kiosk extensions may behave differently.
@@ -20,4 +28,4 @@ The connector independently uses Home Assistant's temporary kiosk/menu interface
 
 Ingress uses the host messaging interface. The standard same-origin iframe panel uses HA's kiosk and menu events directly, because that panel does not implement ingress messages. It checks host capabilities before hiding anything. No cross-origin parent access is attempted beyond guarded capability discovery.
 
-`frontend/scripts/verify-ha-shell.mjs` checks desktop/mobile menu recovery, restoring prior state when leaving, preserving preexisting kiosk mode, and standalone behavior against an isolated host fixture. Compatibility with every HA companion app and third-party kiosk extension is not implied.
+`frontend/scripts/verify-ha-shell.mjs` checks desktop/mobile menu recovery, restoring prior state when leaving, preserving preexisting kiosk mode, standalone behavior and the way on from the old address against an isolated host fixture. Compatibility with every HA companion app and third-party kiosk extension is not implied.

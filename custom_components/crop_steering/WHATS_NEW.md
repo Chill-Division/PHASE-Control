@@ -21,6 +21,10 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
+## Unreleased
+
+- PHASE Control now opens at /phase-control in Home Assistant. Your old bookmarks and links still work.
+
 ## 2.0.1 - 2026-12-31
 
 - Bug fixes and improvements.

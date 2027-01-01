@@ -54,6 +54,15 @@ describe("cards for Home Assistant", () => {
     ]);
   });
 
+  it("opens PHASE Control where Home Assistant has it", () => {
+    expect(cardYaml("needs", "plain", ROOMS, true)).toContain(
+      "[Open PHASE Control](/phase-control)",
+    );
+    expect(cardYaml("needs", "plain", ROOMS, true, "/crop-steering")).toContain(
+      "[Open PHASE Control](/crop-steering)",
+    );
+  });
+
   it("says nothing the writing rules keep out", () => {
     for (const kind of CARD_KINDS) {
       expect(kind.about).not.toMatch(/[;—–]/);

@@ -55,8 +55,8 @@ DEFAULTS = {
 }
 BASE = {
     "group": "phase-control",
-    "url": "/crop-steering",
-    "clickAction": "/crop-steering",
+    "url": "/phase-control",
+    "clickAction": "/phase-control",
 }
 URGENT = {"ttl": 0, "priority": "high"}
 VITALS_OFF = (PIXEL, {"message": "clear_notification", "data": {"tag": "phase-vitals"}})

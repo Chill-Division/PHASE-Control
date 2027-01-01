@@ -28,4 +28,4 @@ content: |-
   <font color="#2F6B45"><ha-icon icon="mdi:check-circle-outline"></ha-icon></font> Nothing needs you.
   {%- endif %}
 
-  [Open PHASE Control](/crop-steering)
+  [Open PHASE Control](/phase-control)
