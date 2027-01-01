@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   address to type.
 - Setup can be started again after one that was left unfinished. It was refused as already being
   configured until Home Assistant restarted.
+- PHASE Control's devices say they are made by Chill Division, in setup and under Devices.
 
 ### 🔧 Technical notes
 
@@ -98,6 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`ConfigFlow._claim`). Home Assistant shows no way back to those.
 - Integration: CS-602 (engine not running) goes at the controller's first heartbeat, not at the next
   check, up to five minutes later. Its words say where the controller app is installed from.
+- Integration: the devices' manufacturer is `MANUFACTURER` in `const.py`. It was "Home Assistant
+  Community", written out in every platform.
 
 ## [2.0.1] - 2026-12-31
 

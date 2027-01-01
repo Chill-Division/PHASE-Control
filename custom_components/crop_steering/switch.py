@@ -16,7 +16,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, CONF_NUM_ZONES, PRODUCT_NAME, SOFTWARE_VERSION
+from .const import DOMAIN, CONF_NUM_ZONES, MANUFACTURER, PRODUCT_NAME, SOFTWARE_VERSION
 from .room import restored_state_is_ours, room_prefix
 
 _LOGGER = logging.getLogger(__name__)
@@ -316,7 +316,7 @@ class CropSteeringSwitch(SwitchEntity, RestoreEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )

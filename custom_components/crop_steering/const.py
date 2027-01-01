@@ -7,6 +7,9 @@ DOMAIN = "crop_steering"
 # Nothing is found by it: the domain, every entity id and the controller app's slug stay as they were.
 PRODUCT_NAME = "PHASE Control"
 
+# Who makes it, on every device Home Assistant shows for it and on the last page of setup.
+MANUFACTURER = "Chill Division"
+
 # Where a Repairs card's "Learn more" link goes: every card carries a CS code, explained there.
 REPAIRS_DOCS_URL = (
     "https://github.com/Chill-Division/PHASE-Control/blob/main/docs/ERROR_CODES.md"
