@@ -49,7 +49,7 @@ async def test_app_first_then_the_wizard_a_one_zone_tent_gets_one_zone(hass, con
     assert room.enable_flag == "switch.crop_steering_engine_enabled"  # the room's real kill switch
     assert not c._default_provisional
     assert _zones_published(fake) <= {1}
-    heartbeat = fake.sets["sensor.crop_steering_ai_heartbeat"][1]
+    heartbeat = fake.sets["sensor.crop_steering_controller_heartbeat"][1]
     assert heartbeat["enable_flag"] == "switch.crop_steering_engine_enabled"  # what the dashboard looks for
 
 

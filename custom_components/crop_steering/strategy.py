@@ -13,6 +13,7 @@ import math
 from datetime import date, datetime, time, timedelta, timezone
 
 from .const import DOMAIN
+from .heartbeat import heartbeat
 from .room import room_prefix
 from .strategy_model import (
     ENGINE_BOUNDS,
@@ -255,11 +256,11 @@ class StrategyManager:
         return self
 
     def controller_supported(self, now):
-        heartbeat = self._state("ai_heartbeat")
+        beat = heartbeat(self.hass, self.prefix)
         return bool(
-            heartbeat
-            and heartbeat.attributes.get("strategy_snapshot_version") == 1
-            and -60 <= _age(heartbeat, now) <= 180
+            beat
+            and beat.attributes.get("strategy_snapshot_version") == 1
+            and -60 <= _age(beat, now) <= 180
         )
 
     def response(self, now=None):
@@ -400,8 +401,8 @@ class StrategyManager:
             raise ValueError(
                 "A fresh controller heartbeat with strategy_snapshot_version=1 is required"
             )
-        heartbeat = self._state("ai_heartbeat")
-        flag = heartbeat.attributes.get("enable_flag")
+        beat = heartbeat(self.hass, self.prefix)
+        flag = beat.attributes.get("enable_flag")
         flag_state = self.hass.states.get(flag) if isinstance(flag, str) else None
         if getattr(flag_state, "state", None) not in ("on", "off"):
             raise ValueError("The current room engine flag is unreadable")

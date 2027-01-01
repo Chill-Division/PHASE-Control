@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.translation import async_get_translations
 
@@ -57,12 +58,13 @@ async def test_the_card_a_fresh_install_raises_shows_its_code(hass):
     assert cards[issue.translation_key]["title"] == "PHASE Control: engine not running (CS-602)"
 
 
-async def test_that_card_goes_as_soon_as_the_controller_is_heard_from(hass, monkeypatch):
+@pytest.mark.parametrize("name", ["controller_heartbeat", "ai_heartbeat"])
+async def test_that_card_goes_as_soon_as_the_controller_is_heard_from(hass, monkeypatch, name):
     """The checks run every five minutes, so a first install kept "engine not running" up for as long
-    after its controller app had started."""
+    after its controller app had started. An app up to 2.1.0 still says it under the old name."""
     entry = await _install(hass)
     registry = ir.async_get(hass)
-    beat = "sensor.crop_steering_ai_heartbeat"
+    beat = f"sensor.crop_steering_{name}"
 
     def up():
         return registry.async_get_issue(DOMAIN, "engine_offline") is not None

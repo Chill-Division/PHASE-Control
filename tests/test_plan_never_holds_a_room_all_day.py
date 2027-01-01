@@ -23,7 +23,7 @@ from .test_setup import payload, rig
 from .test_strategy import manager_fixture, plan
 
 HOUR = "number.crop_steering_lights_on_hour"
-HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
+HEARTBEAT = "sensor.crop_steering_controller_heartbeat"
 
 
 def fresh(states, at):

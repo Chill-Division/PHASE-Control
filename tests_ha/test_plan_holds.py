@@ -17,7 +17,7 @@ from test_configure import _open, _shown, _suggested
 from test_setup_entry import _install
 
 DOMAIN = "crop_steering"
-HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
+HEARTBEAT = "sensor.crop_steering_controller_heartbeat"
 ZONE_2 = {
     "zone_2_switch": "switch.room_b_irrigation_switch",
     "zone_2_vwc": ["sensor.room_b_vwc"],

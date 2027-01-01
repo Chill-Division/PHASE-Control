@@ -74,7 +74,7 @@ def manager_fixture(monkeypatch, prefix="", store=None):
     flag = f"switch.crop_steering_{prefix}engine_enabled"
     put(flag, "off")
     put(
-        f"sensor.crop_steering_{prefix}ai_heartbeat",
+        f"sensor.crop_steering_{prefix}controller_heartbeat",
         "healthy",
         {"enable_flag": flag, "strategy_snapshot_version": 1},
     )
@@ -262,7 +262,7 @@ def test_activation_requires_capability_and_only_changes_at_grow_day_boundary(
     async def scenario():
         await manager.async_init()
         await manager.save(plan(), 0)
-        heartbeat = states["sensor.crop_steering_ai_heartbeat"]
+        heartbeat = states["sensor.crop_steering_controller_heartbeat"]
         heartbeat.attributes.pop("strategy_snapshot_version")
         with pytest.raises(ValueError, match="snapshot_version"):
             await manager.activate(1, now)

@@ -10,6 +10,11 @@ PRODUCT_NAME = "PHASE Control"
 # Who makes it, on every device Home Assistant shows for it and on the last page of setup.
 MANUFACTURER = "Chill Division"
 
+# What each room's heartbeat is called, after its prefix: the sensor the controller app posts every
+# minute. Up to 2.1.0 it was `ai_heartbeat`, which said AI where there is none.
+HEARTBEAT = "controller_heartbeat"
+OLD_HEARTBEAT = "ai_heartbeat"
+
 # Where a Repairs card's "Learn more" link goes: every card carries a CS code, explained there.
 REPAIRS_DOCS_URL = (
     "https://github.com/Chill-Division/PHASE-Control/blob/main/docs/ERROR_CODES.md"
