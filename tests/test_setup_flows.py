@@ -27,6 +27,9 @@ def flow_module(monkeypatch):
         def _async_current_entries(self):
             return self.hass.config_entries.async_entries("crop_steering")
 
+        def _async_in_progress(self, **_):
+            return []
+
         async def async_set_unique_id(self, unique):
             self.unique = unique
 

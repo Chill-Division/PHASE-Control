@@ -162,8 +162,9 @@ export interface RoomStatus {
   reportedAt: number | null;
   /** Where to fix it, when that is a page of this dashboard: a link after the detail. `mode`: the
    * fix is how the room runs, set through the mode pill's review (Steering for a room Watching
-   * only, Watching only for a setup change waiting for watering off). */
-  action?: { label: string; route: string; mode?: "steering" | "watching" };
+   * only, Watching only for a setup change waiting for watering off). `app`: the fix is the
+   * controller app's own page in Home Assistant, which the Overview's band opens. */
+  action?: { label: string; route: string; mode?: "steering" | "watching"; app?: true };
   /** Why the controller holds every zone in the room, in a few words for a zone's line ("a hardware
    * fault is latched"). Only while it does. */
   cause?: string;
@@ -217,7 +218,7 @@ export interface Controller {
   /** The logbook lines of the selected room's entities over a span: who or what changed them. */
   logbook: (request: LogbookRequest) => Promise<LogbookEntry[]>;
   /** The signed-in Home Assistant user, inside Home Assistant; null standalone or in the demo. */
-  viewer: { id: string; name: string } | null;
+  viewer: { id: string; name: string; admin: boolean } | null;
   /** The selected room's water-today counters over a span of grow-days (the Water use panel). */
   waterRecord: (request: WaterRecordRequest) => Promise<WaterRecord>;
   operator: <T>(action: OperatorAction, data?: Record<string, unknown>) => Promise<T>;

@@ -93,6 +93,35 @@ async def test_a_one_switch_tent_becomes_a_room_and_its_switches_get_the_ids_the
     assert descriptor.attributes["plumbing"] == "valves_only"  # and the controller is told it is deliberate
 
 
+async def test_setup_can_be_started_again_after_one_left_unfinished(hass):
+    """A phone that drops out of the wizard leaves it behind: Home Assistant keeps it and shows no way
+    back to it. The first room always has the same identity, so a second try used to be refused as
+    "already being configured", under any name, until Home Assistant restarted."""
+    _seed(hass)
+    flow = hass.config_entries.flow
+    left = await _to_zones_step(hass)
+    flow_id = await _to_zones_step(hass)
+    assert [f["flow_id"] for f in flow.async_progress()] == [flow_id] and flow_id != left
+    await flow.async_configure(flow_id, dict(ZONES))
+    result = await flow.async_configure(flow_id, {"lights_on_hour": 6, "lights_off_hour": 0})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    # The same for another room, and a room that is already there is still refused.
+    async def another(name):
+        started = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        assert started["step_id"] == "room"
+        return await flow.async_configure(started["flow_id"], {"room_name": name})
+
+    left = await another("Veg")
+    again = await another("Veg")
+    assert again["step_id"] == "manual_zones"
+    assert [f["flow_id"] for f in flow.async_progress()] == [again["flow_id"]]
+    flower = await another("Flower")  # a different room's setup takes nothing from it
+    assert {f["flow_id"] for f in flow.async_progress()} == {again["flow_id"], flower["flow_id"]}
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
 async def test_a_fresh_install_registers_every_entity_under_the_id_its_code_asks_for(hass):
     """Home Assistant ignores `_attr_object_id`. Until 2.18.0 a new room's numbers, selects, sensors and
     buttons were named from their labels (`number.p1_target_vwc`, `sensor.engine_config`), so the

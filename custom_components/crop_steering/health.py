@@ -64,6 +64,18 @@ def _iid(base: str, slug: str) -> str:
     return base if slug in ("", "default") else f"{base}_{slug}"
 
 
+def heartbeat_id(entry: ConfigEntry) -> str:
+    """The room's heartbeat, which the controller posts every minute."""
+    return f"sensor.{DOMAIN}_{room_prefix(entry)}ai_heartbeat"
+
+
+def offline_raised(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Whether CS-602 is up for the room."""
+    slug = entry.data.get("room_slug", "default")
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, _iid("engine_offline", slug))
+    return issue is not None and issue.active
+
+
 def clear_all(hass: HomeAssistant, slug: str = "default") -> None:
     """Remove a room's crop-steering Repairs issues (on unload)."""
     for base in ISSUE_IDS:
@@ -361,7 +373,7 @@ def run_health_check(hass: HomeAssistant, entry: ConfigEntry, now=None) -> None:
             ir.IssueSeverity.ERROR,
             {"switch": kill},
         )
-        hb = hass.states.get(f"sensor.{DOMAIN}_{prefix}ai_heartbeat")
+        hb = hass.states.get(heartbeat_id(entry))
         offline = hb is None
         if hb is not None:
             try:

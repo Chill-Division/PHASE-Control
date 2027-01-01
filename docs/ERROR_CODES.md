@@ -781,6 +781,7 @@ Assistant starts. **Off** sends nothing to a phone.
 
 **Suggested fixes**
 
+- If it isn't installed yet, press Install the controller app on PHASE Control's Overview.
 - Start the controller app and read its log.
 - If you only water by hand, ignore this.
 

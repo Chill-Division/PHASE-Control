@@ -18,7 +18,7 @@ export interface HassSession {
   /** Home Assistant's own websocket (`hass.connection`); see live.ts. */
   connection?: unknown;
   /** The signed-in Home Assistant user. */
-  user?: { id?: string; name?: string };
+  user?: { id?: string; name?: string; is_admin?: boolean };
   /** A request whose answer is not JSON, as a fetch Response (newer Home Assistant frontends). */
   callApiRaw?: (
     method: string,

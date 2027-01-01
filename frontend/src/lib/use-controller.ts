@@ -695,7 +695,9 @@ export class ControllerStore {
 /** Who is signed in, from Home Assistant's own session; nobody standalone. */
 function viewerOf(session: HassSession | undefined): Controller["viewer"] {
   const user = session?.user;
-  return user?.id && user.name ? { id: user.id, name: user.name } : null;
+  return user?.id && user.name
+    ? { id: user.id, name: user.name, admin: user.is_admin === true }
+    : null;
 }
 function message(error: unknown): string {
   return error instanceof Error ? error.message : "Home Assistant request failed.";

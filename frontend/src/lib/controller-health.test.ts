@@ -1200,6 +1200,31 @@ describe("room status line", () => {
       reportedAt: null,
     });
   });
+  it("says the controller app isn't installed on a system without it, and offers it", () => {
+    const supervisor = entity("update.home_assistant_supervisor_update", "off", {
+      title: "Home Assistant Supervisor",
+    });
+    const states = fixture([supervisor]);
+    delete states[HEARTBEAT];
+    expect(status(states)).toMatchObject({
+      tone: "stopped",
+      text: "Not watering",
+      detail:
+        "The controller app isn't installed yet. It reads the probes and runs the pump and valves.",
+      action: { label: "Install the controller app", route: "overview", app: true },
+      reportedAt: null,
+    });
+    // Once is enough: no notice that the controller isn't running on top of it.
+    expect(view(states).alerts).toEqual([]);
+    // Installed and not heard from yet, it is a controller that has only just started.
+    const app = entity("update.phase_controller_update", "off", { title: "PHASE Controller" });
+    states[app.entity_id] = app;
+    expect(status(states).detail).toMatch(/^No word from the controller\. Just after/);
+    expect(status(states).action).toBeUndefined();
+    expect(view(states).alerts[0]).toMatchObject({ title: "Controller not running" });
+    // Heard from, it is there, whatever Home Assistant lists.
+    expect(status(fixture([supervisor])).action?.app).toBeUndefined();
+  });
   it("says how old the data is once the controller stops reporting", () => {
     const states = fixture([entity(HEARTBEAT, "healthy", {}, ago(14 * 60_000))]);
     expect(status(states)).toMatchObject({

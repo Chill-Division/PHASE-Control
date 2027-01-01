@@ -55,3 +55,29 @@ async def test_the_card_a_fresh_install_raises_shows_its_code(hass):
     assert issue is not None
     cards = await _issue_strings(hass)
     assert cards[issue.translation_key]["title"] == "PHASE Control: engine not running (CS-602)"
+
+
+async def test_that_card_goes_as_soon_as_the_controller_is_heard_from(hass, monkeypatch):
+    """The checks run every five minutes, so a first install kept "engine not running" up for as long
+    after its controller app had started."""
+    entry = await _install(hass)
+    registry = ir.async_get(hass)
+    beat = "sensor.crop_steering_ai_heartbeat"
+
+    def up():
+        return registry.async_get_issue(DOMAIN, "engine_offline") is not None
+
+    health.run_health_check(hass, entry)
+    assert up()
+    hass.states.async_set(beat, "healthy", {"last_beat": "1"})
+    await hass.async_block_till_done()
+    assert not up()
+    # Gone quiet for longer than a check allows, then heard from again in the same state
+    monkeypatch.setattr(health, "_STALE_MIN", -1)
+    health.run_health_check(hass, entry)
+    assert up()
+    monkeypatch.undo()
+    hass.states.async_set(beat, "healthy", {"last_beat": "2"})
+    await hass.async_block_till_done()
+    assert not up()
+

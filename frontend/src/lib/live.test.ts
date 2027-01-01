@@ -289,7 +289,8 @@ describe("inside Home Assistant", () => {
     store.start();
     await vi.advanceTimersByTimeAsync(0);
     const snapshot = store.getSnapshot();
-    expect(snapshot.viewer).toEqual({ id: "u9", name: "Admin" });
+    // Not said to be an administrator, so not taken for one.
+    expect(snapshot.viewer).toEqual({ id: "u9", name: "Admin", admin: false });
     const end = Date.now(),
       start = end - 3_600_000;
     expect(await snapshot.logbook({ entityIds: [TARGET], start, end })).toEqual([

@@ -415,7 +415,7 @@
     },
     "engine_offline": {
       "title": "PHASE Control: engine not running (CS-602)",
-      "description": "The PHASE Controller app hasn't reported for more than 10 minutes, or its heartbeat sensor is missing. The integration creates the settings, but the app is what waters. Install or start it, and check its log. If you only water by hand, you can ignore this.\n\nCode CS-602. What it means and what to do: PHASE Control → Help → Error codes."
+      "description": "The PHASE Controller app hasn't reported for more than 10 minutes, or its heartbeat sensor is missing. The integration creates the settings, but the app is what waters. If it isn't installed yet, open PHASE Control in the sidebar and press Install the controller app. Otherwise start it, and check its log. If you only water by hand, you can ignore this.\n\nCode CS-602. What it means and what to do: PHASE Control → Help → Error codes."
     },
     "zone_no_sensor": {
       "title": "PHASE Control: zone with no moisture sensor (CS-603)",

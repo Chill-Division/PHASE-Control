@@ -60,7 +60,7 @@ PHASE Control comes in two parts, and watering needs both: the **integration** k
    [![Open your Home Assistant instance and open PHASE Control in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Chill-Division&repository=PHASE-Control&category=integration)
 2. **Name your first room**, its zones, valves and probes. Setup opens by itself once the integration is installed. This button opens it again.
    [![Open your Home Assistant instance and start setting up PHASE Control.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=crop_steering)
-3. **Install the controller app.** This button opens **PHASE Controller** under Settings → Apps. Press **Add** when Home Assistant asks about its repository, then **Install**, then **Start**.
+3. **Install the controller app.** PHASE Control in the sidebar has a button for it until it's there, and so does this page. It opens **PHASE Controller** under Settings → Apps. Press **Add** when Home Assistant asks about its repository, then **Install**, then **Start**.
    [![Open your Home Assistant instance and open the PHASE Controller app.](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=4cddaccb_f2_control&repository_url=https%3A%2F%2Fgithub.com%2FChill-Division%2FPHASE-Control)
 4. **Open PHASE Control in the sidebar.** Map your valves, pump and probes in **Settings → Rooms & hardware**, work down its **Check it before it waters** list, and keep watering switched off until everything reads correctly.
 

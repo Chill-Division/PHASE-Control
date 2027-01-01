@@ -303,6 +303,22 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             raise ValueError("; ".join(blockers))
         return prepared
 
+    async def _claim(self, unique_id: str) -> None:
+        """Take the room's identity for this setup, unless a room has it already.
+
+        A setup left unfinished still holds it: its page was closed or reloaded, which a phone does
+        by itself, and Home Assistant shows no way back to one. Starting again used to be refused
+        until Home Assistant restarted ("already being configured"), whatever the first room was
+        called, as it always has the same identity. Starting again is the way on, so the unfinished
+        one goes.
+        """
+        for flow in self._async_in_progress(
+            include_uninitialized=True, match_context={"unique_id": unique_id}
+        ):
+            self.hass.config_entries.flow.async_abort(flow["flow_id"])
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured()
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -327,8 +343,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 slug = slugify_room(data["room_name"]) if named else "default"
                 if named and slug == "default":
                     return self.async_abort(reason="reserved_room_name")
-                await self.async_set_unique_id(f"room_{slug}" if named else "default")
-                self._abort_if_unique_id_configured()
+                await self._claim(f"room_{slug}" if named else "default")
                 data.update(
                     room_slug=slug,
                     room_prefix=f"{slug}_" if named else "",
@@ -360,8 +375,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 },
             )
 
-        await self.async_set_unique_id("default")
-        self._abort_if_unique_id_configured()
+        await self._claim("default")
         self._data.update(user_input)
         self._data["room_prefix"] = ""
         self._data["room_name"] = user_input.get("name", PRODUCT_NAME)
@@ -385,8 +399,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         slug = slugify_room(user_input["room_name"])
         if slug == "default":
             return self.async_abort(reason="reserved_room_name")
-        await self.async_set_unique_id(f"room_{slug}")
-        self._abort_if_unique_id_configured()
+        await self._claim(f"room_{slug}")
         self._data["name"] = user_input["room_name"]
         self._data["room_name"] = user_input["room_name"]
         self._data["room_slug"] = slug

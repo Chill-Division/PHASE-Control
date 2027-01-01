@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A fault in one room no longer stops the others from being watered, and a notification says which
   room it is.
 - Less goes into Home Assistant's database, so it and your backups stay smaller.
+- On a new system, PHASE Control now offers its controller app. The Overview has a button that opens
+  it in Settings → Apps, where Home Assistant adds its repository with one tap, so there is no
+  address to type.
+- Setup can be started again after one that was left unfinished. It was refused as already being
+  configured until Home Assistant restarted.
 
 ### 🔧 Technical notes
 
@@ -84,6 +89,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   buttons open its page in the Marketplace (`marketplace_repository`) and the controller app's page
   (`supervisor_app`), where one tap adds the app's repository. `hacs.json` no longer names a minimum
   version that nothing reads.
+- Dashboard: `controllerAppMissing` (`lib/controller-app.ts`) tells a system without the controller app
+  from a controller that has only just started, by the update entities Home Assistant has for the
+  Supervisor and each app. The Overview's band then opens the app's page (`supervisor_app`) for an
+  administrator, and the first-run tour waits until the app is there. Before the first answer from Home
+  Assistant the band says it is reading the rooms, not that no room is being watered.
+- Integration: a room's setup takes over from one left unfinished for the same room
+  (`ConfigFlow._claim`). Home Assistant shows no way back to those.
+- Integration: CS-602 (engine not running) goes at the controller's first heartbeat, not at the next
+  check, up to five minutes later. Its words say where the controller app is installed from.
 
 ## [2.0.1] - 2026-12-31
 
