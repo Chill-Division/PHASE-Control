@@ -131,7 +131,7 @@ Moving a leg:
   PyPI page lists it) in `requirements-test-ha.txt`, and set the leg's `homeassistant` to match
   (and `python`, if the new Home Assistant needs a newer one). Keep that leg's name exactly as it
   is: branch protection looks for it by name.
-- **Oldest supported.** That version is a promise to users. HACS reads the one in `hacs.json` as
+- **Oldest supported.** That version is a promise to users. The Marketplace reads the one in `hacs.json` as
   the integration's minimum, and the Supervisor reads `homeassistant:` in the controller app's
   `config.yaml` as the app's, on install and on every update. Change the leg, both of those, the
   README badge and `INSTALL.md` together; `tests/test_requirements_stated.py` fails when one is
@@ -203,7 +203,7 @@ AT=22:45 ONLY='^overview:|^zone:' node frontend/scripts/verify-dashboard.mjs
 
 The pictures in the README and the docs come from `frontend/scripts/screenshots.mjs`, not from the checks ([SCREENSHOTS.md](SCREENSHOTS.md#taking-them-again)). The Python packaging tests verify that the HA and add-on artifacts match, and that each folder holds only the dashboard and its entry page.
 
-The workspace suite also covers day/week scheduling, reactive VWC/EC previews, profile editing, setup lifecycle, strict response-bearing service contracts, invalid/expired snapshots and draft preservation. Integration tests use a minimal HA fixture, not a running HA instance. HACS/hassfest run in CI, not in the local browser harness, and so does the controller app's image.
+The workspace suite also covers day/week scheduling, reactive VWC/EC previews, profile editing, setup lifecycle, strict response-bearing service contracts, invalid/expired snapshots and draft preservation. Integration tests use a minimal HA fixture, not a running HA instance. The Marketplace's check and hassfest run in CI, not in the local browser harness, and so does the controller app's image.
 
 `scripts/try_app_image.py IMAGE` runs a built image the way the Supervisor does, against a stand-in Home Assistant: it starts, serves the dashboard, and is stopped and then killed in the middle of a shot, after which the valve and the pump must be off. CI does this on an amd64 and an aarch64 machine, after running the controller's tests on the image's own Python. Locally it needs Docker.
 
@@ -233,7 +233,7 @@ The integration and the controller carry one version number. It must match acros
 app's `config.yaml` and the app's own changelog, so a release can't ship a stale number.
 
 ### 5. Lint / format / YAML: ruff, black (scoped to `custom_components/` + `tests/`), yamllint
-Plus, on GitHub only: **hassfest** and **HACS validation** of the integration.
+Plus, on GitHub only: **hassfest** and the **Marketplace's own check** of the integration.
 
 ### 6. Controller safety regressions: `addons/f2_control/tests/test_safety_regressions.py`
 

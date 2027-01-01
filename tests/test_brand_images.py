@@ -1,7 +1,7 @@
 """The integration ships its own brand images (Home Assistant 2026.3+ serves
 `custom_components/<domain>/brand/` for a custom integration, with no manifest change).
 
-Without them the "add integration" dialog, the integrations page and HACS all show
+Without them the "add integration" dialog, the integrations page and the Marketplace all show
 "icon not available". Pinned here because the failure is silent: a missing or mis-sized file
 is simply not shown. Sizes follow the home-assistant/brands rules, read from the PNG header
 so the lean suite needs no imaging library. There is no dark_ image: Home Assistant shows these

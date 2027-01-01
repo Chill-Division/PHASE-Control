@@ -1,6 +1,6 @@
 """A release's GitHub notes come from its changelog entry (scripts/release_notes.py).
 
-HACS shows a release's notes in its update dialog. They were one line ("Candidate. Pair:
+The Marketplace shows a release's notes in its update dialog. They were one line ("Candidate. Pair:
 controller 0.16.5 ..."); what each entry says first, for exactly those readers, stayed in
 CHANGELOG.md.
 """
@@ -32,7 +32,7 @@ CHANGELOG = """# Changelog
 Pair: one number. Not run on
 hardware.
 
-- **Error codes.** See [Error codes](docs/ERROR_CODES.md) and [HACS](https://hacs.xyz),
+- **Error codes.** See [Error codes](docs/ERROR_CODES.md) and [Home Assistant](https://www.home-assistant.io),
   wrapped onto a second line.
 - A second bullet.
 
@@ -58,7 +58,9 @@ def test_the_notes_are_the_entry_up_to_its_technical_notes():
 def test_relative_links_point_at_the_files_at_that_tag():
     text = release_notes.notes(CHANGELOG, "2.21.0", REPO)
     assert f"[Error codes]({REPO}/blob/v2.21.0/docs/ERROR_CODES.md)" in text
-    assert "[HACS](https://hacs.xyz)" in text  # absolute links are left alone
+    assert (
+        "[Home Assistant](https://www.home-assistant.io)" in text
+    )  # absolute links are left alone
 
 
 def test_a_missing_entry_or_section_is_refused():
@@ -78,7 +80,10 @@ def test_the_newest_release_in_this_repository_has_notes():
 def test_wrapped_lines_are_joined_into_their_paragraph_or_bullet():
     text = release_notes.notes(CHANGELOG, "2.21.0", REPO)
     assert "Pair: one number. Not run on hardware." in text
-    assert "(https://hacs.xyz), wrapped onto a second line.\n- A second bullet." in text
+    assert (
+        "(https://www.home-assistant.io), wrapped onto a second line.\n- A second bullet."
+        in text
+    )
 
 
 def test_the_script_writes_utf8_where_the_console_cannot():

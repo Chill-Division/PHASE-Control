@@ -306,7 +306,7 @@ def clone(tmp_path, monkeypatch):
         clone / release.INTEGRATION,
         ignore=shutil.ignore_patterns("__pycache__"),
     )
-    for path in (*release.FILES, release.HACS):
+    for path in (*release.FILES, release.MARKETPLACE):
         (clone / path).parent.mkdir(parents=True, exist_ok=True)
         if path in notes:
             (clone / path).write_text(notes[path], encoding="utf-8", newline="\n")
@@ -374,7 +374,8 @@ def test_a_release_is_published_with_the_zip_of_that_release(clone, capsys):
     release.release_here("99.0.0", dry_run=False)
     (sent,) = clone.published
     assert (
-        sent["zip"] == json.loads((ROOT / release.HACS).read_text("utf-8"))["filename"]
+        sent["zip"]
+        == json.loads((ROOT / release.MARKETPLACE).read_text("utf-8"))["filename"]
     )
     assert (
         sent["version"] == "99.0.0"
@@ -419,9 +420,9 @@ def test_a_release_stopped_after_its_push_goes_out_with_its_zip_the_next_time(cl
         release.release_here("99.0.0", dry_run=False)
 
 
-def test_it_says_so_when_hacs_json_names_no_zip(clone):
-    hacs = clone.path / release.HACS
-    hacs.write_text('{"name": "PHASE Control"}', encoding="utf-8")
+def test_it_says_so_when_the_marketplace_is_told_of_no_zip(clone):
+    told = clone.path / release.MARKETPLACE
+    told.write_text('{"name": "PHASE Control"}', encoding="utf-8")
     _git("commit", "--quiet", "--all", "-m", "no zip", cwd=clone.path)
     with pytest.raises(release.Refused, match="names no file"):
         release.integration_zip("HEAD", clone.path.parent)

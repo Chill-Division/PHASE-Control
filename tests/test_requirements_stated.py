@@ -1,11 +1,10 @@
 """What the README says it needs is what the repository actually asks for and tests.
 
-The minimum Home Assistant lives in six places: `hacs.json` (what HACS enforces for the integration),
+The minimum Home Assistant lives in six places: `hacs.json` (what the Marketplace reads for the integration),
 the controller app's `config.yaml` (what the Supervisor enforces for the app), the oldest leg of the
 Real Home Assistant job (what is tested), the README badge, the README's *What you need* table and
 docs/INSTALL.md. docs/TESTING.md says to move them together; this fails when one is left behind. The
-HACS version the README names, and the controller's Python and architectures the install guide
-names, are read from where they are set.
+controller's Python and architectures the install guide names are read from where they are set.
 """
 
 from __future__ import annotations
@@ -89,8 +88,3 @@ def test_the_controller_architectures_are_the_ones_it_is_built_for():
     arches = config["arch"]
     named = ", ".join(arches[:-1]) + f" or {arches[-1]}"
     assert f"built for {named}" in INSTALL, named
-
-
-def test_hacs_is_the_version_its_file_asks_for():
-    hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["hacs"]
-    assert f"{hacs} or newer for the guided download" in _requirements_table()

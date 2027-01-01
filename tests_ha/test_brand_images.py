@@ -1,5 +1,5 @@
 """The integration's brand images as Home Assistant serves them (2026.3+, from its own `brand/`
-folder), which the integrations page, the "add integration" dialog and HACS show.
+folder), which the integrations page, the "add integration" dialog and the Marketplace show.
 
 There is no dark_ image: on a dark theme Home Assistant falls back to the light one, a blue tile and
 wordmark that read on a dark card too. That fallback is Home Assistant's, so it is proven through

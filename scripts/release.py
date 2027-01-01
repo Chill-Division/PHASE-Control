@@ -49,7 +49,7 @@ WORKFLOW = "ci-validate.yml"
 FIXES = "Bug fixes and improvements."
 
 INTEGRATION = "custom_components/crop_steering"
-HACS = "hacs.json"
+MARKETPLACE = "hacs.json"  # what the Marketplace reads
 MANIFEST = "custom_components/crop_steering/manifest.json"
 CONST = "custom_components/crop_steering/const.py"
 ADDON_CONFIG = "addons/f2_control/config.yaml"
@@ -276,9 +276,9 @@ def integration_zip(tag: str, folder: Path) -> Path:
     """The integration at `tag`, as the Marketplace installs it: the file hacs.json names, with the
     integration's files at its top, because it is unpacked into the integration's own folder. They come
     from the tagged commit, whatever the working tree or this machine's line endings are."""
-    name = json.loads(run("git", "show", f"{tag}:{HACS}")).get("filename")
+    name = json.loads(run("git", "show", f"{tag}:{MARKETPLACE}")).get("filename")
     if not name:
-        raise Refused(f"{HACS} names no file for the Marketplace to install")
+        raise Refused(f"{MARKETPLACE} names no file for the Marketplace to install")
     package = folder / name
     run(
         "git",
@@ -442,8 +442,8 @@ def release_here(version: str, dry_run: bool, start_again: bool = False) -> None
     print("Every box that tracks this repository is offered it now.")
     if start_again:
         print(
-            f"HACS offers {version} to no box on {now}, a higher number: there, Redownload in "
-            "HACS picks it. The Supervisor offers the controller app."
+            f"The Marketplace offers {version} to no box on {now}, a higher number: there, Install "
+            "another version picks it. The Supervisor offers the controller app."
         )
 
 
