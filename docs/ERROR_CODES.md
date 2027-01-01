@@ -12,8 +12,8 @@ Most notifications are raised again, at most every 30 minutes, for as long as th
 and after 5 minutes when their code changes. A few are said once: CS-301 once per fault
 (dismissing it does not clear the hold), CS-403 once each time the controller app starts and
 CS-405 at start-up. Most stay in Home Assistant until you dismiss them, even after their cause
-has gone. The controller withdraws CS-201, CS-308, CS-309 and CS-401 itself, and switching a room's
-*Room Active* off clears its notifications.
+has gone. The controller withdraws CS-201, CS-208, CS-308, CS-309 and CS-401 itself, and switching a
+room's *Room Active* off clears its notifications.
 A room whose *Room Active* switch is off (nothing growing) raises no watering or reservoir
 notifications. A setup change (CS-201) and a hardware hold (CS-301, CS-308, CS-309) are still
 reported.
@@ -56,6 +56,7 @@ Assistant starts. **Off** sends nothing to a phone.
 | [CS-205](#cs-205) | Daily water limit reached | Information | Notification | No |
 | [CS-206](#cs-206) | Root-zone EC too high, not watering | Warning | Notification | No |
 | [CS-207](#cs-207) | URGENT, drying out and not being watered | Critical | Notification | Yes |
+| [CS-208](#cs-208) | A room stopped by an error | Critical | Notification | Yes |
 | [CS-301](#cs-301) | CRITICAL hardware fault, watering stopped | Critical | Notification | Yes |
 | [CS-302](#cs-302) | Shot cancelled, the pump didn't switch on | Warning | Notification | No |
 | [CS-303](#cs-303) | Shot cancelled, the main-line valve didn't switch on | Warning | Notification | No |
@@ -368,6 +369,27 @@ Assistant starts. **Off** sends nothing to a phone.
 - Read 'Blocked by' in the notification and deal with that.
 - If the room is Watching only on purpose, water by hand. Otherwise press Start steering… under its Not watering line on the Overview.
 - If nothing is growing, set the room to Room off in the pill on the Overview. A room that is off gets no watering and no notifications.
+
+<a id="cs-208"></a>
+
+### CS-208: A room stopped by an error
+
+*Critical · Notification · Urgent*
+
+**What it means.** The controller app checks each room every minute, and three checks in a row of this one ended in an error it didn't expect. The notification ends with the error, and the app's log has all of it. The controller goes on trying every minute, and the notification goes by itself once a check works.
+
+**Watering meanwhile.** Nothing in this room can be relied on to be watered. Your other rooms carry on as normal. Until a check works, the dashboard also shows this room's controller as not reporting, and Repairs may show CS-602.
+
+**Likely causes**
+
+- A fault in the controller app itself.
+- A setting or a sensor in this room holding something the controller can't work with.
+
+**Suggested fixes**
+
+- Restart the PHASE Controller app under Settings → Apps.
+- Update PHASE Control if an update is waiting under Settings → Updates.
+- If it comes back, water the room by hand and report it with the app's log, from Settings → Apps → PHASE Controller → Log.
 
 ## Pumps and valves (CS-3xx)
 
