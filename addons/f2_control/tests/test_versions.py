@@ -48,7 +48,7 @@ def test_every_heartbeat_carries_it():
         states={"sensor.crop_steering_engine_config": ("ok", _desc(enable_flag=KILL)), KILL: ("off", {})},
     )
     c._heartbeat(c.rooms[0], controller.datetime.now(), None)
-    attrs = fake.sets["sensor.crop_steering_ai_heartbeat"][1]  # what the controller published
+    attrs = fake.sets["sensor.crop_steering_controller_heartbeat"][1]  # what the controller published
     assert attrs["controller_version"] == _config_version()
     assert attrs["engine"] == "crop-steering-controller"  # and nothing that was there has gone
 

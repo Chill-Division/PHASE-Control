@@ -70,6 +70,9 @@ HDR = {"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}
 # directly, as on a development machine.
 SUPERVISOR = BASE.removesuffix("/core/api") if BASE.endswith("/core/api") else None
 _S = requests.Session()
+# What each room's heartbeat is called, after its prefix, and what it was up to 2.1.0. The old name said
+# AI, which nothing here is: every shot comes from a published rule and the room's own settings.
+HEARTBEAT, OLD_HEARTBEAT = "controller_heartbeat", "ai_heartbeat"
 
 
 def log(*a):
@@ -184,6 +187,14 @@ def ha_set(entity, state, attributes=None, timeout=8):
             json={"state": state, "attributes": attributes or {}},
             timeout=timeout,
         )
+    except Exception:
+        pass
+
+
+def ha_remove(entity, timeout=5):
+    """Take away a state this app posted. It would stay until Home Assistant next restarts."""
+    try:
+        _S.delete(f"{BASE}/states/{entity}", headers=HDR, timeout=timeout)
     except Exception:
         pass
 
@@ -1175,6 +1186,7 @@ class Controller:
         # override exists so a test/dev rig can redirect the file BEFORE this constructor's
         # own _load_state()/adoption pass reads and writes it.
         self._state_path = os.environ.get("F2_STATE_PATH") or "/data/state.json"
+        self._old_beat = self._keep_old_heartbeat(o.get("old_heartbeat_name"))
         self._busy = False
         self._shot_room = None  # the room whose shot is in flight (see _execute_shot / _safe_off)
         # When Home Assistant was seen going away (a restart, an update) and when it was seen back
@@ -1685,6 +1697,8 @@ class Controller:
         newer = {}
         for room in self.rooms:
             _state, attrs, _ = ha_get(f"sensor.crop_steering_{room.prefix}engine_config")
+            if isinstance(attrs, dict):
+                room._beat_known = attrs.get("heartbeat") == HEARTBEAT
             revision = (attrs or {}).get("setup_revision", 0)
             if type(revision) is int and revision > getattr(room, "setup_revision", 0):
                 newer[room.prefix] = attrs
@@ -1840,6 +1854,7 @@ class Controller:
             attrs = descriptors.get(room.prefix)
             if not attrs:
                 continue
+            room._beat_known = attrs.get("heartbeat") == HEARTBEAT
             room.zone_names = self._zone_names(attrs)  # display only; a rename needs no adoption
             room.room_name = self._room_name(attrs)
             saved = (getattr(self, "_saved_room_blocks", {}).get(room.slug) or {}).get("_setup")
@@ -4601,10 +4616,50 @@ class Controller:
         ha_call("persistent_notification", "dismiss", notification_id=f"f2_ec_unknown_{room.slug}_z{zone}")
         self._phone_clear(f"ec_unknown_{room.slug}_z{zone}", room)
 
+    def _keep_old_heartbeat(self, asked):
+        """Whether this system goes on getting the heartbeat under its old name (OLD_HEARTBEAT) as well.
+
+        Cards copied onto somebody's own dashboard up to 2.1.0 read it there, and so may their
+        automations, and nothing here can change those. So a system that has had the old name keeps a
+        small copy of it, until `old_heartbeat_name` is switched off in the app's Configuration. A new
+        system never has it. A mark beside state.json says which this is, as the app's own state is there
+        from its second start on, whichever it was."""
+        if isinstance(asked, bool):
+            return asked
+        mark = os.path.join(os.path.dirname(self._state_path), "heartbeat_name")
+        try:
+            with open(mark) as fh:
+                return fh.read().strip() == "both"
+        except OSError:
+            pass
+        both = os.path.exists(self._state_path)
+        try:
+            with open(mark, "w") as fh:
+                fh.write("both" if both else "new")
+        except OSError as e:
+            log(f"whether to keep the heartbeat's old name could not be saved: {e}")
+        return both
+
+    def _post_heartbeat(self, room, state, attributes, **kw):
+        """Post the room's heartbeat, and under its old name what still reads that needs: everything,
+        for an integration from before the new one (its room descriptor doesn't name it), and only that
+        the controller is there, for a copied card (_keep_old_heartbeat)."""
+        new, old = (f"sensor.crop_steering_{room.prefix}{name}" for name in (HEARTBEAT, OLD_HEARTBEAT))
+        ha_set(new, state, attributes, **kw)
+        known = getattr(room, "_beat_known", None)  # None: no descriptor read yet
+        kept = getattr(self, "_old_beat", False)
+        if known is False or (known is None and kept):
+            ha_set(old, state, attributes, **kw)
+        elif kept:
+            ha_set(old, state, {"last_beat": attributes["last_beat"], "renamed_to": new}, **kw)
+        elif known and not getattr(room, "_old_beat_gone", False):
+            room._old_beat_gone = True  # once: nothing posts it from here on
+            ha_remove(old)
+
     def _heartbeat(self, room, now, hardware_fault, room_active=True, timeout=None):
         room._beat, room._beat_at = (hardware_fault, room_active), time.monotonic()
-        ha_set(
-            f"sensor.crop_steering_{room.prefix}ai_heartbeat",
+        self._post_heartbeat(
+            room,
             "healthy",
             {
                 "engine": "crop-steering-controller",
@@ -6437,8 +6492,8 @@ class Controller:
         grow plan is armed on a stopped controller. Last, and quickly: the app is killed 30 s
         after it is asked to stop (`timeout` in its config.yaml), and closing a shot comes first."""
         for room in self.rooms:
-            ha_set(
-                f"sensor.crop_steering_{room.prefix}ai_heartbeat",
+            self._post_heartbeat(
+                room,
                 "stopped",
                 {
                     "engine": "crop-steering-controller",

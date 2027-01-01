@@ -1,3 +1,4 @@
+import { isHeartbeat } from "./controller-health";
 import type { States } from "./types";
 
 /** The controller app's own page, in Settings → Apps. Home Assistant offers to add the app's repository
@@ -14,8 +15,7 @@ export const CONTROLLER_APP =
  * five minutes after it is installed, so a controller that any room has heard from is there. */
 export function controllerAppMissing(states: States): boolean {
   const entities = Object.values(states);
-  if (entities.some(({ entity_id }) => /^sensor\.crop_steering_.*ai_heartbeat$/.test(entity_id)))
-    return false;
+  if (entities.some(({ entity_id }) => isHeartbeat(entity_id))) return false;
   const updates = entities.filter(({ entity_id }) => entity_id.startsWith("update."));
   return (
     updates.some((entity) => entity.attributes.title === "Home Assistant Supervisor") &&

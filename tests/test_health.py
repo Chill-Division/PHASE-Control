@@ -26,7 +26,7 @@ def test_default_kill_switch_resolves_from_heartbeat():
     # always carries the documented default for the default room).
     hass = ha_stubs.FakeHass(
         states={
-            "sensor.crop_steering_ai_heartbeat": ha_stubs.FakeState(
+            "sensor.crop_steering_controller_heartbeat": ha_stubs.FakeState(
                 "healthy",
                 {
                     "engine": "crop-steering-controller",
@@ -112,7 +112,9 @@ OWN = "switch.crop_steering_engine_enabled"
 
 def _behind(*, heartbeat, descriptor, present):
     states = {
-        "sensor.crop_steering_ai_heartbeat": ha_stubs.FakeState("healthy", heartbeat),
+        "sensor.crop_steering_controller_heartbeat": ha_stubs.FakeState(
+            "healthy", heartbeat
+        ),
         "sensor.crop_steering_engine_config": ha_stubs.FakeState(
             "ok", {"prefix": "", **descriptor}
         ),
@@ -189,7 +191,7 @@ def test_a_revision_that_is_not_a_plain_integer_never_counts_as_behind():
 # manages only with emergency and watchdog shots. It used to be visible only on the
 # plan's own sensor.
 PLAN = "sensor.crop_steering_strategy_plan"
-BEAT = "sensor.crop_steering_ai_heartbeat"
+BEAT = "sensor.crop_steering_controller_heartbeat"
 
 
 def _plan_issues(plan=None, heartbeat=None):

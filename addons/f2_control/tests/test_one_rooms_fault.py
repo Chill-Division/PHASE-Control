@@ -51,7 +51,7 @@ def rig(monkeypatch, tmp_path):
         fake.sets.clear()
         fake.calls.clear()
         c.loop_once(NOW)
-        return [room.slug for room in c.rooms if f"sensor.crop_steering_{room.prefix}ai_heartbeat" in fake.sets]
+        return [room.slug for room in c.rooms if f"sensor.crop_steering_{room.prefix}controller_heartbeat" in fake.sets]
 
     return c, fake, breaks, lines, one_pass
 
@@ -125,8 +125,8 @@ def test_a_room_in_error_is_not_reported_as_running_while_another_room_waters(ri
         if room._beat_at is not None:
             room._beat_at -= 2 * c.KEEP_ALIVE_S
     c._keep_alive(30)
-    beats = [entity for entity in fake.sets if entity.endswith("ai_heartbeat")]
-    assert "sensor.crop_steering_ai_heartbeat" not in beats and len(beats) == 2
+    beats = [entity for entity in fake.sets if entity.endswith("controller_heartbeat")]
+    assert "sensor.crop_steering_controller_heartbeat" not in beats and len(beats) == 2
 
 
 def test_an_error_while_checking_the_hardware_holds_stops_no_room(rig, monkeypatch):

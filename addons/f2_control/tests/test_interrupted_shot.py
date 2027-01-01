@@ -572,7 +572,7 @@ def test_stopping_the_app_says_so_on_the_heartbeat(rig):
     c, fake, _ = rig
     with pytest.raises(SystemExit):
         c._safe_exit()
-    state, attrs = fake.sets["sensor.crop_steering_ai_heartbeat"]
+    state, attrs = fake.sets["sensor.crop_steering_controller_heartbeat"]
     assert state == "stopped" and attrs["stopped_at"] == attrs["last_beat"]
     assert attrs["controller_version"] == controller.CONTROLLER_VERSION
     assert attrs["enable_flag"] == "input_boolean.kill"  # the integration still finds the engine switch

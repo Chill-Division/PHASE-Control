@@ -308,8 +308,8 @@ describe("room model", () => {
   });
   it("surfaces the engine hardware latch and room-filters the shared activity feed", () => {
     const states = fixture();
-    states["sensor.crop_steering_ai_heartbeat"] = entity(
-      "sensor.crop_steering_ai_heartbeat",
+    states["sensor.crop_steering_controller_heartbeat"] = entity(
+      "sensor.crop_steering_controller_heartbeat",
       "online",
       { hardware_fault: "Valve remained on" },
     );
@@ -338,7 +338,7 @@ describe("room model", () => {
     const put = (id: string, state: string, attributes: Record<string, unknown> = {}) => {
       states[id] = { ...entity(id, state, attributes), last_updated: now };
     };
-    put("sensor.crop_steering_ai_heartbeat", "online");
+    put("sensor.crop_steering_controller_heartbeat", "online");
     put("sensor.crop_steering_zone_1_phase", "P2");
     put("sensor.crop_steering_zone_1_waiting_for_app", "P2", {
       at: now,
@@ -356,7 +356,7 @@ describe("room model", () => {
     expect(waiting()).toBeNull();
     put("switch.crop_steering_zone_1_enabled", "on");
     expect(waiting()).not.toBeNull();
-    states["sensor.crop_steering_ai_heartbeat"].last_updated = new Date(
+    states["sensor.crop_steering_controller_heartbeat"].last_updated = new Date(
       Date.now() - 3_600_000,
     ).toISOString(); // the controller stopped reporting
     expect(waiting()).toBeNull();

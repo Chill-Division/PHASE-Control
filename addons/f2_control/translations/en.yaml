@@ -78,3 +78,11 @@ configuration:
     description: >-
       How often the controller looks for new rooms and for setup changes saved
       in the PHASE Control page. Default 300 (five minutes).
+  old_heartbeat_name:
+    name: Keep the heartbeat's old name
+    description: >-
+      The controller's heartbeat is sensor.crop_steering_controller_heartbeat. Up to 2.1.0 it was
+      sensor.crop_steering_ai_heartbeat, and cards copied from PHASE Control's Cards page before
+      then still read that one, as may your own automations. A system that has had the old name
+      keeps a small copy of it while this is not set. Copy the cards again, then switch this off
+      to drop it. A new system never has the old name.

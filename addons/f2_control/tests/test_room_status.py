@@ -80,7 +80,7 @@ def test_an_off_room_neither_waters_nor_alerts():
 def test_an_off_room_still_reports_in_so_nothing_calls_the_engine_offline():
     c, fake = _room("off")
     c.loop_once(_Clock.now())
-    state, attrs = fake.sets["sensor.crop_steering_ai_heartbeat"]
+    state, attrs = fake.sets["sensor.crop_steering_controller_heartbeat"]
     assert state == "healthy" and attrs["room_active"] is False
     assert fake.sets["sensor.crop_steering_zone_1_status_app"][0] == "Room off"
     assert "Room off" in fake.sets["sensor.crop_steering_current_decision"][0]
@@ -90,7 +90,7 @@ def test_a_missing_switch_means_on_so_older_integrations_keep_watering():
     c, fake = _room(None)
     assert c._room_active(c.rooms[0]) is True
     c.loop_once(_Clock.now())
-    assert fake.sets["sensor.crop_steering_ai_heartbeat"][1]["room_active"] is True
+    assert fake.sets["sensor.crop_steering_controller_heartbeat"][1]["room_active"] is True
 
 
 def test_an_off_room_stays_off_while_home_assistant_restarts():
@@ -103,7 +103,7 @@ def test_an_off_room_stays_off_while_home_assistant_restarts():
         c.loop_once(_Clock.now())
         assert c._room_active(c.rooms[0]) is False
     assert not _notifications(fake) and not _pushes(fake) and not _valve_opens(fake)
-    assert fake.sets["sensor.crop_steering_ai_heartbeat"][1]["room_active"] is False
+    assert fake.sets["sensor.crop_steering_controller_heartbeat"][1]["room_active"] is False
 
 
 def test_the_last_known_room_status_survives_a_controller_restart_while_home_assistant_is_away():

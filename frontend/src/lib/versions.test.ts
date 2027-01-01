@@ -16,7 +16,7 @@ function states(
 ): States {
   const list = [
     entity(`sensor.crop_steering_${prefix}engine_config`, { prefix, num_zones: 1, ...descriptor }),
-    entity(`sensor.crop_steering_${prefix}ai_heartbeat`, heartbeat),
+    entity(`sensor.crop_steering_${prefix}controller_heartbeat`, heartbeat),
   ];
   return Object.fromEntries(list.map((e) => [e.entity_id, e])) as States;
 }

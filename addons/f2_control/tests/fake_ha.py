@@ -1,6 +1,6 @@
 """A tiny in-memory Home Assistant double for driving controller.py in tests.
 
-Patches the controller module's REST shims (ha_get / ha_call / ha_get_all / ha_set)
+Patches the controller module's REST shims (ha_get / ha_call / ha_get_all / ha_set / ha_remove)
 and load_options so a Controller can be constructed and stepped with no live HA and
 no /data files.
 """
@@ -24,6 +24,7 @@ class FakeHA:
         self.changed: dict[str, str] = {}  # entity_id -> last_changed_iso (when the VALUE last changed)
         self.calls: list[tuple] = []  # (domain, service, data)
         self.sets: dict[str, tuple] = {}  # entity_id -> (state, attributes)
+        self.removed: list[str] = []  # entity_ids whose state the controller took away
         self.history: dict[str, list] = {}  # entity_id -> what ha_history returns (a test's own)
         self.running = True  # False: Home Assistant is away (restarting, updating) - see ha_running
 
@@ -82,6 +83,10 @@ class FakeHA:
         if self.running:
             self.sets[entity] = (state, attributes or {})
 
+    def ha_remove(self, entity, timeout=None):
+        if self.running:
+            self.removed.append(entity)
+
 
 def install(controller, fake: FakeHA, options: dict):
     """Point the controller module's IO functions at `fake` and its options at `options`.
@@ -96,12 +101,14 @@ def install(controller, fake: FakeHA, options: dict):
         controller.ha_set,
         controller.ha_history,
         controller.ha_running,
+        controller.ha_remove,
     )
     controller.load_options = lambda: dict(options)
     controller.ha_get = fake.ha_get
     controller.ha_call = fake.ha_call
     controller.ha_get_all = fake.ha_get_all
     controller.ha_set = fake.ha_set
+    controller.ha_remove = fake.ha_remove
     controller.ha_history = fake.ha_history
     controller.ha_running = fake.ha_running
     return orig

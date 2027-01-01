@@ -11,7 +11,7 @@ import fake_ha
 
 AUTO = "sensor.crop_steering_zone_1_auto_setpoints"
 STATUS = "sensor.crop_steering_app_status"
-BEAT = "sensor.crop_steering_ai_heartbeat"
+BEAT = "sensor.crop_steering_controller_heartbeat"
 NOW = datetime(2026, 9, 21, 14, 0, 0)
 
 

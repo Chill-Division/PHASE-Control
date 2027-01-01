@@ -102,5 +102,5 @@ def test_a_one_valve_rooms_ec_holds_still_too(monkeypatch):
 def test_the_heartbeat_says_how_long_the_ec_may_hold_still(rig):  # noqa: F811
     c, fake, room, _ = rig
     c._heartbeat(room, FixedDateTime.now(), None)
-    _state, attrs = fake.sets["sensor.crop_steering_ai_heartbeat"]
+    _state, attrs = fake.sets["sensor.crop_steering_controller_heartbeat"]
     assert attrs["max_ec_age_s"] == controller.EC_STILL_KEEP_MIN * 60 == 6 * 3600

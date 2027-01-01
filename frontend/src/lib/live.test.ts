@@ -105,7 +105,7 @@ describe("watched entities", () => {
         zone_names: { 1: "Front" },
       }),
       entity("sensor.crop_steering_f1_engine_config", "ready", { prefix: "f1_", num_zones: 1 }),
-      entity("sensor.crop_steering_f1_ai_heartbeat", "healthy", {
+      entity("sensor.crop_steering_f1_controller_heartbeat", "healthy", {
         enable_flag: "switch.custom_flag",
       }),
       entity("number.crop_steering_zone_1_p1_target_vwc", "60"),
@@ -140,11 +140,11 @@ describe("watched entities", () => {
     // After a Home Assistant restart with the controller stopped, these do not exist yet.
     const ids = watchedEntities(home());
     for (const id of [
-      "sensor.crop_steering_ai_heartbeat",
+      "sensor.crop_steering_controller_heartbeat",
       "sensor.crop_steering_current_decision",
       "sensor.crop_steering_zone_2_phase",
       "sensor.crop_steering_zone_2_status",
-      "sensor.crop_steering_f1_ai_heartbeat",
+      "sensor.crop_steering_f1_controller_heartbeat",
       "sensor.crop_steering_f1_zone_1_last_irrigation_app",
     ])
       expect(ids).toContain(id);

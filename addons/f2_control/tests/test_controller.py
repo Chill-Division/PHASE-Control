@@ -302,5 +302,5 @@ def test_heartbeat_publishes_enable_flag():
                "reason": "hold", "blind": False, "p": c._params(room, 1),
                "vmax": None, "next_h": None}}
     c._publish_status(room, pub, datetime(2026, 1, 1, 12, 0))
-    state, attrs = fake.sets["sensor.crop_steering_ai_heartbeat"]
+    state, attrs = fake.sets["sensor.crop_steering_controller_heartbeat"]
     assert attrs["enable_flag"] == "input_boolean.custom_kill"

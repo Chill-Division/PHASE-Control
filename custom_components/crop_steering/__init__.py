@@ -263,7 +263,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_track_time_interval,
     )
 
-    from .health import heartbeat_id, offline_raised, phone_watch, run_health_check
+    from .health import offline_raised, phone_watch, run_health_check
+    from .heartbeat import heartbeat_ids
+    from .room import room_prefix
 
     @callback
     def _hc(_now=None):
@@ -281,7 +283,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].setdefault("_hc_unsubs", {})[entry.entry_id] = [
         async_call_later(hass, 60, _hc),  # first check once the add-on has booted
         async_track_time_interval(hass, _hc, timedelta(minutes=5)),  # then periodically
-        async_track_state_change_event(hass, [heartbeat_id(entry)], _heard),
+        async_track_state_change_event(hass, heartbeat_ids(room_prefix(entry)), _heard),
     ]
 
     # Reload the entry when its data/options change (e.g. via the options flow) so

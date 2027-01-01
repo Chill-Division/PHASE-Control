@@ -44,7 +44,7 @@ GONE = "notify.mobile_app_old_phone"
 ADMIN, STAFF = "admin-user", "staff-user"
 T0 = datetime(2026, 12, 17, 9, 0, tzinfo=timezone.utc)
 HELPER = "input_boolean.f2_control_enabled"
-HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
+HEARTBEAT = "sensor.crop_steering_controller_heartbeat"
 OFFLINE = "PHASE Control: engine not running (CS-602)"
 DEFAULTS = {
     "level": "everything",
@@ -905,6 +905,7 @@ def _descriptor_method(name):
         "__name__": "custom_components.crop_steering.sensor",
         "__package__": "custom_components.crop_steering",
         "build_engine_config": build_engine_config,
+        "HEARTBEAT": "controller_heartbeat",
         "SOFTWARE_VERSION": "1.12.3",
         "DOMAIN": DOMAIN,
         "Any": object,
@@ -1211,7 +1212,10 @@ def test_each_room_of_several_names_itself_in_its_push(ha):
         rooms=[rooma, roomb],
     )
     room.hass.states.set(
-        "sensor.crop_steering_roomb_ai_heartbeat", "healthy", {"enable_flag": flag}, T0
+        "sensor.crop_steering_roomb_controller_heartbeat",
+        "healthy",
+        {"enable_flag": flag},
+        T0,
     )
     ((_phone, data),) = room.check(T0 + minutes(15))
     assert (data["title"], data["data"]["tag"]) == (

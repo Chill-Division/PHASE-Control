@@ -100,10 +100,10 @@ const jinjaString = (text: string) => JSON.stringify(text.replace(/[<>{}%#]/g, "
 /** The entity ids a card reads, for the page to list under it. */
 export function cardSensors(kind: CardKind, rooms: CardRoom[]): string[] {
   const own: Record<CardKind, string[]> = {
-    next: ["next_event", "ai_heartbeat"],
+    next: ["next_event", "controller_heartbeat"],
     refill: ["refill_needed_by"],
-    glance: ["engine_config", "next_event", "needs_you", "ai_heartbeat"],
-    needs: ["needs_you", "ai_heartbeat"],
+    glance: ["engine_config", "next_event", "needs_you", "controller_heartbeat"],
+    needs: ["needs_you", "controller_heartbeat"],
     water: ["engine_config"],
   };
   return rooms.flatMap((room) =>
@@ -135,7 +135,7 @@ const AGO = `{%- macro ago(t) -%}
 /** Why a room's report can't be trusted: its controller stopped, or not reporting for 10 minutes (the
  * integration's limit); "" while it reports. */
 const DOWN = `{%- macro down(r) -%}
-{%- set b = states.sensor['crop_steering_' ~ r.px ~ 'ai_heartbeat'] -%}
+{%- set b = states.sensor['crop_steering_' ~ r.px ~ 'controller_heartbeat'] -%}
 {%- if b is none or b.state in ('unknown', 'unavailable') -%}Controller not running
 {%- elif b.state == 'stopped' -%}Controller stopped
 {%- elif (now() - b.last_updated).total_seconds() > 600 -%}Controller not running, last report {{ ago(b.last_updated) }} ago

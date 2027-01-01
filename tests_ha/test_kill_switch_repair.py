@@ -31,7 +31,7 @@ from test_upgrade_in_place import _upgrade
 DOMAIN = "crop_steering"
 LEGACY = "input_boolean.f2_control_enabled"
 OWN = "switch.crop_steering_engine_enabled"
-HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
+HEARTBEAT = "sensor.crop_steering_controller_heartbeat"
 _CONFIG = Path(__file__).resolve().parents[1] / "addons" / "f2_control" / "config.yaml"
 
 

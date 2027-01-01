@@ -16,7 +16,7 @@ content: |-
   {{ '<1 min' if m < 1 else m ~ ' min' if m < 120 else (m // 60) ~ ' h' if m < 2880 else (m // 1440) ~ ' d' }}
   {%- endmacro %}
   {%- macro down(r) -%}
-  {%- set b = states.sensor['crop_steering_' ~ r.px ~ 'ai_heartbeat'] -%}
+  {%- set b = states.sensor['crop_steering_' ~ r.px ~ 'controller_heartbeat'] -%}
   {%- if b is none or b.state in ('unknown', 'unavailable') -%}Controller not running
   {%- elif b.state == 'stopped' -%}Controller stopped
   {%- elif (now() - b.last_updated).total_seconds() > 600 -%}Controller not running, last report {{ ago(b.last_updated) }} ago

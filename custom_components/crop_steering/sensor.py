@@ -32,6 +32,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from .const import (
     CONF_NUM_ZONES,
     DOMAIN,
+    HEARTBEAT,
     MANUFACTURER,
     PROBE_METHODS,
     PRODUCT_NAME,
@@ -309,6 +310,7 @@ class CropSteeringEngineConfigSensor(SensorEntity):
             {**self._entry.data, **self._entry.options},
             integration_version=SOFTWARE_VERSION,
             entry_id=self._entry.entry_id,
+            heartbeat=HEARTBEAT,
         )
         # Where the dashboard lists this room (room_order.py): None until an order names it.
         order = self.hass.data.get(DOMAIN, {}).get("_room_order") if self.hass else None

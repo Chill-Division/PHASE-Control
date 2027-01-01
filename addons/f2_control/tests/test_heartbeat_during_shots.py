@@ -16,9 +16,9 @@ import fake_ha
 
 KILL = "input_boolean.kill"
 PUMP, MAIN, VALVE = "switch.p", "switch.m", "switch.v1"
-BEAT = "sensor.crop_steering_ai_heartbeat"
+BEAT = "sensor.crop_steering_controller_heartbeat"
 STATUS = "sensor.crop_steering_zone_1_status_app"
-F1_BEAT = "sensor.crop_steering_f1_ai_heartbeat"
+F1_BEAT = "sensor.crop_steering_f1_controller_heartbeat"
 
 
 class Clock:
@@ -165,7 +165,7 @@ def test_a_round_repeats_at_most_two_reports_so_the_kill_switch_is_read_again_so
     assert all(2 * sum(timeout for *_rest, timeout in written) <= 2.0 for written in rounds)
     repeated = [entity for written in rounds for entity, *_rest in written]
     assert repeated == [
-        "sensor.crop_steering_big_ai_heartbeat",
+        "sensor.crop_steering_big_controller_heartbeat",
         *(f"sensor.crop_steering_big_zone_{z}_status_app" for z in zones),
     ]
     assert rounds[-1] == []  # all 25 repeated in 13 rounds, then nothing is due

@@ -18,6 +18,7 @@ from .plumbing import (
     problems as plumbing_problems,
 )
 from .feed import DOSER_KEYS
+from .heartbeat import heartbeat
 from .sizing import prefer_setup_value
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ def hardware_entities(data):
 
 def engine_flag(hass, data):
     prefix = data.get("room_prefix", "")
-    beat = hass.states.get(f"sensor.crop_steering_{prefix}ai_heartbeat")
+    beat = heartbeat(hass, prefix)
     return (
         (beat.attributes.get("enable_flag") if beat else None)
         or data.get("enable_flag")

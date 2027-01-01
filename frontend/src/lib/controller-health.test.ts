@@ -14,6 +14,8 @@ import { onHold, roomMode } from "./room-mode";
 import {
   ageText,
   ageTone,
+  heartbeatOf,
+  HEARTBEATS,
   holdNeedsSomeone,
   noReadingLabel,
   parseControllerTime,
@@ -30,7 +32,7 @@ const entity = (
   attributes: Record<string, unknown> = {},
   last_updated = ago(30_000),
 ): EntityState => ({ entity_id, state, attributes, last_updated });
-const HEARTBEAT = "sensor.crop_steering_ai_heartbeat";
+const HEARTBEAT = "sensor.crop_steering_controller_heartbeat";
 const DECISION = "sensor.crop_steering_current_decision";
 /** A healthy two-zone default room: controller reporting, engine on, probes fresh, both in P2. */
 function fixture(extra: EntityState[] = []): States {
@@ -65,6 +67,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("a room's heartbeat, under either of its names", () => {
+  const [NEW, OLD] = HEARTBEATS.map((name) => `sensor.crop_steering_${name}`);
+  const beat = (id: string, minutes: number, attributes = {}) =>
+    entity(id, "healthy", attributes, ago(minutes * 60_000));
+  const read = (...beats: EntityState[]) =>
+    heartbeatOf(Object.fromEntries(beats.map((one) => [one.entity_id, one])), "");
+  it("has a name that doesn't say AI", () => {
+    expect(NEW).toBe("sensor.crop_steering_controller_heartbeat");
+    expect(read(beat(NEW, 0))?.entity_id).toBe(NEW);
+    expect(read()).toBeUndefined();
+  });
+  it("is the old one for a controller app up to 2.1.0, and for one put back to it", () => {
+    expect(read(beat(OLD, 0))?.entity_id).toBe(OLD);
+    expect(read(beat(NEW, 30), beat(OLD, 0))?.entity_id).toBe(OLD);
+    expect(read(beat(NEW, 0), beat(OLD, 30))?.entity_id).toBe(NEW);
+  });
+  it("is never the copy kept under the old name for cards, though that is written last", () => {
+    const copy = beat(OLD, 0, { renamed_to: NEW });
+    expect(read(beat(NEW, 1), copy)?.entity_id).toBe(NEW);
+    expect(read(copy)).toBeUndefined();
+  });
+});
+
 describe("controller heartbeat", () => {
   it("is healthy while the controller reports, and raises nothing", () => {
     const room = view(fixture());
@@ -80,7 +105,7 @@ describe("controller heartbeat", () => {
       severity: "critical",
       title: "Controller not running",
     });
-    expect(room.alerts[0].detail).toMatch(/sensor\.crop_steering_ai_heartbeat is missing/);
+    expect(room.alerts[0].detail).toMatch(/sensor\.crop_steering_controller_heartbeat is missing/);
     // Normal for a few minutes after a restart: the controller posts it again on its first pass.
     expect(room.alerts[0].detail).toMatch(
       /that lasts a few minutes\. If it lasts longer, start or restart/,
@@ -1139,7 +1164,7 @@ describe("room status line", () => {
       [flag]: { ...base[flag], state: watering },
     });
     const beat = (states: States) =>
-      demoBeat(states, NOW)["sensor.crop_steering_ai_heartbeat"].attributes;
+      demoBeat(states, NOW)["sensor.crop_steering_controller_heartbeat"].attributes;
     // Saved a moment ago: its next pass has not come yet, however often the dashboard refreshes.
     expect(beat(saved(true, "off", NOW + 1_000))).toMatchObject({ setup_revision: 1 });
     expect(beat(saved(true, "off", NOW + 1_000)).setup_pending).toBeUndefined();

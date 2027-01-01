@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN, PRODUCT_NAME, REPAIRS_DOCS_URL
+from .heartbeat import heartbeat
 from .room import room_prefix
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,11 +63,6 @@ _PHONE_EARLY = timedelta(seconds=30)
 def _iid(base: str, slug: str) -> str:
     """Per-room issue id so rooms don't clobber each other's Repairs cards."""
     return base if slug in ("", "default") else f"{base}_{slug}"
-
-
-def heartbeat_id(entry: ConfigEntry) -> str:
-    """The room's heartbeat, which the controller posts every minute."""
-    return f"sensor.{DOMAIN}_{room_prefix(entry)}ai_heartbeat"
 
 
 def offline_raised(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -123,7 +119,7 @@ def _kill_switch(hass: HomeAssistant, prefix: str) -> str:
     it, and this check used to send a new operator off to create a second kill switch that the
     room would never use.
     """
-    hb = hass.states.get(f"sensor.{DOMAIN}_{prefix}ai_heartbeat")
+    hb = heartbeat(hass, prefix)
     desc = hass.states.get(f"sensor.{DOMAIN}_{prefix}engine_config")
     beat = (getattr(hb, "attributes", {}) or {}) if hb is not None else {}
     room = (getattr(desc, "attributes", {}) or {}) if desc is not None else {}
@@ -373,7 +369,7 @@ def run_health_check(hass: HomeAssistant, entry: ConfigEntry, now=None) -> None:
             ir.IssueSeverity.ERROR,
             {"switch": kill},
         )
-        hb = hass.states.get(heartbeat_id(entry))
+        hb = heartbeat(hass, prefix)
         offline = hb is None
         if hb is not None:
             try:

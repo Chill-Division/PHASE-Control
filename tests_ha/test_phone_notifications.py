@@ -377,7 +377,7 @@ async def test_cs_602_reaches_no_phone_in_the_first_15_minutes_after_setup(
 
     # The controller reports again, and its copy leaves the phone at the next check.
     hass.states.async_set(
-        "sensor.crop_steering_ai_heartbeat", "healthy", {"enable_flag": KILL}
+        "sensor.crop_steering_controller_heartbeat", "healthy", {"enable_flag": KILL}
     )
     await _later(hass, freezer, 5)
     assert received[1:] == [
@@ -393,7 +393,7 @@ async def test_however_long_the_app_has_been_away_nothing_goes_in_the_first_15_m
     cause is long past the 15 minutes, and still nothing goes before the room has been set up 15
     minutes."""
     hass.states.async_set(
-        "sensor.crop_steering_ai_heartbeat", "healthy", {"enable_flag": KILL}
+        "sensor.crop_steering_controller_heartbeat", "healthy", {"enable_flag": KILL}
     )
     freezer.tick(timedelta(hours=1))
     await _install(hass)

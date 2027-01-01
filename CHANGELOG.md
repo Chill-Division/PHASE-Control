@@ -10,6 +10,25 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- The sensor that says the controller is running is now called `controller_heartbeat`. Its old name,
+  `ai_heartbeat`, said AI, and nothing in PHASE Control is. If you use it on your own dashboards or in
+  your automations, the old name carries on working. Once you've moved over, **Keep the heartbeat's old
+  name** in the controller app's Configuration drops it. A new system never has it.
+
+### 🔧 Technical notes
+
+- Controller: `_post_heartbeat` posts `sensor.crop_steering_<room>controller_heartbeat`. Under the old
+  name it posts everything for an integration up to 2.1.0, which the room's descriptor shows by not
+  naming the `heartbeat` it reads. A system that has run the app before gets a small copy there (the
+  state, `last_beat` and `renamed_to`), which is all a copied card reads. `/data/heartbeat_name` says
+  which kind of system it is, and the option `old_heartbeat_name` overrides it. Where nothing posts the
+  old name any more, its last state is taken away.
+- Integration and dashboard: a room's heartbeat is read under whichever name was heard from last
+  (`heartbeat.py`, `heartbeatOf`), so the halves can be updated in either order, or put back. Cards
+  copied from now on read the new name.
+
 ## [2.1.0] - 2027-01-01
 
 Integration and controller **2.1.0**.

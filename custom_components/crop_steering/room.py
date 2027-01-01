@@ -95,6 +95,7 @@ def build_engine_config(
     setup=None,
     integration_version=None,
     entry_id=None,
+    heartbeat=None,
 ):
     """PURE. The room descriptor the f2-control add-on reads from
     ``sensor.crop_steering_<prefix>engine_config`` to DISCOVER and drive an additional room
@@ -137,10 +138,14 @@ def build_engine_config(
     # it from the room it already adopted, and goes on driving the old map. Like the version, it
     # is not one of the keys the setup fingerprint reads.
     which = {"entry_id": entry_id} if entry_id else {}
+    # What this integration reads the controller's heartbeat as. An integration from before it was
+    # renamed (up to 2.1.0) says nothing, and the controller then posts the old name for it too.
+    reads = {"heartbeat": heartbeat} if heartbeat else {}
     return {
         **declared,
         **versions,
         **which,
+        **reads,
         "setup_api_version": 1,
         "setup_revision": setup.get("setup_revision", 0),
         "active": setup.get("active", True),
