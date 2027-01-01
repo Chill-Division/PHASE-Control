@@ -12,15 +12,16 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
-    DOMAIN,
     CONF_NUM_ZONES,
-    STEERING_MODES,
+    DOMAIN,
     GROWTH_STAGES,
-    SOFTWARE_VERSION,
-    SET_PHASE_OPTIONS,
-    WATER_TODAY_VIEWS,
+    MANUFACTURER,
     PROBE_METHODS,
     PRODUCT_NAME,
+    SET_PHASE_OPTIONS,
+    SOFTWARE_VERSION,
+    STEERING_MODES,
+    WATER_TODAY_VIEWS,
 )
 from .room import restored_state_is_ours, room_prefix, zone_device_name
 
@@ -172,7 +173,7 @@ class CropSteeringSelect(SelectEntity, RestoreEntity):
             return DeviceInfo(
                 identifiers={(DOMAIN, f"{self._entry.entry_id}_zone_{self._zone_num}")},
                 name=zone_device_name(self._entry, self._zone_num),
-                manufacturer="Home Assistant Community",
+                manufacturer=MANUFACTURER,
                 model="Zone Controller",
                 sw_version=SOFTWARE_VERSION,
             )
@@ -181,7 +182,7 @@ class CropSteeringSelect(SelectEntity, RestoreEntity):
             return DeviceInfo(
                 identifiers={(DOMAIN, self._entry.entry_id)},
                 name=PRODUCT_NAME,
-                manufacturer="Home Assistant Community",
+                manufacturer=MANUFACTURER,
                 model="Professional Irrigation Controller",
                 sw_version=SOFTWARE_VERSION,
             )
@@ -246,7 +247,7 @@ class CropSteeringFeedStageSelect(SelectEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )

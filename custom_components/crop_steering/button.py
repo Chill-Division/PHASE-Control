@@ -23,7 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_NUM_ZONES, DOMAIN, PRODUCT_NAME, SOFTWARE_VERSION
+from .const import CONF_NUM_ZONES, DOMAIN, MANUFACTURER, PRODUCT_NAME, SOFTWARE_VERSION
 from .room import room_prefix, zone_device_name
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ class CropSteeringMixBatchButton(ButtonEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -94,7 +94,7 @@ class CropSteeringRelearnLeakButton(ButtonEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -126,7 +126,7 @@ class CropSteeringClearLeakWarningButton(ButtonEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -157,7 +157,7 @@ class CropSteeringTestShotButton(ButtonEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, f"{self._entry.entry_id}_zone_{self._zone}")},
             name=zone_device_name(self._entry, self._zone),
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Zone Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -190,7 +190,7 @@ class CropSteeringRelearnButton(ButtonEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, f"{self._entry.entry_id}_zone_{self._zone}")},
             name=zone_device_name(self._entry, self._zone),
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Zone Controller",
             sw_version=SOFTWARE_VERSION,
         )

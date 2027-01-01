@@ -30,9 +30,10 @@ from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity import DeviceInfo
 
 from .const import (
-    PROBE_METHODS,
-    DOMAIN,
     CONF_NUM_ZONES,
+    DOMAIN,
+    MANUFACTURER,
+    PROBE_METHODS,
     PRODUCT_NAME,
     SOFTWARE_VERSION,
 )
@@ -258,7 +259,7 @@ class CropSteeringEngineConfigSensor(SensorEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -350,7 +351,7 @@ class CropSteeringStockSensor(SensorEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -460,7 +461,7 @@ class CropSteeringSensor(SensorEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -902,7 +903,7 @@ class CropSteeringFeedPlanSensor(SensorEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
@@ -970,7 +971,7 @@ class CropSteeringStrategyPlanSensor(SensorEntity):
         return DeviceInfo(
             identifiers={(DOMAIN, self._entry.entry_id)},
             name=PRODUCT_NAME,
-            manufacturer="Home Assistant Community",
+            manufacturer=MANUFACTURER,
             model="Professional Irrigation Controller",
             sw_version=SOFTWARE_VERSION,
         )
