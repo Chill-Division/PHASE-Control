@@ -8,8 +8,18 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def views(monkeypatch):
+    """The views registered. The page's own (dashboard_page.py) needs aiohttp, which these tests run
+    without: tests_ha/test_dashboard_page.py drives it over the real web server."""
+    page = ModuleType("custom_components.crop_steering.dashboard_page")
+    page.DashboardPage = lambda hass: "the page"
+    monkeypatch.setitem(sys.modules, page.__name__, page)
+    return []
+
+
 def test_panel_registration_uses_async_paths_and_never_replaces_existing_panel(
-    monkeypatch,
+    monkeypatch, views
 ):
     from custom_components.crop_steering import setup_panel
     from custom_components.crop_steering.const import SOFTWARE_VERSION
@@ -34,11 +44,14 @@ def test_panel_registration_uses_async_paths_and_never_replaces_existing_panel(
         paths.extend(items)
 
     hass = SimpleNamespace(
-        data={}, http=SimpleNamespace(async_register_static_paths=register)
+        data={},
+        http=SimpleNamespace(
+            async_register_static_paths=register, register_view=views.append
+        ),
     )
     asyncio.run(setup_panel.async_setup_panel(hass))
     asyncio.run(setup_panel.async_setup_panel(hass))
-    assert len(paths) == 1
+    assert len(paths) == 1 and views == ["the page"]
     assert [call["frontend_url_path"] for call in calls] == [
         "phase-control",
         "crop-steering",
@@ -71,7 +84,9 @@ def test_panel_registration_uses_async_paths_and_never_replaces_existing_panel(
     assert len(calls) == 4
 
 
-def test_concurrent_room_setup_registers_the_panels_and_one_static_path(monkeypatch):
+def test_concurrent_room_setup_registers_the_panels_and_one_static_path(
+    monkeypatch, views
+):
     from custom_components.crop_steering import setup_panel
 
     registered = set()
@@ -102,7 +117,10 @@ def test_concurrent_room_setup_registers_the_panels_and_one_static_path(monkeypa
         await asyncio.sleep(0)
 
     hass = SimpleNamespace(
-        data={}, http=SimpleNamespace(async_register_static_paths=register_paths)
+        data={},
+        http=SimpleNamespace(
+            async_register_static_paths=register_paths, register_view=views.append
+        ),
     )
 
     async def setup_both():
@@ -112,7 +130,7 @@ def test_concurrent_room_setup_registers_the_panels_and_one_static_path(monkeypa
 
     asyncio.run(setup_both())
     assert registered == {"phase-control", "crop-steering"}
-    assert len(calls) == 2 and len(paths) == 1
+    assert len(calls) == 2 and len(paths) == 1 and views == ["the page"]
 
 
 def _panel_rig(monkeypatch):
@@ -172,7 +190,9 @@ def _panel_rig(monkeypatch):
         ("homeassistant.components.http", http),
     ):
         monkeypatch.setitem(sys.modules, name, module)
-    transport = SimpleNamespace(async_register_static_paths=register_paths)
+    transport = SimpleNamespace(
+        async_register_static_paths=register_paths, register_view=lambda view: None
+    )
     return setup_panel, SimpleNamespace(data={}, http=transport), observed
 
 

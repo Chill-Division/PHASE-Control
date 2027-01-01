@@ -94,7 +94,7 @@ async def test_the_entry_registers_its_sidebar_panel_through_the_frontend(hass, 
     assert custom["module_url"].startswith("/crop_steering/panel.js?v=")
     assert panel.config["url"].startswith("/crop_steering/dashboard.html?v=")
     www = Path(__file__).parents[1] / "custom_components" / "crop_steering" / "www"
-    assert (www / "panel.js").is_file() and (www / "dashboard.html").is_file()
+    assert (www / "panel.js").is_file() and (www / "dashboard.html.gz").is_file()
 
 
 async def test_the_old_address_still_opens_the_dashboard(hass):

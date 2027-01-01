@@ -51,9 +51,9 @@ Start with a reviewed manual configuration, or build a schedule in **Strategy â†
 
 ## Manual integration install
 
-Copy the entire `custom_components/crop_steering` directory into HA's `/config/custom_components/crop_steering` and restart HA. Include its `www/dashboard.html` file. Then follow steps 2-7 above. Do not copy this repository wholesale into `/config`; historical facility examples are not your configuration.
+Copy the entire `custom_components/crop_steering` directory into HA's `/config/custom_components/crop_steering` and restart HA. Include its `www` folder, which holds the dashboard. Then follow steps 2-7 above. Do not copy this repository wholesale into `/config`; historical facility examples are not your configuration.
 
-Developers build the dashboard using `npm ci --prefix frontend` then `npm run build --prefix frontend`. Packaging generates identical self-contained HTML in the integration, controller and web distribution folders. Compiled HTML is a deliverable, not the editing source.
+Developers build the dashboard using `npm ci --prefix frontend` then `npm run build --prefix frontend`. Packaging puts the same self-contained page in the controller's folder and, gzipped, in the integration's. Compiled HTML is a deliverable, not the editing source.
 
 ## Upgrading an existing installation
 
@@ -100,6 +100,6 @@ Turn affected engines off and confirm physical equipment is off. Restore the pri
 
 ## If the sidebar or setup is missing
 
-Restart HA after installing the integration. Check integration logs and that `custom_components/crop_steering/www/dashboard.html` exists. Missing workspace services mean Home Assistant is still running the integration it loaded before an update: restart it. A strategy that cannot activate for lack of controller support means the controller app is not running or has not reported yet. Refresh the page after upgrading both components.
+Restart HA after installing the integration. Check integration logs and that `custom_components/crop_steering/www/dashboard.html.gz` exists. Missing workspace services mean Home Assistant is still running the integration it loaded before an update: restart it. A strategy that cannot activate for lack of controller support means the controller app is not running or has not reported yet. Refresh the page after upgrading both components.
 
 The installation links follow the official [Home Assistant app repository format](https://developers.home-assistant.io/docs/apps/repository/) and [configuration flow mechanism](https://developers.home-assistant.io/docs/config_entries_config_flow_handler/). Home Assistant's [frontend theme configuration](https://www.home-assistant.io/integrations/frontend/) supplies inherited theme colors.

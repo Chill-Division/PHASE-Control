@@ -43,10 +43,13 @@ async def async_setup_panel(hass):
         if not state.get("static_registered"):
             from homeassistant.components.http import StaticPathConfig
 
+            from .dashboard_page import DashboardPage
+
             directory = str(Path(__file__).parent / "www")
             await hass.http.async_register_static_paths(
                 [StaticPathConfig(URL, directory, False)]
             )
+            hass.http.register_view(DashboardPage(hass))
             state["static_registered"] = True
         # Another integration can claim an address while HTTP registration yields. Somebody else's
         # panel is left alone, and only ours are listed, so our unload never removes it.

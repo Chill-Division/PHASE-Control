@@ -75,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changed.
 - Controller: the activity feed lists a hold once, when it starts. Listed every minute, a dry zone in a
   room on Watching only filled all of it within the hour.
+- Integration: the dashboard's page is shipped gzipped, as `www/dashboard.html.gz` alone, and
+  `dashboard_page.py` serves it. Home Assistant sends a file as it is, so a browser was sent 1.43 MB and
+  is now sent 0.52 MB. What can't take gzip still gets the page, unpacked as it is asked for.
 
 ## [2.0.1] - 2026-12-31
 
