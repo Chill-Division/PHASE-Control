@@ -24,6 +24,7 @@ version being released.
 ## Unreleased
 
 - PHASE Control now opens at /phase-control in Home Assistant. Your old bookmarks and links still work.
+- Fixed issue where if Home Assistant loses power during an irrigation event, but the pump/valve remained on, some circumstances could lead to that shot not stopping when Home Assistant came back.
 
 ## 2.0.1 - 2026-12-31
 

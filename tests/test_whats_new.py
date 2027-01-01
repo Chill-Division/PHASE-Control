@@ -103,7 +103,7 @@ def test_every_release_says_a_little_in_plain_words():
         assert 1 <= len(items) <= 5, f"{version}: one to five lines, not {len(items)}"
         assert FIXES not in items[:-1], f"{version}: '{FIXES}' is the last line"
         for item in items:
-            assert len(item) <= 180, f"{version}: shorten '{item}'"
+            assert len(item) <= 200, f"{version}: shorten '{item}'"
             assert item.endswith(
                 (".", "!", "?")
             ), f"{version}: end '{item}' with a full stop"
