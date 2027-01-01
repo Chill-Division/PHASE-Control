@@ -11,6 +11,7 @@ import type { EntityState, LogEvent, Series, States } from "./types";
 import type { CounterSample, WaterRecordRequest } from "./water-use";
 import { addDays, daysBetween } from "./comparison";
 import { dateForDay, localDate } from "./grow-plan";
+import { HEARTBEAT, isHeartbeat } from "./controller-health";
 import { numeric } from "./model";
 import { feedEntities, sampleFeed, shotOver } from "./feed-demo";
 import { levelPct, mappedNumbers, planOf } from "./feed";
@@ -310,7 +311,7 @@ export function createDemo(now = Date.now()): States {
     put(`select.crop_steering_${prefix}water_today_view`, "Zone total", {
       options: ["Zone total", "Per plant"],
     });
-    put(`sensor.crop_steering_${prefix}ai_heartbeat`, "online", {
+    put(`sensor.crop_steering_${prefix}${HEARTBEAT}`, "online", {
       enable_flag: enable,
       last_beat: new Date(now - 18_000).toISOString(),
       // The setup it has taken on (the descriptor's setup_revision).
@@ -606,7 +607,7 @@ export function demoBeat(states: States, now = Date.now()): States {
   return Object.fromEntries(
     Object.entries(states).map(([id, entity]) => [
       id,
-      /^sensor\.crop_steering_.*ai_heartbeat$/.test(id)
+      isHeartbeat(id)
         ? {
             ...entity,
             last_updated: stamp,
@@ -622,7 +623,7 @@ export function demoBeat(states: States, now = Date.now()): States {
  * switches nothing differently, else only with the room's watering off; until then it holds the
  * room and says why (the controller's _apply_setup_descriptors, SETUP_WAITING). */
 function takeOnSetup(states: States, beatId: string, beat: Record<string, unknown>, now: number) {
-  const prefix = beatId.slice("sensor.crop_steering_".length, -"ai_heartbeat".length);
+  const prefix = beatId.slice("sensor.crop_steering_".length, -HEARTBEAT.length);
   const config = states[`sensor.crop_steering_${prefix}engine_config`]?.attributes ?? {};
   const want = config.setup_revision,
     have = beat.setup_revision;

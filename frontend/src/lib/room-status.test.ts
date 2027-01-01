@@ -81,7 +81,7 @@ describe("room on/off status", () => {
   it("shows zones as Room off and suppresses derived alerts for an off room", () => {
     const states = fixture([
       entity("switch.crop_steering_f1_room_active", "off"),
-      entity("sensor.crop_steering_f1_ai_heartbeat", "online", {
+      entity("sensor.crop_steering_f1_controller_heartbeat", "online", {
         last_beat: "2020-01-01T00:00:00Z",
       }),
     ]);
@@ -99,7 +99,7 @@ describe("room on/off status", () => {
       "hardware fault (CS-301): zone 1 shot end: Pump (switch.pump) still read ON 6 s after it was switched off";
     const states = fixture([
       entity("sensor.crop_steering_zone_1_status", `Blocked: ${fault}`),
-      entity("sensor.crop_steering_ai_heartbeat", "online", { hardware_fault: fault }),
+      entity("sensor.crop_steering_controller_heartbeat", "online", { hardware_fault: fault }),
     ]);
     const about = room(states).alerts.filter((alert) =>
       /hardware fault|CS-301/i.test(`${alert.title} ${alert.detail}`),
@@ -130,7 +130,7 @@ describe("room on/off status", () => {
   it("still reports stuck hardware in an off room", () => {
     const states = fixture([
       entity("switch.crop_steering_room_active", "off"),
-      entity("sensor.crop_steering_ai_heartbeat", "online", {
+      entity("sensor.crop_steering_controller_heartbeat", "online", {
         hardware_fault: "Valve 2 did not close",
       }),
     ]);

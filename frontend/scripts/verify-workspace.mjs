@@ -820,7 +820,7 @@ try {
           enable_flag: flag,
         });
         put(flag, "off");
-        put(`sensor.crop_steering_${prefix}ai_heartbeat`, "online", {
+        put(`sensor.crop_steering_${prefix}controller_heartbeat`, "online", {
           enable_flag: flag,
           last_beat: stamp(),
           strategy_snapshot_version: 1,

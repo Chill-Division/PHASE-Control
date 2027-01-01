@@ -46,7 +46,7 @@ describe("whether the controller app is installed", () => {
     expect(controllerAppMissing(states(supervisor, restored))).toBe(false);
   });
   it("is there once any room has heard from it, before Home Assistant lists it", () => {
-    const beat = { entity_id: "sensor.crop_steering_f1_ai_heartbeat", state: "healthy" };
+    const beat = { entity_id: "sensor.crop_steering_f1_controller_heartbeat", state: "healthy" };
     expect(controllerAppMissing(states(supervisor, { ...beat, attributes: {} }))).toBe(false);
   });
   it("says nothing of a system without the Supervisor, which can't run apps", () => {

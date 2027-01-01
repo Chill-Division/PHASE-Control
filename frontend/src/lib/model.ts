@@ -18,16 +18,18 @@ import { DRYBACK_UNIT, PHASE_GROUPS, settingWords } from "./setting-words";
 import {
   ageText,
   controllerZoneLabel,
+  HEARTBEAT,
+  heartbeatOf,
   holdWords,
-  readHeartbeat,
   LEAK_WORDS,
-  RECIRC_WORDS,
   leakHeld,
+  readHeartbeat,
+  RECIRC_WORDS,
   recircHeld,
   RESTING,
+  setHoldWords,
   WATCHING_LABEL,
   zoneLabelWords,
-  setHoldWords,
 } from "./controller-health";
 import { controllerAppMissing } from "./controller-app";
 import { BATCH_SWITCH_KEYS } from "./feed";
@@ -272,9 +274,7 @@ export function runningVersions(
     typeof value === "string" && value.trim() && value !== "unknown" ? value.trim() : null;
   return {
     integration: text(descriptor(states, room)?.attributes.integration_version),
-    controller: text(
-      resolve(states, room, "sensor", "ai_heartbeat")?.attributes.controller_version,
-    ),
+    controller: text(heartbeatOf(states, room.prefix)?.attributes.controller_version),
   };
 }
 type Versions = ReturnType<typeof runningVersions>;
@@ -573,7 +573,7 @@ export function buildRoom(states: States, room: Room): RoomView {
       },
     ];
   });
-  const heartbeat = resolve(states, room, "sensor", "ai_heartbeat");
+  const heartbeat = heartbeatOf(states, room.prefix);
   // A hardware fault (CS-301) holds every zone of the room: none waters until it is cleared.
   const roomFault =
     typeof heartbeat?.attributes.hardware_fault === "string" &&
@@ -944,7 +944,7 @@ export function buildRoom(states: States, room: Room): RoomView {
         (beat.health === "stale"
           ? `The controller last reported ${ageText(now - beat.at!)} ago`
           : beat.health === "missing"
-            ? `There is no controller heartbeat (sensor.${ROOT}${room.prefix}ai_heartbeat is missing)`
+            ? `There is no controller heartbeat (sensor.${ROOT}${room.prefix}${HEARTBEAT} is missing)`
             : `The controller heartbeat has no readable time`) +
         ", so nothing confirms this room is being watered." +
         (beat.health === "missing" ? ` ${JUST_STARTED} If it lasts longer, start` : " Start") +
@@ -1071,7 +1071,7 @@ const stoppedText = (beat: { at: number | null }, now: number) =>
  * Until it has, watering waits rather than going back on (a grow, 2026-10-19: switched back on at
  * once, it held the room until it was cycled off again). */
 export function setupWait(states: States, room: Room, now = Date.now()): string | null {
-  const heartbeat = resolve(states, room, "sensor", "ai_heartbeat");
+  const heartbeat = heartbeatOf(states, room.prefix);
   const have = heartbeat?.attributes.setup_revision,
     want = descriptor(states, room)?.attributes.setup_revision,
     pending = heartbeat?.attributes.setup_pending;
@@ -1127,7 +1127,7 @@ export const LEAK_CAUSE = "a leak is suspected";
 /** One line per room from what the controller publishes: watering, holding and why, not watering
  * and what to do, or how old the data is once the controller has stopped reporting. */
 export function roomStatus(states: States, room: Room, now = Date.now()): RoomStatus {
-  const beat = readHeartbeat(resolve(states, room, "sensor", "ai_heartbeat"), now);
+  const beat = readHeartbeat(heartbeatOf(states, room.prefix), now);
   const say = (
     tone: RoomStatus["tone"],
     text: string,
@@ -1568,7 +1568,7 @@ export function validateChange(room: RoomView, states: States, change: Change): 
     discoverRooms(states).some((other) => {
       if (other.id === room.room.id) return false;
       const otherFlag =
-        resolve(states, other, "sensor", "ai_heartbeat")?.attributes.enable_flag ??
+        heartbeatOf(states, other.prefix)?.attributes.enable_flag ??
         descriptor(states, other)?.attributes.enable_flag;
       return otherFlag === change.entityId;
     })

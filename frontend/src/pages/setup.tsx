@@ -20,6 +20,7 @@ import { WateringSwitch } from "@/components/room-controls";
 import { RoomTests } from "@/components/room-tests";
 import { SetupGroup } from "@/components/setup-group";
 import { SizingField, SubstratePresetPicker } from "@/components/zone-sizing";
+import { heartbeatOf } from "@/lib/controller-health";
 import type { Controller } from "@/lib/types";
 import { reviewValue, sizingError } from "@/lib/units";
 import {
@@ -358,9 +359,7 @@ export function Setup({
   const engineConfig = Object.values(controller.states).find(
     (e) => e.entity_id.endsWith("engine_config") && e.attributes.prefix === draft?.prefix,
   );
-  const heartbeat = Object.values(controller.states).find(
-    (e) => e.entity_id === "sensor.crop_steering_" + draft?.prefix + "ai_heartbeat",
-  );
+  const heartbeat = draft ? heartbeatOf(controller.states, draft.prefix) : undefined;
   const confirmedRevision = Number(heartbeat?.attributes.setup_revision);
   const mappingConfirmed =
     !isNew && draft && Number.isFinite(confirmedRevision) && confirmedRevision >= draft.revision;

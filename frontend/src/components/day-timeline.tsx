@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { number, time as clock } from "@/components/dashboard";
-import { readHeartbeat } from "@/lib/controller-health";
+import { heartbeatOf, readHeartbeat } from "@/lib/controller-health";
 import {
   alignBands,
   appendLive,
@@ -466,7 +466,7 @@ export function useLanes(
   const hourOf = (time: number) => (time - day.start) / 3_600_000;
   const length = hourOf(day.end),
     photoperiod = hourOf(day.lightsOff);
-  const beat = readHeartbeat(states[`sensor.crop_steering_${room.room.prefix}ai_heartbeat`], now);
+  const beat = readHeartbeat(heartbeatOf(states, room.room.prefix), now);
   // The room's line: every hold the controller has on the room, which each zone's line follows.
   const status = roomStatus(states, room.room, now);
   const revision = descriptor(states, room.room)?.attributes.setup_revision;

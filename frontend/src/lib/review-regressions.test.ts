@@ -90,7 +90,7 @@ describe("adapter review regressions", () => {
     const room = discoverRooms(states)[0];
     const reads = Number(states["sensor.crop_steering_vwc_zone_1"].state);
     expect(buildRoom(states, room).zones[0].vwc.value).toBe(reads);
-    states["sensor.crop_steering_ai_heartbeat"].attributes.max_sensor_age_s = 60;
+    states["sensor.crop_steering_controller_heartbeat"].attributes.max_sensor_age_s = 60;
     expect(buildRoom(states, room).zones[0].vwc.value).toBeNull();
   });
 
@@ -110,13 +110,13 @@ describe("adapter review regressions", () => {
       "EC: stale (older than 360 minutes).",
     );
     // A controller from before it says nothing: EC goes after 20 minutes, as moisture does.
-    delete states["sensor.crop_steering_ai_heartbeat"].attributes.max_ec_age_s;
+    delete states["sensor.crop_steering_controller_heartbeat"].attributes.max_ec_age_s;
     states["sensor.crop_steering_ec_zone_1"].last_updated = ago(21);
     expect(ec().value).toBeNull();
     // Nor while the controller is stopped.
-    states["sensor.crop_steering_ai_heartbeat"].attributes.max_ec_age_s = 6 * 3600;
+    states["sensor.crop_steering_controller_heartbeat"].attributes.max_ec_age_s = 6 * 3600;
     expect(ec().value).not.toBeNull();
-    states["sensor.crop_steering_ai_heartbeat"].last_updated = ago(60);
+    states["sensor.crop_steering_controller_heartbeat"].last_updated = ago(60);
     expect(ec().value).toBeNull();
   });
 
@@ -146,7 +146,7 @@ describe("adapter review regressions", () => {
     states["sensor.crop_steering_vwc_zone_1"].last_updated = ago(121); // two hours the same
     expect(vwc()).toBeNull();
     states["sensor.crop_steering_vwc_zone_1"].last_updated = ago(40);
-    states["sensor.crop_steering_ai_heartbeat"].last_updated = ago(60); // the controller stopped
+    states["sensor.crop_steering_controller_heartbeat"].last_updated = ago(60); // the controller stopped
     expect(vwc()).toBeNull();
   });
 });

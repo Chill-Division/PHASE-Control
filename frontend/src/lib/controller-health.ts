@@ -1,4 +1,4 @@
-import type { EntityState } from "./types";
+import type { EntityState, States } from "./types";
 
 /** A controller that has not reported for this long is not running: the integration's own limit
  * (the engine-offline repair and a zone's "Controller not reporting"). A shot holds the
@@ -8,6 +8,23 @@ export const HEARTBEAT_STALE_MS = 10 * 60_000;
 /** Data age turns amber, then red. */
 export const AGE_AMBER_MS = 2 * 60_000;
 export const AGE_RED_MS = 10 * 60_000;
+
+/** What a room's heartbeat is called, after its prefix, and what it was up to 2.1.0, when it said AI
+ * where there is none. The two halves are updated one after the other, and either can be put back, so
+ * the old name still counts where it is the one heard from last. */
+export const HEARTBEAT = "controller_heartbeat";
+export const HEARTBEATS = [HEARTBEAT, "ai_heartbeat"];
+export const isHeartbeat = (id: string) =>
+  /^sensor\.crop_steering_.*(?:controller|ai)_heartbeat$/.test(id);
+/** A room's heartbeat, under whichever name was heard from last. The small copy a newer controller keeps
+ * under the old name, for cards copied onto people's own dashboards, says `renamed_to` and carries
+ * nothing but the time. */
+export function heartbeatOf(states: States, prefix: string): EntityState | undefined {
+  const [now, old] = HEARTBEATS.map((name) => states[`sensor.crop_steering_${prefix}${name}`]);
+  if (!old || "renamed_to" in old.attributes) return now;
+  if (!now) return old;
+  return Date.parse(old.last_updated ?? "") > Date.parse(now.last_updated ?? "") ? old : now;
+}
 
 export interface Heartbeat {
   /** "missing": no heartbeat entity. The controller posts it over REST, so after a Home Assistant

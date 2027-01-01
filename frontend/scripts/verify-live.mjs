@@ -98,7 +98,7 @@ for (const prefix of ["", "f1_"]) {
     put("switch.f1_irrigation_pump", "off");
     put("sensor.f1_reservoir_distance", 640, { unit_of_measurement: "mm" });
   }
-  put(`sensor.crop_steering_${prefix}ai_heartbeat`, "online", {
+  put(`sensor.crop_steering_${prefix}controller_heartbeat`, "online", {
     enable_flag: flag,
     last_beat: new Date().toISOString(),
     ...(prefix ? { controller_version: "1.9.1" } : {}),
@@ -249,7 +249,7 @@ try {
   });
   await check("with no controller app, the Overview offers it, and the tour waits", async () => {
     // A first install: Home Assistant has the integration, the Supervisor and no controller app yet.
-    const gone = Object.keys(states).filter((id) => /ai_heartbeat$/.test(id));
+    const gone = Object.keys(states).filter((id) => /controller_heartbeat$/.test(id));
     const kept = gone.map((id) => states[id]);
     const before = calls.length;
     for (const id of gone) delete states[id];
@@ -459,7 +459,7 @@ try {
   await check(
     "Needs you says which half is out of date while the two differ, and nothing once they match",
     async () => {
-      const beat = states["sensor.crop_steering_f1_ai_heartbeat"];
+      const beat = states["sensor.crop_steering_f1_controller_heartbeat"];
       const notice = page.locator('[data-needs-you] [data-notice="room:f1_-versions"]');
       const refresh = () => page.getByRole("button", { name: "Refresh controller data" }).click();
       await openSection("Overview");
@@ -690,7 +690,7 @@ try {
     "a room switched to Steering but held says so, on its band and its chip",
     async () => {
       // A grow, 2026-10-19: it said Steering over a room held for a setup change.
-      const beat = "sensor.crop_steering_ai_heartbeat";
+      const beat = "sensor.crop_steering_controller_heartbeat";
       const before = states[beat].attributes;
       put(beat, "online", {
         ...before,
@@ -723,7 +723,7 @@ try {
   await check("a valve that didn't switch off is a fault, not a shot with time to go", async () => {
     // CS-301: the valve still reads on, so on the record it looks like a shot. Counted down as one, it
     // would read as nearly done, over the notice that says it is stuck.
-    const beat = "sensor.crop_steering_ai_heartbeat",
+    const beat = "sensor.crop_steering_controller_heartbeat",
       config = "sensor.crop_steering_engine_config",
       valve = "switch.zone_1_valve";
     const before = { beat: states[beat].attributes, config: states[config].attributes };
@@ -818,7 +818,7 @@ try {
         enable_flag: flag,
       });
       put(flag, "on");
-      put("sensor.crop_steering_f2_ai_heartbeat", "online", { enable_flag: flag });
+      put("sensor.crop_steering_f2_controller_heartbeat", "online", { enable_flag: flag });
       put("switch.crop_steering_f2_zone_1_enabled", "on");
       put("sensor.crop_steering_f2_zone_1_phase", "P2");
       put("sensor.crop_steering_f2_vwc_zone_1", 60, { unit_of_measurement: "%" });

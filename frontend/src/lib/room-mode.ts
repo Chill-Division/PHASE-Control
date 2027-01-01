@@ -1,3 +1,4 @@
+import { heartbeatOf } from "./controller-health";
 import { descriptor, resolve, roomActiveId, roomIsActive, setupWait } from "./model";
 import type { Change, Room, RoomStatus, States } from "./types";
 
@@ -29,7 +30,7 @@ export function onHold(mode: RoomMode | null, tone: RoomStatus["tone"]): boolean
 
 /** The room's engine switch, as the controller reports it, else as setup recorded it. */
 export function engineFlag(states: States, room: Room): string | null {
-  const beat = resolve(states, room, "sensor", "ai_heartbeat");
+  const beat = heartbeatOf(states, room.prefix);
   const flag = beat?.attributes.enable_flag ?? descriptor(states, room)?.attributes.enable_flag;
   return typeof flag === "string" && /^(switch|input_boolean)\./.test(flag) ? flag : null;
 }
