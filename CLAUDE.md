@@ -139,7 +139,8 @@ the shot. Lives in the f2-control add-on (`addons/f2_control/`).
   the notes) mentions HACS, which the Marketplace replaced. `hacs.json`, `hacs/action` and
   `hacs/default` are names the Marketplace still uses, so they stay. The Marketplace carries no apps:
   the controller app installs from its page in Settings → Apps, which the `supervisor_app` link in the
-  README opens, and Home Assistant offers to add its repository there.
+  README and the button on a new system's Overview open (`frontend/src/lib/controller-app.ts`), and
+  Home Assistant offers to add its repository there.
 - **Releasing:** follow `docs/RELEASING.md`. This repository, `Chill-Division/PHASE-Control`, is
   the only one. Pull requests merge into its `main`, and every box installs from it. Once what is
   to be released is merged into `main`, `python scripts/release.py X.Y.Z` releases it when
