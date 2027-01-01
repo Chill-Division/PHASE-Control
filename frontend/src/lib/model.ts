@@ -29,6 +29,7 @@ import {
   zoneLabelWords,
   setHoldWords,
 } from "./controller-health";
+import { controllerAppMissing } from "./controller-app";
 import { BATCH_SWITCH_KEYS } from "./feed";
 import { readBatchStatus } from "./feed-status";
 import { oneValve } from "./plumbing";
@@ -933,7 +934,8 @@ export function buildRoom(states: States, room: Room): RoomView {
       title: "Controller stopped",
       detail: `${stoppedText(beat, now)} After an update or a restart it starts again by itself, which can take a few minutes. If it doesn't, start the controller app and check its log. Zone phases and statuses are its last report, not live.`,
     });
-  else if (config && !live)
+  // With no controller app on the system, the room's own line says it and has the way to install it.
+  else if (config && !live && !(beat.health === "missing" && controllerAppMissing(states)))
     alerts.push({
       id: `${room.id}-controller`,
       severity: "critical",
@@ -1169,6 +1171,15 @@ export function roomStatus(states: States, room: Room, now = Date.now()): RoomSt
       `${stoppedText(beat, now)} After an update or a restart it starts again by itself, which can take a few minutes. If it doesn't, start the controller app and check its log.`,
       undefined,
       "the controller is not running",
+    );
+  // Never heard from because it isn't there: the band has the button that installs it.
+  if (beat.health === "missing" && controllerAppMissing(states))
+    return say(
+      "stopped",
+      "Not watering",
+      "The controller app isn't installed yet. It reads the probes and runs the pump and valves.",
+      { label: "Install the controller app", route: "overview", app: true },
+      "the controller app isn't installed",
     );
   if (beat.health === "missing")
     return say(

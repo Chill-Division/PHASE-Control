@@ -247,6 +247,106 @@ try {
     assert.equal(await page.locator(".demo-banner").count(), 0);
     await visible(field("p1_target_vwc"));
   });
+  await check("with no controller app, the Overview offers it, and the tour waits", async () => {
+    // A first install: Home Assistant has the integration, the Supervisor and no controller app yet.
+    const gone = Object.keys(states).filter((id) => /ai_heartbeat$/.test(id));
+    const kept = gone.map((id) => states[id]);
+    const before = calls.length;
+    for (const id of gone) delete states[id];
+    put("update.home_assistant_supervisor_update", "off", { title: "Home Assistant Supervisor" });
+    whatsNew = { version: "1.9.1", seen: "1.9.1", releases: [], tour: true };
+    // Inside Home Assistant, which says who is signed in
+    const inside = await context.newPage();
+    inside.setDefaultTimeout(10_000);
+    inside.on("pageerror", (e) => errors.push(e.message));
+    await inside.addInitScript(() => {
+      const call = async (method, path, data) => {
+        const answer = await fetch(`/api/${path}`, {
+          method,
+          headers: {
+            authorization: "Bearer browser-fixture-token",
+            "content-type": "application/json",
+          },
+          ...(data ? { body: JSON.stringify(data) } : {}),
+        });
+        if (!answer.ok) throw new Error(String(answer.status));
+        return answer.json();
+      };
+      const shell = document.createElement("home-assistant");
+      shell.hass = {
+        callApi: call,
+        callService: (domain, service, data) => call("POST", `services/${domain}/${service}`, data),
+        user: { id: "u1", name: "Grower", is_admin: !location.search.includes("guest") },
+      };
+      // There is no page to put it in until the parser has started on one
+      new MutationObserver((_, watch) => {
+        if (!document.body) return;
+        document.body.append(shell);
+        watch.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const band = inside.locator("[data-room-status]");
+    const tour = inside.getByText("Welcome to PHASE Control", { exact: true });
+    try {
+      await inside.goto(`${base}/dashboard.html?room=room:f1_`, { waitUntil: "networkidle" });
+      await visible(band.getByRole("heading", { name: "Flower 1 isn’t being watered" }));
+      assert.equal(
+        (await band.locator(".band-text").innerText()).trim(),
+        "The controller app isn’t installed yet. It reads the probes and runs the pump and valves. Press Add if Home Assistant asks, then Install, then Start.",
+      );
+      const install = band.getByRole("link", { name: "Install the controller app", exact: true });
+      // The app's own page in Home Assistant, in place of the page this one is a part of
+      assert.equal(await install.getAttribute("target"), "_top");
+      const to = new URL(await install.getAttribute("href"), base);
+      assert.equal(to.pathname, "/_my_redirect/supervisor_app/");
+      assert.deepEqual(Object.fromEntries(to.searchParams), {
+        app: "4cddaccb_f2_control",
+        repository_url: "https://github.com/Chill-Division/PHASE-Control",
+      });
+      assert.equal(await inside.getByText("Controller not running").count(), 0);
+      assert.equal(await tour.count(), 0);
+      assert.ok(!calls.some((call) => call.path?.includes("whats_new_tour_seen")));
+      // Home Assistant's Settings are an administrator's, so nobody else is sent there
+      await inside.goto(`${base}/dashboard.html?guest&room=room:f1_`, { waitUntil: "networkidle" });
+      await visible(band.getByText(/An administrator of this Home Assistant can install it/));
+      assert.equal(await install.count(), 0);
+      // Installed and running: the room as ever, and now the tour
+      for (const entity of kept) states[entity.entity_id] = entity;
+      put("update.phase_controller_update", "off", { title: "PHASE Controller" });
+      await inside.goto(`${base}/dashboard.html?room=room:f1_`, { waitUntil: "networkidle" });
+      await visible(tour);
+      assert.equal(await install.count(), 0);
+      assert.ok(calls.some((call) => call.path?.includes("whats_new_tour_seen")));
+    } finally {
+      await inside.close();
+      calls.length = before;
+      whatsNew = null;
+      for (const entity of kept) states[entity.entity_id] = entity;
+      delete states["update.home_assistant_supervisor_update"];
+      delete states["update.phase_controller_update"];
+    }
+  });
+  await check("opening, nothing is said of a room before Home Assistant has answered", async () => {
+    let answer;
+    const held = new Promise((resolve) => (answer = resolve));
+    const slow = await context.newPage();
+    slow.setDefaultTimeout(10_000);
+    await slow.route("**/api/states", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    try {
+      await slow.goto(`${base}/dashboard.html?room=room:f1_`);
+      await visible(slow.getByRole("heading", { name: "Reading your rooms", level: 1 }));
+      assert.equal(await slow.getByText(/No room discovered|isn’t being watered/).count(), 0);
+      answer();
+      await visible(slow.getByRole("heading", { name: /^Flower 1 /, level: 1 }));
+      assert.equal(await slow.locator("[data-opening]").count(), 0);
+    } finally {
+      answer();
+      await slow.close();
+    }
+  });
   await check("a shot size says what the room's pore EC makes it go in at", async () => {
     // A grow, 2 Nov 2026: the ramp was set to start at 5% and every shot went in at 2.5%, its EC
     // 0.62 against a target of 5, and nothing said so. The controller publishes how EC sizes the

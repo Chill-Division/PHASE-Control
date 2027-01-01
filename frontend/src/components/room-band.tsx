@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Clock, Pause, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Clock, Download, Pause, Play, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import { refillNow, reservoirStopped, useRefillBy } from "@/components/refill-es
 import { useTick } from "@/components/shell";
 import { scheduleDays } from "@/components/targets-banner";
 import { inTime, type Upcoming } from "@/lib/coming-up";
+import { CONTROLLER_APP } from "@/lib/controller-app";
 import { duration, type GrowDay } from "@/lib/day-timeline";
 import { oneValveRoom, reservoirHold, RESCUES_ONLY, roomStopped } from "@/lib/model";
 import {
@@ -300,6 +301,19 @@ function useRunning(controller: Controller, lanes: Lane[] | null, now: number) {
   };
 }
 
+/** What to press on the controller app's page, which asks about its repository the first time. */
+const INSTALL_STEPS = "Press Add if Home Assistant asks, then Install, then Start.";
+
+/** The band before Home Assistant has answered: nothing is known of any room yet, least of all that
+ * it isn't being watered. */
+export function OpeningBand() {
+  return (
+    <section className="band" aria-busy="true" data-opening>
+      <h1>Reading your rooms</h1>
+    </section>
+  );
+}
+
 /** The one dark band on the Overview: what the room is doing, what comes next, and in small print how
  * it runs. In trouble it has the way out. `slim`: one line, with the zones right under it. */
 export function RoomBand({
@@ -366,16 +380,20 @@ export function RoomBand({
         : `, open for ${duration(running.open * 1000)} so far.`}
     </>
   );
+  // Home Assistant opens its Settings to administrators only.
+  const install = status.action?.app && controller.viewer?.admin;
   const quiet = status.tone === "watering" || status.tone === "holding";
   // The controller's own line, unless it only says that nothing is wrong.
   const detail = quiet
     ? status.tone === "holding" && !nothingToSay(status.detail)
       ? heldText(waiting, zones.length) || status.detail
       : ""
-    : // Said in full under Needs you, it only opens here.
-      controller.room.alerts.some((notice) => notice.detail === status.detail)
-      ? opening(status.detail)
-      : status.detail;
+    : status.action?.app
+      ? `${status.detail} ${install ? INSTALL_STEPS : "An administrator of this Home Assistant can install it from here."}`
+      : // Said in full under Needs you, it only opens here.
+        controller.room.alerts.some((notice) => notice.detail === status.detail)
+        ? opening(status.detail)
+        : status.detail;
   const back = mode === "off" && (
     <ModeControl
       controller={controller}
@@ -388,8 +406,16 @@ export function RoomBand({
     />
   );
   const link = status.action && !status.action.mode && status.action.route !== "overview";
-  const actions = (status.action?.mode || back || link || (code && !quiet)) && (
+  const actions = (status.action?.mode || back || link || install || (code && !quiet)) && (
     <div className="btn-row">
+      {install && (
+        <Button variant="light" asChild>
+          {/* Home Assistant's own page, so it opens in place of the one this is a part of. */}
+          <a href={CONTROLLER_APP} target="_top">
+            <Download aria-hidden="true" /> {status.action!.label}
+          </a>
+        </Button>
+      )}
       {status.action?.mode && <ModeButton controller={controller} mode={status.action.mode} />}
       {back}
       {link && (

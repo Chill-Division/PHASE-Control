@@ -15,6 +15,7 @@ import { useHaShell } from "@/lib/ha-shell";
 import { errorText } from "@/lib/utils";
 import { descriptor } from "@/lib/model";
 import { RESERVOIR_KEYS } from "@/lib/feed";
+import { OpeningBand } from "@/components/room-band";
 import { RoomOffBanner } from "@/components/room-controls";
 import { StatusLines } from "@/components/status-line";
 import { WaterViewProvider } from "@/lib/water-view";
@@ -312,9 +313,12 @@ export default function App() {
           />
           {page !== "overview" && <RoomOffBanner controller={controller} />}
           {HEADS[page] && <PageHead title={HEADS[page].title}>{HEADS[page].text}</PageHead>}
-          {page === "overview" && (
-            <Overview key={controller.roomId} controller={controller} navigate={navigate} />
-          )}
+          {page === "overview" &&
+            (controller.connection === "connecting" && !controller.rooms.length ? (
+              <OpeningBand />
+            ) : (
+              <Overview key={controller.roomId} controller={controller} navigate={navigate} />
+            ))}
           {page === "zone" && (
             <ZonePage
               key={controller.roomId}

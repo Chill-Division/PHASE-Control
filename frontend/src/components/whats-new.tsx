@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { controllerAppMissing } from "@/lib/controller-app";
 import type { Controller } from "@/lib/types";
 import {
   compareVersions,
@@ -97,7 +98,9 @@ const connected = (controller: Controller) =>
  * last showed on this installation. It says so for everyone as it opens, so the next person, or
  * the next page load, does not see it again. An integration without What's new shows nothing.
  * On a new installation, the first-run tour starts instead (`onTour`), once, the same way, and
- * What's new counts as shown: someone new is shown round the dashboard, not what changed in it. */
+ * What's new counts as shown: someone new is shown round the dashboard, not what changed in it. With
+ * no controller app yet, the tour waits for the next time the dashboard opens: installing it comes
+ * first, and there is nothing to show round until it runs. */
 export function WhatsNewOnUpdate({
   controller,
   onTour,
@@ -111,12 +114,15 @@ export function WhatsNewOnUpdate({
   tour.current = onTour;
   const ready = connected(controller);
   const { operator } = controller;
+  const appMissing = useRef(false);
+  appMissing.current = controllerAppMissing(controller.states);
   useEffect(() => {
     if (!ready || asked.current) return;
     asked.current = true;
     void (async () => {
       const doc = readWhatsNew(await operator("whats_new_get").catch(() => null));
       if (doc?.tour) {
+        if (appMissing.current) return;
         tour.current();
         await operator("whats_new_tour_seen").catch(() => null);
         await operator("whats_new_seen", { version: doc.version }).catch(() => null);
