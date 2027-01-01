@@ -1,13 +1,15 @@
 """The controller app stopping in the middle of a refill: an update, a Rebuild, a restart by hand.
 
-The Supervisor builds an update while the old app runs, then stops it (10 s to finish) and starts the
+The Supervisor builds an update while the old app runs, then stops it (30 s to finish) and starts the
 new one, so the app is away for seconds; a Rebuild stops it first and builds after. As it stops, the
 controller switches off what the refill has on, as it always did, but pauses the refill instead of
 ending it. A new start within APP_RESUME_S carries it on as after a Home Assistant restart (its fill
 and its step run on for as long as their switches were off; a dose cut short stops it cleanly); one
 later finds it stopped, and says so. Before this, stopping the app ended a refill part-way, the tank
 part-filled or part-dosed for a person to sort out."""
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import controller
 from test_nutrient_batch import (  # noqa: F401 - clock is the autouse fake clock
@@ -152,3 +154,13 @@ def test_a_refill_an_older_app_stopped_is_still_said_once():
     _tick(c, room)
     (note,) = _alerts(fake, "CS-701")
     assert "the controller app was stopped" in note["message"] and room.batch["interrupted"] is None
+
+
+def test_the_app_has_the_time_that_closing_a_shot_takes():
+    """Asked to stop, it switches the valve and the pump off, reads them back for as long as a slow plug
+    may take, and only then counts the water and saves. The base image kills it 3 s after asking, unless
+    it is told that the controller comes first (scripts/try_app_image.py tries it)."""
+    app = Path(controller.__file__).resolve().parents[1]
+    assert re.search(r"^ENV S6_CMD_RECEIVE_SIGNALS=1\b", (app / "Dockerfile").read_text(encoding="utf-8"), re.M)
+    killed = int(re.search(r"^timeout: (\d+)$", (app / "config.yaml").read_text(encoding="utf-8"), re.M)[1])
+    assert 2 * (1 + controller.CONFIRM_TIMEOUT_S) < killed

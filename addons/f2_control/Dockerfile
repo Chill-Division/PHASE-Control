@@ -4,6 +4,12 @@
 ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
 FROM ${BUILD_FROM}
 
+# Asked to stop, the controller closes the shot it has open, reads its switches back, counts the water
+# and saves. The base image kills everything 3 seconds after asking, which can be less than that takes.
+# With these the controller is asked first, and the rest of the container goes, in half a second, once
+# it has finished. `timeout` in config.yaml is how long the Supervisor waits for all of it.
+ENV S6_CMD_RECEIVE_SIGNALS=1 S6_KILL_GRACETIME=500
+
 # nginx serves the bundled crop-steering dashboards on the ingress port (8420);
 # tzdata lets the container honour the Supervisor-injected TZ so the photoperiod /
 # dryback / daily-reset windows run on real local time, not UTC.

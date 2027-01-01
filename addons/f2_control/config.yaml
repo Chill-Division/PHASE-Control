@@ -14,6 +14,7 @@ arch:
   - aarch64
 init: false
 boot: auto
+timeout: 30
 startup: application
 homeassistant: "2026.5.0"
 homeassistant_api: true
