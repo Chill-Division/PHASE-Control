@@ -18,6 +18,7 @@ one process (one shot fires at a time) and the notify service.
 Talks to HA through the Supervisor proxy (http://supervisor/core/api) with the
 auto-injected SUPERVISOR_TOKEN. Safe-offs the hardware on exit.
 """
+import contextlib
 import dataclasses
 import json
 import math
@@ -1980,7 +1981,14 @@ class Controller:
             "range_alerts": s.get("range_alerts"),
         }
 
-    def _save_state(self):
+    def _save_state(self, to_disk=False):
+        """Save every room's state to state.json. With `to_disk`, return only once the disk has it.
+
+        Home Assistant OS holds what is written for up to 30 seconds (its data partition is mounted
+        commit=30), so a power cut in that time takes a save with it. Three saves wait for the disk:
+        what a shot is about to open, what a refill is, and a hardware hold. Nothing in the room runs on
+        a timer at any of them. No other save may wait: a disk busy with a backup can take seconds, and
+        a valve or a doser would stay open for them."""
         # Preserve undiscovered rooms and unknown metadata/zones. A descriptor going
         # missing must never delete counters or erase a latched shared-hardware hold.
         out = dict(getattr(self, "_saved_room_blocks", {}))
@@ -2022,12 +2030,28 @@ class Controller:
             tmp = self._state_path + ".tmp"
             with open(tmp, "w") as fh:
                 json.dump(out, fh)
+                if to_disk:
+                    fh.flush()
+                    os.fsync(fh.fileno())
             os.replace(tmp, self._state_path)
+            if to_disk:
+                self._folder_to_disk(os.path.dirname(self._state_path) or ".")
             self._saved_room_blocks = out
             return True
         except OSError as e:
             log("state save failed", e)
             return False
+
+    @staticmethod
+    def _folder_to_disk(path):
+        """The new name of a file just replaced, which its folder holds. The save itself is good either
+        way, so a system that can't do this to a folder is no failed save."""
+        with contextlib.suppress(OSError):
+            folder = os.open(path, os.O_RDONLY)
+            try:
+                os.fsync(folder)
+            finally:
+                os.close(folder)
 
     # ---------- HA read helpers ----------
     def _num(self, entity, default):
@@ -3938,20 +3962,25 @@ class Controller:
                 "dosers": {str(n): entity for n, entity in res["dosers"].items()},
             },
         )
-        on_at = datetime.now()
-        # The fill runs in two halves: the fresh water alone, then the pump and the recirculation line
-        # with it once the level shows it is filling, and the doses go in during that half (_batch_step).
-        batch.update(
-            start_pct=(getattr(room, "_res", None) or {}).get("pct"),
-            fill_end=(on_at + timedelta(seconds=plan["fill_s"])).isoformat(),
-            until=(on_at + timedelta(seconds=plan["fill_s"] / 2.0)).isoformat(),
-        )
-        self._save_state()  # before anything opens: a crash from here on stops it at the next start
+        batch.update(start_pct=(getattr(room, "_res", None) or {}).get("pct"), **self._fill_times(plan))
+        # before anything opens: a crash from here on stops it at the next start
+        self._save_state(to_disk=True)
+        batch.update(self._fill_times(plan))  # timed from here, as the disk can take a moment
         if not self._batch_switch(res["fresh"], "on"):
             return self._batch_stop(room, now, f"the fresh water ({res['fresh']}) did not switch on")
         self._batch_note(
             room, now, f"reservoir refill started, {plan.get('stage')} ({why}): fresh water for {plan['fill_s']:g} s"
         )
+
+    @staticmethod
+    def _fill_times(plan):
+        """The fill runs in two halves: the fresh water alone, then the pump and the recirculation line
+        with it once the level shows it is filling, and the doses go in during that half (_batch_step)."""
+        on_at = datetime.now()
+        return {
+            "fill_end": (on_at + timedelta(seconds=plan["fill_s"])).isoformat(),
+            "until": (on_at + timedelta(seconds=plan["fill_s"] / 2.0)).isoformat(),
+        }
 
     def _batch_switch(self, entity, want):
         ha_call("switch", "turn_on" if want == "on" else "turn_off", entity_id=entity)
@@ -5691,7 +5720,7 @@ class Controller:
             "entities": sorted(self._hardware_entities(room)),
             "switches": list(switches or []),
         }
-        saved = self._save_state()
+        saved = self._save_state(to_disk=True)
         self._alert_hardware_fault(room, saved)
 
     def _latch_unless_away(self, room, where, failures):
@@ -6140,7 +6169,7 @@ class Controller:
             "zone": zone, "valve": valve, "mainline": mainline, "pump": pump,
             "started": datetime.now(timezone.utc).isoformat(),
         }
-        self._save_state()
+        self._save_state(to_disk=True)
         shutdown_checked = False
         valve_started = None
         counted = False

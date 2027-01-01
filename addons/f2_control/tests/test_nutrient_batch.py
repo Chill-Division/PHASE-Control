@@ -184,6 +184,36 @@ def test_a_pressed_button_fills_starts_the_pump_half_way_doses_while_it_fills_an
     assert all(fake.states[e][0] == "off" for e in (FRESH, RECIRC, PUMP, *DOSER.values()))
 
 
+def test_a_refill_is_on_the_disk_before_it_starts_and_a_slow_disk_takes_nothing_off_its_fill(monkeypatch):
+    """Only its start waits for the disk: a doser switched off late, while a backup keeps the disk busy,
+    doses too much."""
+    c, fake, room = _room(plan=ROOMY)
+    _tick(c, room)
+    seen = []
+    real = controller.ha_call
+
+    def fsync(fd):
+        seen.append(("disk", "", _Clock.now()))
+        _later(4)  # a busy disk
+
+    def call(domain, service, **data):
+        if domain == "switch":
+            seen.append((service, data["entity_id"], _Clock.now()))
+        return real(domain, service, **data)
+
+    monkeypatch.setattr(controller.os, "fsync", fsync)
+    monkeypatch.setattr(controller, "ha_call", call)
+    _press(c, fake, room)
+    _level(fake, 88.0)
+    _to_end(c, fake, room)
+    assert room.batch["last"]["result"] == "done"
+    what = [event for event, _, _ in seen]
+    assert what[:3] == ["disk", "disk", "turn_on"] and "disk" not in what[2:]
+    at = {(event, entity): when for event, entity, when in seen}
+    filled = at["turn_off", FRESH] - at["turn_on", FRESH]
+    assert filled.total_seconds() == pytest.approx(ROOMY["fill_s"], abs=3)
+
+
 def test_each_step_lasts_what_the_plan_says_and_it_is_all_done_when_the_fill_ends():
     c, fake, room = _room(plan=ROOMY)
     _tick(c, room)

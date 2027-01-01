@@ -6,6 +6,7 @@ hand-watered with the valves and main line open, so nothing is ever switched off
 suspicion. Also: alerts are only quiet once Home Assistant has them, a late OFF report during an error
 cleanup is not a stuck pump, and stopping the app mid-shot still counts the water given."""
 import json
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -110,6 +111,83 @@ def test_a_shot_is_written_down_before_anything_opens_and_cleared_once_closed(ri
     assert (record["zone"], record["valve"], record["mainline"], record["pump"]) == (1, "switch.v1", "switch.m", "switch.p")
     assert controller._aware(record["started"]) is not None
     assert c.rooms[0].shot_inflight is None and "_shot_inflight" not in saved(c)["default"]
+
+
+def events(c, fake, monkeypatch):
+    """In order: each save forced to the disk, with whether it holds a shot, and each switch."""
+    seen = []
+    real = controller.ha_call
+
+    def fsync(fd):
+        path = os.readlink(f"/proc/self/fd/{fd}")
+        if os.path.isdir(path):
+            return seen.append("folder on disk")
+        with open(path) as fh:
+            seen.append(("on disk", "_shot_inflight" in json.load(fh)["default"]))
+
+    def call(domain, service, **data):
+        if domain == "switch":
+            seen.append((service, data["entity_id"]))
+        return real(domain, service, **data)
+
+    monkeypatch.setattr(controller.os, "fsync", fsync)
+    monkeypatch.setattr(controller, "ha_call", call)
+    return seen
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="names a file by its descriptor")
+def test_what_a_shot_opens_is_on_the_disk_before_it_opens_and_nothing_waits_for_the_disk_after(rig, monkeypatch):
+    """Home Assistant OS holds a save for up to 30 seconds, so a power cut early in a shot lost the
+    record. Waiting for the disk while the valve is open would water for as long as the disk takes."""
+    c, fake, _ = rig
+    seen = events(c, fake, monkeypatch)
+    c._execute_shot(c.rooms[0], 1, 6, 5)
+    assert seen == [
+        ("on disk", True),
+        "folder on disk",  # where the file's new name is
+        ("turn_on", "switch.p"),
+        ("turn_on", "switch.m"),
+        ("turn_on", "switch.v1"),
+        ("turn_off", "switch.v1"),
+        ("turn_off", "switch.m"),
+        ("turn_off", "switch.p"),
+    ]
+
+
+def test_a_hardware_hold_is_on_the_disk_at_once_and_an_ordinary_save_waits_for_nothing(rig, monkeypatch):
+    c, _, _ = rig
+    forced = []
+    monkeypatch.setattr(controller.os, "fsync", forced.append)
+    c._save_state()
+    assert not forced
+    c._latch_hardware_fault(c.rooms[0], "zone 1 shot end")
+    assert forced and saved(c)["default"]["_hardware_fault"]["reason"] == "zone 1 shot end"
+
+
+def test_a_disk_that_refuses_a_save_leaves_the_last_one_as_it_was(rig, monkeypatch):
+    c, _, _ = rig
+    c.rooms[0].state[1]["daily_vol"] = 4
+    assert c._save_state(to_disk=True) is True
+    c.rooms[0].state[1]["daily_vol"] = 9
+
+    def refuse(fd):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(controller.os, "fsync", refuse)
+    assert c._save_state(to_disk=True) is False
+    assert saved(c)["default"]["1"]["daily_vol"] == 4
+
+
+def test_a_folder_that_cannot_be_put_on_the_disk_is_no_failed_save(rig, monkeypatch):
+    c, _, _ = rig
+    c.rooms[0].state[1]["daily_vol"] = 4
+
+    def refuse(path, flags):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(controller.os, "open", refuse)
+    assert c._save_state(to_disk=True) is True
+    assert saved(c)["default"]["1"]["daily_vol"] == 4
 
 
 def test_a_close_that_is_not_confirmed_keeps_the_record(rig, monkeypatch):
