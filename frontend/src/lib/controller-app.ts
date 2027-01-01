@@ -10,9 +10,13 @@ export const CONTROLLER_APP =
  * entity for the Supervisor and for each app installed, so the two are told apart from a controller
  * that has only just started, whose heartbeat is missing too. The app is looked for by its name, by
  * its icon's address, which carries its slug whichever repository it came from, and by its entity's
- * id, which is all there is of it while Home Assistant is starting. */
+ * id, which is all there is of it while Home Assistant is starting. Home Assistant lists an app up to
+ * five minutes after it is installed, so a controller that any room has heard from is there. */
 export function controllerAppMissing(states: States): boolean {
-  const updates = Object.values(states).filter((entity) => entity.entity_id.startsWith("update."));
+  const entities = Object.values(states);
+  if (entities.some(({ entity_id }) => /^sensor\.crop_steering_.*ai_heartbeat$/.test(entity_id)))
+    return false;
+  const updates = entities.filter(({ entity_id }) => entity_id.startsWith("update."));
   return (
     updates.some((entity) => entity.attributes.title === "Home Assistant Supervisor") &&
     !updates.some(

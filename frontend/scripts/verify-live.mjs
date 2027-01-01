@@ -310,9 +310,9 @@ try {
       await inside.goto(`${base}/dashboard.html?guest&room=room:f1_`, { waitUntil: "networkidle" });
       await visible(band.getByText(/An administrator of this Home Assistant can install it/));
       assert.equal(await install.count(), 0);
-      // Installed and running: the room as ever, and now the tour
+      // Installed and running: the room as ever, and now the tour, though Home Assistant takes a few
+      // minutes more to list the app
       for (const entity of kept) states[entity.entity_id] = entity;
-      put("update.phase_controller_update", "off", { title: "PHASE Controller" });
       await inside.goto(`${base}/dashboard.html?room=room:f1_`, { waitUntil: "networkidle" });
       await visible(tour);
       assert.equal(await install.count(), 0);
@@ -323,7 +323,6 @@ try {
       whatsNew = null;
       for (const entity of kept) states[entity.entity_id] = entity;
       delete states["update.home_assistant_supervisor_update"];
-      delete states["update.phase_controller_update"];
     }
   });
   await check("opening, nothing is said of a room before Home Assistant has answered", async () => {
