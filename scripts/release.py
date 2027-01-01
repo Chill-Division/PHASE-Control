@@ -9,7 +9,8 @@ It releases `main` as it is, once the Validate workflow has passed on it. It dat
 Unreleased sections of CHANGELOG.md, the controller's CHANGELOG.md and WHATS_NEW.md as this version,
 sets the version in manifest.json, const.py, the controller's config.yaml and the README badge,
 checks the result with the version and notes tests, commits it as "release: <version>", tags it
-v<version>, pushes both and publishes the GitHub release, its notes taken from the changelog.
+v<version>, pushes both and publishes the GitHub release, its notes taken from the changelog, with the
+zip the Marketplace installs the integration from.
 
 Numbers only go up. `--start-again` releases a lower one instead, as 1.0.0 followed 2.37.1: never a
 number the changelog already has. What's new then keeps only the releases numbered up to it, since
@@ -47,6 +48,8 @@ BRANCH = "main"
 WORKFLOW = "ci-validate.yml"
 FIXES = "Bug fixes and improvements."
 
+INTEGRATION = "custom_components/crop_steering"
+HACS = "hacs.json"
 MANIFEST = "custom_components/crop_steering/manifest.json"
 CONST = "custom_components/crop_steering/const.py"
 ADDON_CONFIG = "addons/f2_control/config.yaml"
@@ -269,23 +272,50 @@ def require_ci(slug: str, sha: str) -> None:
         raise Refused(f"{verdict}. Release once it has passed.")
 
 
-def publish_release(slug: str, version: str, changelog: str) -> str:
-    body = release_notes.notes(changelog, version, f"https://github.com/{slug}")
-    payload = {
-        "tag_name": f"v{version}",
-        "name": version,
-        "body": body,
-        "make_latest": "true",
-    }
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
-        json.dump(payload, handle)
-    try:
-        created = run(
-            "gh", "api", "-X", "POST", f"repos/{slug}/releases", "--input", handle.name
-        )
-    finally:
-        os.unlink(handle.name)
-    return json.loads(created)["html_url"]
+def integration_zip(tag: str, folder: Path) -> Path:
+    """The integration at `tag`, as the Marketplace installs it: the file hacs.json names, with the
+    integration's files at its top, because it is unpacked into the integration's own folder. They come
+    from the tagged commit, whatever the working tree or this machine's line endings are."""
+    name = json.loads(run("git", "show", f"{tag}:{HACS}")).get("filename")
+    if not name:
+        raise Refused(f"{HACS} names no file for the Marketplace to install")
+    package = folder / name
+    run(
+        "git",
+        "-c",
+        "core.autocrlf=false",
+        "archive",
+        "--format=zip",
+        f"--output={package}",
+        f"{tag}:{INTEGRATION}",
+    )
+    return package
+
+
+def publish_release(slug: str, version: str, changelog: str, package: Path) -> str:
+    """Publish the release of a pushed tag, and return its address. gh keeps the release a draft until
+    its zip is uploaded, and deletes the draft if that fails: the Marketplace installs from the zip,
+    so a release without it would be offered to every box and install on none."""
+    notes = package.with_name("notes.md")
+    notes.write_text(
+        release_notes.notes(changelog, version, f"https://github.com/{slug}"),
+        encoding="utf-8",
+    )
+    return run(
+        "gh",
+        "release",
+        "create",
+        f"v{version}",
+        str(package),
+        "--repo",
+        slug,
+        "--title",
+        version,
+        "--notes-file",
+        str(notes),
+        "--latest",
+        "--verify-tag",
+    )
 
 
 def release_exists(slug: str, tag: str) -> bool:
@@ -343,9 +373,10 @@ def release_here(version: str, dry_run: bool, start_again: bool = False) -> None
         if dry_run:
             print(f"Would publish the release for the already pushed {tag} on {slug}")
             return
-        print(
-            f"Released {version} on {slug}: {publish_release(slug, version, changelog)}"
-        )
+        with tempfile.TemporaryDirectory() as folder:
+            package = integration_zip(tag, Path(folder))
+            url = publish_release(slug, version, changelog, package)
+        print(f"Released {version} on {slug}: {url}")
         return
     if run("git", "rev-parse", "--abbrev-ref", "HEAD") != BRANCH:
         raise Refused(f"check out {BRANCH} first")
@@ -390,20 +421,23 @@ def release_here(version: str, dry_run: bool, start_again: bool = False) -> None
             write_files(files)
             run("git", "reset", "--quiet", "--", *FILES)
     run("git", "tag", "-a", tag, "-m", version)
-    try:
-        run(
-            "git",
-            "push",
-            "--atomic",
-            "origin",
-            f"HEAD:refs/heads/{BRANCH}",
-            f"refs/tags/{tag}",
-        )
-    except Refused:  # nothing reached origin: take back the local commit and tag too
-        run("git", "tag", "-d", tag)
-        run("git", "reset", "--quiet", "--hard", sha)
-        raise
-    url = publish_release(slug, version, after[CHANGELOG])
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            # Built before the push: a version that can't be packed never reaches origin
+            package = integration_zip(tag, Path(folder))
+            run(
+                "git",
+                "push",
+                "--atomic",
+                "origin",
+                f"HEAD:refs/heads/{BRANCH}",
+                f"refs/tags/{tag}",
+            )
+        except Refused:  # nothing reached origin: take back the local commit and tag too
+            run("git", "tag", "-d", tag)
+            run("git", "reset", "--quiet", "--hard", sha)
+            raise
+        url = publish_release(slug, version, after[CHANGELOG], package)
     print(f"Released {version} on {slug}: {url}")
     print("Every box that tracks this repository is offered it now.")
     if start_again:

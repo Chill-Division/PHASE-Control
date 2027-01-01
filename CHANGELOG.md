@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PHASE Control now opens at `/phase-control` in Home Assistant. Your bookmarks, cards and
   notifications with the old address, `/crop-steering`, still open it. If you had moved or hidden
   PHASE Control in the sidebar, you'll need to do that once more.
+- Updates are a 0.8 MB download instead of 5.2 MB. The number of downloads the Marketplace shows now
+  counts installs and updates, starting again with each release.
 
 ### 🔧 Technical notes
 
@@ -25,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one titled PHASE Control, keeps it. Ours then stays at `/crop-steering`, in the sidebar.
   `setup_panel.address` gives phone notifications the address in use, and `dashboardAddress` the
   Needs you card's link.
+- Releases: `hacs.json` has `zip_release`, so the Marketplace installs `crop_steering.zip` from the
+  release, not GitHub's archive of the repository. `scripts/release.py` packs it from the release
+  commit before anything is pushed, and `gh release create` keeps the release a draft until it is
+  uploaded. The Release packaging workflow, whose zip nothing installed from, is gone.
+- Releases: each version installs the way its own `hacs.json` says, so going back to 2.0.1 or older
+  works as before. `main` is no longer offered as a version (`hide_default_branch`), since a branch
+  has no zip.
 
 ## [2.0.1] - 2026-12-31
 
