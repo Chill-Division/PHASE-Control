@@ -273,6 +273,24 @@
       ]
     },
     {
+      "code": "CS-208",
+      "title": "A room stopped by an error",
+      "source": "notification",
+      "severity": "critical",
+      "urgent": true,
+      "meaning": "The controller app checks each room every minute, and three checks in a row of this one ended in an error it didn't expect. The notification ends with the error, and the app's log has all of it. The controller goes on trying every minute, and the notification goes by itself once a check works.",
+      "watering": "Nothing in this room can be relied on to be watered. Your other rooms carry on as normal. Until a check works, the dashboard also shows this room's controller as not reporting, and Repairs may show CS-602.",
+      "causes": [
+        "A fault in the controller app itself.",
+        "A setting or a sensor in this room holding something the controller can't work with."
+      ],
+      "fixes": [
+        "Restart the PHASE Controller app under Settings → Apps.",
+        "Update PHASE Control if an update is waiting under Settings → Updates.",
+        "If it comes back, water the room by hand and report it with the app's log, from Settings → Apps → PHASE Controller → Log."
+      ]
+    },
+    {
       "code": "CS-301",
       "title": "CRITICAL hardware fault, watering stopped",
       "source": "notification",

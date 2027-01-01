@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed issue where if Home Assistant loses power during an irrigation event, but the pump/valve
   remained on, some circumstances could lead to that shot not stopping when Home Assistant came
   back.
+- A fault in one room no longer stops the others from being watered, and a notification says which room
+  it is.
 
 ### 🔧 Technical notes
 
@@ -45,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Controller: what a shot or a refill is about to open, and a hardware hold, are on the disk before the
   controller goes on (`_save_state(to_disk=True)`). Home Assistant OS holds a save for up to 30 seconds,
   so a power cut early in a shot lost the shot's record. No other save waits for the disk.
+- Controller: an error nothing expects in one room's pass stays in that room (`_room_pass`). It used to
+  end the whole pass, so every room after that one was skipped, each minute, with one line in the log.
+  The log now has the traceback, and after three in a row CS-208 (urgent) names the room and the error.
+  No value Home Assistant stores is known to cause one.
+- Docs: CS-208 in `docs/error-codes.json` and `docs/ERROR_CODES.md` (the dashboard's Help, rebuilt).
 
 ## [2.0.1] - 2026-12-31
 

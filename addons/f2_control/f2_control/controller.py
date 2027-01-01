@@ -28,6 +28,7 @@ import signal
 import statistics
 import sys
 import time
+import traceback
 from datetime import date, datetime, timedelta, timezone
 
 import requests
@@ -406,7 +407,7 @@ PER_PLANT = "Per plant"
 # Urgent codes are those docs/error-codes.json marks "urgent", less CS-601 and CS-602, which the
 # integration sends because the app can't report its own stop. Every other code is routine.
 URGENT_CODES = frozenset({
-    "CS-201", "CS-202", "CS-203", "CS-204", "CS-207", "CS-301", "CS-308", "CS-704", "CS-708", "CS-709",
+    "CS-201", "CS-202", "CS-203", "CS-204", "CS-207", "CS-208", "CS-301", "CS-308", "CS-704", "CS-708", "CS-709",
     "CS-710", "CS-801", "CS-802",
 })
 # A problem reaches a phone once, tagged phase-<key> to match its notification's f2_<key>, and a later
@@ -426,6 +427,9 @@ PHONE_WAIT_MIN = 15
 # A problem not raised for this long is over, unless the controller can check its cause (_phone_cause).
 # Raised again after that, it is a new problem, and reaches a phone again.
 PHONE_QUIET_MIN = 120
+# An error no code here expects ends a room's pass. After this many in a row the room is said to be
+# stopped by it (CS-208). One alone is only logged, as the next pass, a minute later, is a fresh try.
+ROOM_ERROR_PASSES = 3
 # Rescue shots (CS-801) and safety shots after hours without water (CS-802), by decide()'s Reason.kind,
 # with the start of their notification's key. The first in a zone each grow day (lights-on to lights-on)
 # reaches a phone at once. Any more that day come together in one update, at most this often.
@@ -5148,6 +5152,8 @@ class Controller:
                 return False
             flow, substrate = self._zone_flow_lps(room, zone), self._substrate_l(room, zone)
             return not (math.isfinite(flow) and flow > 0 and math.isfinite(substrate) and substrate > 0)
+        if code == "CS-208":  # an error ending the room's every pass, until one works
+            return (getattr(room, "_errors", None) or 0) >= ROOM_ERROR_PASSES
         if code == "CS-301":  # the hardware hold, until it is cleared (_recover_hardware_faults)
             return bool(room.hardware_fault)
         if code == "CS-308":  # an interrupted shot's switch not reading OFF, until its record closes
@@ -6704,7 +6710,10 @@ class Controller:
                 self._batch_tick(room, now)
             except Exception as e:
                 log("batch error", room.slug, e)
-        self._recover_hardware_faults()
+        try:
+            self._recover_hardware_faults()
+        except Exception as e:
+            log("hardware hold check error", e)
         self._reconcile_inflight()
         self._defaulted_this_loop = set()
         if (
@@ -6722,17 +6731,69 @@ class Controller:
                 log("setup check error", e)
         all_pub = {}
         for room in self.rooms:
-            self._refresh_lights(room)
-            pub = self._loop_room(room, now)
-            self._publish_status(room, pub, now)
-            self._publish_cards(room, pub, now)
-            all_pub[room.slug] = pub
+            pub = self._room_pass(room, now)
+            if pub is not None:
+                all_pub[room.slug] = pub
         self._check_defaulted_setpoints()
         self._maybe_notify(all_pub, now)
         try:  # a phone that can't be reached never stops the loop
             self._phone_tick()
         except Exception as e:
             log("phone notification error", e)
+
+    def _room_pass(self, room, now):
+        """One room's part of a pass -> what it published, or None when an error ended it. The error
+        stays in its room (_room_error): out of the loop, it would take every room after it along, on
+        every pass, with only a line in the log."""
+        try:
+            self._refresh_lights(room)
+            pub = self._loop_room(room, now)
+            self._publish_status(room, pub, now)
+            self._publish_cards(room, pub, now)
+        except Exception as error:
+            self._room_error(room, error)
+            return None
+        errors = getattr(room, "_errors", None)
+        if errors != 0:  # None: this process's first, and CS-208 asks for a restart, so it may be up
+            if errors:
+                self._say(room, None, f"checked without an error again, after {errors} that ended in one")
+            room._errors, room._error_said = 0, None
+            key = f"room_error_{room.slug}"
+            self._alerted.pop(key, None)
+            self._alert_codes.pop(key, None)
+            ha_call("persistent_notification", "dismiss", notification_id=f"f2_{key}")
+            self._phone_clear(key, room)
+        return pub
+
+    def _room_error(self, room, error):
+        """An error ended the room's pass. It is logged, in full the first time, and after
+        ROOM_ERROR_PASSES in a row the room is said to be stopped (CS-208). What the room last reported
+        no longer holds, so nothing repeats it (_keep_alive): its heartbeat goes old, and the dashboard
+        shows the room as not reporting."""
+        room._errors = (getattr(room, "_errors", None) or 0) + 1
+        room._beat, room._statuses, room._status_at = None, {}, {}
+        said = f"{type(error).__name__}: {error}"
+        if getattr(room, "_error_said", None) == said:
+            self._say(room, None, f"room error: {said}")
+        else:
+            room._error_said = said
+            self._say(room, None, f"room error: {said}\n{traceback.format_exc().rstrip()}")
+        if room._errors < ROOM_ERROR_PASSES:
+            return
+        try:
+            self._alert(
+                f"room_error_{room.slug}",
+                "CS-208",
+                "stopped by an error, not watering",
+                f"The controller's last {room._errors} checks of this room each ended in an error it didn't "
+                "expect, so nothing here can be relied on to be watered. Your other rooms carry on as "
+                "normal. It tries again every minute, and this notification goes by itself once a check "
+                "works. Restart the PHASE Controller app under Settings → Apps. If this comes back, water "
+                f"by hand and report it with the app's log.\n\nError: {said}",
+                room=room,
+            )
+        except Exception as e:  # saying it must not do what it is about
+            log("room error not said", room.slug, e)
 
     def _ha_answers(self, now):
         """Whether Home Assistant answers and is running (ha_running). While it restarts or updates
