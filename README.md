@@ -1,6 +1,6 @@
 # PHASE Control for Home Assistant
 
-![Release](https://img.shields.io/badge/Release-2.0.1-blue)
+![Release](https://img.shields.io/badge/Release-2.1.0-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.5+-41BDF5)
 [![Marketplace](https://img.shields.io/badge/Marketplace-PHASE%20Control-7C4DFF)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Chill-Division&repository=PHASE-Control&category=integration)
 ![License](https://img.shields.io/badge/License-MIT-green)

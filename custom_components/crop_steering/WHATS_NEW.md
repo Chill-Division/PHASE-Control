@@ -21,7 +21,7 @@ people who build the system:
 `tests/test_whats_new.py` checks the shape and the plain words, and that the newest section is the
 version being released.
 
-## Unreleased
+## 2.1.0 - 2027-01-01
 
 - Shrunk download and install size, considerably.
 - Made friendly-URL phase-control work as well as crop-steering.

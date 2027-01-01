@@ -10,7 +10,9 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2027-01-01
+
+Integration and controller **2.1.0**.
 
 - Shrunk download and install size, considerably. An update is a 0.8 MB download instead of 5.2 MB,
   and takes 1.3 MB on your system instead of 2.2 MB. The controller app is a quarter smaller too,

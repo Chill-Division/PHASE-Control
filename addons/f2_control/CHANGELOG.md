@@ -1,4 +1,6 @@
-# Unreleased
+# 2.1.0
+
+Pair with integration 2.1.0.
 
 - Shrunk download and install size, considerably.
 - Made friendly-URL phase-control work as well as crop-steering.
