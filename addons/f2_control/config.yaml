@@ -51,3 +51,4 @@ schema:
   flow_lps: float
   loop_seconds: float
   rediscover_seconds: float
+  old_heartbeat_name: bool?

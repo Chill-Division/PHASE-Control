@@ -31,7 +31,7 @@ TIME_ZONE = "Pacific/Auckland"
 PUMP, VALVE = "switch.room_pump", "switch.room_valve"
 ENGINE = "switch.crop_steering_engine_enabled"
 TEST_SHOT = "button.crop_steering_zone_1_test_shot"
-HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
+HEARTBEAT = "sensor.crop_steering_controller_heartbeat"
 # How late a switch reports OFF. On live installs a pump's report is usually under a second, and 1.6 s
 # has been seen (Controller._confirm_switches).
 OFF_LATE_S = 1.6

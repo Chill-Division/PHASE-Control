@@ -272,7 +272,7 @@ def test_hardware_fault_is_visible_even_when_no_irrigation_is_due(rig, monkeypat
         fake.set_state(f"sensor.crop_steering_ec_zone_{zone}", "3")
     c.loop_once(datetime(2026, 9, 7, 12))
     assert fake.sets["sensor.crop_steering_app_status"][0] == "error"
-    assert fake.sets["sensor.crop_steering_ai_heartbeat"][1]["hardware_fault"]
+    assert fake.sets["sensor.crop_steering_controller_heartbeat"][1]["hardware_fault"]
 
 
 @pytest.mark.parametrize("bad_fault", [{}, None, "damaged"])
