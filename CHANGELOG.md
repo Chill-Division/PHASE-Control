@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notifications with the old address, `/crop-steering`, still open it. If you had moved or hidden
   PHASE Control in the sidebar, you'll need to do that once more.
 - Updates are a 0.8 MB download instead of 5.2 MB. The number of downloads the Marketplace shows now
-  counts installs and updates, starting again with each release.
+  goes up with installs and updates, starting again with each release.
 
 ### 🔧 Technical notes
 

@@ -35,8 +35,9 @@ What follows from that (checked against the source of the Supervisor and the Mar
   box keeps the version it had), so releases are made by `scripts/release.py` alone, never on
   GitHub's own page. Each version installs the way its own `hacs.json` says, so 2.0.1 and older still
   come from GitHub's archive of the whole repository, and going back to one works.
-- **GitHub counts every download of the zip**, and the Marketplace shows the newest release's count.
-  It counts installs and updates since that release, not boxes.
+- **The Marketplace shows GitHub's download count for the newest release's zip.** It goes up with
+  installs and updates since that release, but only roughly. GitHub adds a download about 11 minutes
+  later, and leaves some out (in a test, three of five had shown after half an hour).
 - **A box follows the branch it was installed from, for life.** A plain repository address means
   `main`. Never rename or delete `main`.
 - **The repository address is the controller's identity.** The same controller installed from
