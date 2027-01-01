@@ -6361,7 +6361,7 @@ class Controller:
         loop. Anything that cannot be closed and read back OFF stays recorded for the next start.
 
         A nutrient batch in progress is this process's own too: everything it switched on is switched
-        off, without waiting to read it back (Supervisor gives the app 10 s), and the batch pauses. An
+        off, without waiting to read it back (the app has 30 s to stop in), and the batch pauses. An
         app back within APP_RESUME_S (an update, a Rebuild) carries it on as after a Home Assistant
         restart (_batch_resume); one back later stops it, and says so (_batch_tick)."""
         for room in self.rooms:
@@ -6416,8 +6416,8 @@ class Controller:
         """The app is stopping (an update, a restart or by hand): each room's heartbeat says so, so the
         dashboard shows a stopped controller, and when, rather than a missing one. It keeps what the
         integration reads to find the engine switch, and leaves out strategy_snapshot_version, so no
-        grow plan is armed on a stopped controller. Last, and quickly: Supervisor kills the app 10 s
-        after asking it to stop, and closing a shot comes first."""
+        grow plan is armed on a stopped controller. Last, and quickly: the app is killed 30 s
+        after it is asked to stop (`timeout` in its config.yaml), and closing a shot comes first."""
         for room in self.rooms:
             ha_set(
                 f"sensor.crop_steering_{room.prefix}ai_heartbeat",

@@ -32,10 +32,9 @@ PUMP, VALVE = "switch.room_pump", "switch.room_valve"
 ENGINE = "switch.crop_steering_engine_enabled"
 TEST_SHOT = "button.crop_steering_zone_1_test_shot"
 HEARTBEAT = "sensor.crop_steering_ai_heartbeat"
-# How late a switch reports OFF.
-OFF_LATE_S = 0.5
-# What the Supervisor gives an app to stop in before it is killed, unless its config says otherwise.
-STOP_S = 10
+# How late a switch reports OFF. On live installs a pump's report is usually under a second, and 1.6 s
+# has been seen (Controller._confirm_switches).
+OFF_LATE_S = 1.6
 
 
 def now():
@@ -213,9 +212,9 @@ def main(image):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     data = Path(tempfile.mkdtemp(prefix="phase-data-"))
     (data / "options.json").write_text(json.dumps({"loop_seconds": 2, "enable_flag": ENGINE}))
-    version = re.search(
-        r'^version: "(.+)"$', (ROOT / "addons/f2_control/config.yaml").read_text("utf-8"), re.M
-    )[1]
+    config = (ROOT / "addons/f2_control/config.yaml").read_text("utf-8")
+    version = re.search(r'^version: "(.+)"$', config, re.M)[1]
+    stop_s = int(re.search(r"^timeout: (\d+)$", config, re.M)[1])  # then the Supervisor kills the app
     docker("rm", "-f", NAME, check=False)
     docker(
         *("run", "-d", "--name", NAME, "--add-host", "supervisor:host-gateway"),
@@ -238,14 +237,14 @@ def main(image):
 
         start_a_shot(house)
         started = time.monotonic()
-        docker("stop", "-t", str(STOP_S), NAME)
+        docker("stop", "-t", str(stop_s), NAME)
         took = time.monotonic() - started
         expect("stopped in the middle of a shot, it has switched the valve and the pump off", house.running(), [])
         expect("and has said that it stopped", house.state(HEARTBEAT), "stopped")
         saved = json.loads((data / "state.json").read_text())["default"]
         expect("and has counted the water", saved["1"]["daily_vol"] > 0)
         expect("with nothing left to close at the next start", "_shot_inflight" in saved, False)
-        expect(f"all in {took:.1f} s of its {STOP_S}", took < STOP_S)
+        expect(f"all in {took:.1f} s, and no longer than that takes", took < 8)
 
         house.set(HEARTBEAT, "unknown", {})
         docker("start", NAME)

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed issue where if Home Assistant loses power during an irrigation event, but the pump/valve
   remained on, some circumstances could lead to that shot not stopping when Home Assistant came
   back.
+- Updating or restarting the controller in the middle of a shot no longer loses count of its water.
 - A fault in one room no longer stops the others from being watered, and a notification says which room
   it is.
 
@@ -56,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was on Python 3.12 and Alpine 3.20, whose security fixes ended in April 2026. The base is named in the
   `Dockerfile`, as the Supervisor is dropping `build.yaml`.
 - CI: the app's image is built, tested and tried on amd64 and aarch64 (`scripts/try_app_image.py`).
+- App: asked to stop, the controller has up to 30 seconds to finish, not 3 (`S6_CMD_RECEIVE_SIGNALS` in
+  the `Dockerfile`, and `timeout` in `config.yaml`). In the middle of a shot, a room with a pump and a
+  slow plug was killed once both were switched off and before the shot was counted, so the zone was
+  given it again.
 
 ## [2.0.1] - 2026-12-31
 
