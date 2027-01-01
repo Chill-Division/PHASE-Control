@@ -66,6 +66,9 @@ RANGE_SETTINGS = (*_PARAM_BOUNDS, "p1_min_shots")
 BASE = os.environ.get("HA_URL", "http://supervisor/core/api")
 TOKEN = os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HA_TOKEN", "")
 HDR = {"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}
+# The Supervisor itself, which proxies Home Assistant's API at BASE. None when BASE is a Home Assistant
+# directly, as on a development machine.
+SUPERVISOR = BASE.removesuffix("/core/api") if BASE.endswith("/core/api") else None
 _S = requests.Session()
 
 
@@ -7774,6 +7777,30 @@ class Controller:
         else:
             log(f"timezone: matches Home Assistant ({ha_tz})")
 
+    def _watchdog_on(self):
+        """Switch on this app's own Watchdog, once. With it the Supervisor starts the app again when it
+        crashes, and the next start switches off what an interrupted shot left on. It is off on a new
+        install, and a controller that crashed then stayed down until somebody noticed.
+
+        Once: a mark beside state.json says it has been seen to, so a Watchdog somebody switches off
+        later stays off. Every app may read and set its own page with the token it has."""
+        mark = os.path.join(os.path.dirname(self._state_path), "watchdog_seen_to")
+        if SUPERVISOR is None or not TOKEN or os.path.exists(mark):
+            return
+        try:
+            r = _S.get(f"{SUPERVISOR}/addons/self/info", headers=HDR, timeout=8)
+            r.raise_for_status()
+            if not r.json()["data"]["watchdog"]:
+                r = _S.post(f"{SUPERVISOR}/addons/self/options", headers=HDR, json={"watchdog": True}, timeout=8)
+                r.raise_for_status()
+                log("this app's Watchdog is now on: Home Assistant starts it again if it ever crashes. "
+                    "Switched off under Settings → Apps → PHASE Controller, it stays off")
+            with open(mark, "w"):
+                pass
+        except Exception as e:  # the next start tries again
+            log("this app's Watchdog could not be checked, so see that it is on under Settings → Apps → "
+                f"PHASE Controller: {e}")
+
     def run(self):
         log(
             f"PHASE Controller {CONTROLLER_VERSION} starting | rooms",
@@ -7784,6 +7811,7 @@ class Controller:
         )
         log("token present:", bool(TOKEN), "| base:", BASE)
         self._log_timezone()
+        self._watchdog_on()
         while True:
             try:
                 self.loop_once(datetime.now())

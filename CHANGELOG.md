@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remained on, some circumstances could lead to that shot not stopping when Home Assistant came
   back.
 - Updating or restarting the controller in the middle of a shot no longer loses count of its water.
+- If the controller ever crashes, Home Assistant now starts it again. PHASE Controller switches its own
+  Watchdog on, once, so one you switch off afterwards stays off.
 - A fault in one room no longer stops the others from being watered, and a notification says which room
   it is.
 
@@ -61,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `Dockerfile`, and `timeout` in `config.yaml`). In the middle of a shot, a room with a pump and a
   slow plug was killed once both were switched off and before the shot was counted, so the zone was
   given it again.
+- Controller: at its first start it reads its own page from the Supervisor (`/addons/self/info`) and
+  switches `watchdog` on if it is off (`_watchdog_on`). A mark in `/data` keeps it from ever doing so
+  again. Every app may do this with the token it has, so its permissions are unchanged.
 
 ## [2.0.1] - 2026-12-31
 

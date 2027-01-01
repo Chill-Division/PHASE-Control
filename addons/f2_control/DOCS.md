@@ -8,6 +8,8 @@ Follow the [installation guide](https://github.com/Chill-Division/PHASE-Control/
 
 Use **Settings → Rooms & hardware** for mapping and per-zone sizing. Keep engines off while commissioning. Fresh installations create engine controls; existing mapped enable flags are preserved. The legacy default-room helper may still be input_boolean.f2_control_enabled. The room descriptor/heartbeat identifies the actual flag; do not create a second one blindly.
 
+The first time it starts, the app switches on its own **Watchdog**, so Home Assistant starts it again if it ever crashes. Whatever an interrupted shot had open is then switched off. If you switch the Watchdog off on the app's page, it stays off.
+
 ## Strategies and operation
 
 **Strategy → Schedule** supports per-zone day/week schedules and explicit vegetative/generative profiles. Saving is draft-only. Arming makes a strategy eligible at the next local lights-on boundary. It does not enable the engine. Active strategies supply atomic versioned targets. Missing or expired required strategies hold their steering, including after restart; rescue and watchdog shots still water.
