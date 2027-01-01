@@ -46,6 +46,7 @@ class House:
 
     def __init__(self):
         self.lock = threading.RLock()
+        self.watchdog = False  # the app's own, on its page in the Supervisor
         self.states = {}
         for entity, state in {
             PUMP: "off",
@@ -136,6 +137,8 @@ class Answers(BaseHTTPRequestHandler):
             return self.send({"state": "RUNNING"})
         if path == "/config":
             return self.send({"time_zone": TIME_ZONE})
+        if path == "/addons/self/info":
+            return self.send({"result": "ok", "data": {"watchdog": self.house.watchdog}})
         if path == "/states":
             with self.house.lock:
                 return self.send(list(self.house.states.values()))
@@ -149,6 +152,8 @@ class Answers(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         if path.startswith("/states/"):
             self.house.set(path.removeprefix("/states/"), body["state"], body.get("attributes") or {})
+        elif path == "/addons/self/options":
+            self.house.watchdog = body["watchdog"]
         elif path.startswith("/services/switch/turn_"):
             self.house.switch(body["entity_id"], path.rsplit("_", 1)[1])
         self.send([])
@@ -229,6 +234,7 @@ def main(image):
         expect(f"it reports, {took:.1f} s after starting", True)
         expect("as the version in its config", beat["attributes"]["controller_version"], version)
         expect("on Home Assistant's time zone", "timezone: matches Home Assistant" in logs())
+        expect("with its own Watchdog switched on", house.watchdog)
         port = docker("port", NAME, "8420/tcp").rsplit(":", 1)[1]
         for page in ("index.html", "dashboard.html"):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/{page}", timeout=10) as answer:
@@ -247,8 +253,10 @@ def main(image):
         expect(f"all in {took:.1f} s, and no longer than that takes", took < 8)
 
         house.set(HEARTBEAT, "unknown", {})
+        house.watchdog = False  # as somebody who wants it off would
         docker("start", NAME)
         until("the controller reports again", lambda: reports(house))
+        expect("a Watchdog switched off since stays off", house.watchdog, False)
         start_a_shot(house)
         docker("kill", NAME)
         time.sleep(3)
