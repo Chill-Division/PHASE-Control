@@ -1,9 +1,10 @@
 # Unreleased
 
-- PHASE Control now opens at /phase-control in Home Assistant. Your bookmarks, cards and notifications with the old address still open it.
+- Shrunk download and install size, considerably.
+- Made friendly-URL phase-control work as well as crop-steering.
 - Fixed issue where if Home Assistant loses power during an irrigation event, but the pump/valve remained on, some circumstances could lead to that shot not stopping when Home Assistant came back.
-- Updating or restarting this app in the middle of a shot no longer loses count of its water.
 - If the controller ever crashes, Home Assistant now starts it again. This app switches its own Watchdog on, once, so one you switch off afterwards stays off.
+- Updating or restarting this app in the middle of a shot no longer loses count of its water.
 - A fault in one room no longer stops the others from being watered, and a notification says which room it is.
 - Less goes into Home Assistant's database, so it and your backups stay smaller.
 

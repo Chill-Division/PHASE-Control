@@ -12,19 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- PHASE Control now opens at `/phase-control` in Home Assistant. Your bookmarks, cards and
-  notifications with the old address, `/crop-steering`, still open it. If you had moved or hidden
-  PHASE Control in the sidebar, you'll need to do that once more.
-- Updates are a 0.8 MB download instead of 5.2 MB. The number of downloads the Marketplace shows now
-  goes up with installs and updates, starting again with each release.
+- Shrunk download and install size, considerably. An update is a 0.8 MB download instead of 5.2 MB,
+  and takes 1.3 MB on your system instead of 2.2 MB. The controller app is a quarter smaller too,
+  and the dashboard opens faster on a slow connection.
+- Made friendly-URL phase-control work as well as crop-steering. If you had moved or hidden PHASE
+  Control in the sidebar, you'll need to do that once more.
 - Fixed issue where if Home Assistant loses power during an irrigation event, but the pump/valve
   remained on, some circumstances could lead to that shot not stopping when Home Assistant came
   back.
+- If the controller ever crashes, Home Assistant now starts it again. PHASE Controller switches its
+  own Watchdog on, once, so one you switch off afterwards stays off.
 - Updating or restarting the controller in the middle of a shot no longer loses count of its water.
-- If the controller ever crashes, Home Assistant now starts it again. PHASE Controller switches its own
-  Watchdog on, once, so one you switch off afterwards stays off.
-- A fault in one room no longer stops the others from being watered, and a notification says which room
-  it is.
+- A fault in one room no longer stops the others from being watered, and a notification says which
+  room it is.
 - Less goes into Home Assistant's database, so it and your backups stay smaller.
 
 ### 🔧 Technical notes
@@ -37,9 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `setup_panel.address` gives phone notifications the address in use, and `dashboardAddress` the
   Needs you card's link.
 - Releases: `hacs.json` has `zip_release`, so the Marketplace installs `crop_steering.zip` from the
-  release, not GitHub's archive of the repository. `scripts/release.py` packs it from the release
-  commit before anything is pushed, and `gh release create` keeps the release a draft until it is
-  uploaded. The Release packaging workflow, whose zip nothing installed from, is gone.
+  release, not GitHub's archive of the repository. GitHub counts that one, so the number of
+  downloads the Marketplace shows now goes up with installs and updates, from nothing at each
+  release. `scripts/release.py` packs it from the release commit before anything is pushed, and `gh
+  release create` keeps the release a draft until it is uploaded. The Release packaging workflow,
+  whose zip nothing installed from, is gone.
 - Releases: each version installs the way its own `hacs.json` says, so going back to 2.0.1 or older
   works as before. `main` is no longer offered as a version (`hide_default_branch`), since a branch
   has no zip.

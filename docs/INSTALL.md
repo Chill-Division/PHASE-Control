@@ -72,9 +72,9 @@ If an update is missing from Settings → Apps, refresh the repository informati
 
 PHASE Control, called Crop Steering before 1.0.2 and PHASE Steering in 1.0.2, started at `JakeTheRabbit/HA-Irrigation-Strategy`, and its controller was also mirrored to `JakeTheRabbit/f2-control`. Supervisor names an app after the repository it came from, so the same controller from another repository is a separate app with its own data: `4cddaccb_f2_control` from this repository, `6db5faba_f2_control` from `JakeTheRabbit/HA-Irrigation-Strategy` and `4d457e60_f2_control` from the mirror.
 
-This repository was `Chill-Division/HA-Irrigation-Strategy` until October 2026, and then for a day `Chill-Division/PHASE-Steering`. A box that added it under one of those names has `f50c47e4_f2_control` or `f99c52b1_f2_control` and nothing to move: GitHub sends the old addresses on to the new one, so it keeps updating in HACS and in Settings → Apps. Leave that repository as it is. Removing it and adding the new address instead would install a second, empty copy of the app.
+This repository was `Chill-Division/HA-Irrigation-Strategy` until October 2026, and then for a day `Chill-Division/PHASE-Steering`. A system that added it under one of those names has `f50c47e4_f2_control` or `f99c52b1_f2_control` and nothing to move: GitHub sends the old addresses on to the new one, so it keeps updating in HACS and in Settings → Apps. Leave that repository as it is. Removing it and adding the new address instead would install a second, empty copy of the app.
 
-Until December 2026 the maintainer's rooms installed from `ChillingSilence/PHASE-Control`, which gets no more releases. Its controller is another repository's app too (`7a33d21c_f2_control`, or `47e929e1_f2_control` and `588b1ad9_f2_control` if it was added as `HA-Irrigation-Strategy` or `PHASE-Steering`), so a box installed from it moves here the same way.
+Until December 2026 the maintainer's rooms installed from `ChillingSilence/PHASE-Control`, which gets no more releases. Its controller is another repository's app too (`7a33d21c_f2_control`, or `47e929e1_f2_control` and `588b1ad9_f2_control` if it was added as `HA-Irrigation-Strategy` or `PHASE-Steering`), so a system installed from it moves here the same way.
 
 Moving from another repository is a one-time reinstall that carries the runtime state across:
 
