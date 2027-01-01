@@ -414,6 +414,11 @@ class CropSteeringStockSensor(SensorEntity):
 class CropSteeringSensor(SensorEntity):
     """PHASE Control sensor."""
 
+    # A zone's moisture and EC sensors carry what each probe reads and what each method makes of it,
+    # new with every reading. That is for looking at now, and nothing reads its past: recorded, it took
+    # up more of Home Assistant's database than the readings did.
+    _unrecorded_attributes = frozenset({"mapped", "method", "probes", "combined"})
+
     def __init__(
         self,
         entry: ConfigEntry,
@@ -948,6 +953,8 @@ class CropSteeringStrategyPlanSensor(SensorEntity):
 
     _attr_should_poll = False
     _attr_icon = "mdi:chart-timeline-variant"
+    # Every minute's publish moves these on, to say the plan still holds.
+    _unrecorded_attributes = frozenset({"updated_at", "valid_until"})
 
     def __init__(self, entry):
         self._entry = entry

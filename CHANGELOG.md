@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Watchdog on, once, so one you switch off afterwards stays off.
 - A fault in one room no longer stops the others from being watered, and a notification says which room
   it is.
+- Less goes into Home Assistant's database, so it and your backups stay smaller.
 
 ### 🔧 Technical notes
 
@@ -66,6 +67,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Controller: at its first start it reads its own page from the Supervisor (`/addons/self/info`) and
   switches `watchdog` on if it is off (`_watchdog_on`). A mark in `/data` keeps it from ever doing so
   again. Every app may do this with the token it has, so its permissions are unchanged.
+- Integration: what each probe reads (`probes`, `combined`, `method`, `mapped`) stays on the zones'
+  moisture and EC sensors but is no longer recorded, nor are the strategy plan's `updated_at` and
+  `valid_until`. Their states are, as before.
+- Controller: `zone_N_auto_setpoints`, `app_status` and `batch_status` are written when something in them
+  changes, not every minute for a newer `updated` (`ha_set_changed`). `updated` is now when they last
+  changed.
+- Controller: the activity feed lists a hold once, when it starts. Listed every minute, a dry zone in a
+  room on Watching only filled all of it within the hour.
 
 ## [2.0.1] - 2026-12-31
 

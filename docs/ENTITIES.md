@@ -185,7 +185,7 @@ lower of the peak target and full saturation.
 ### System (`sensor.crop_steering_*`)
 | Entity | Unit | What it reports |
 |---|---|---|
-| `activity_log` | - | The newest line of a rolling feed of shots, holds and phases moved by hand (`idle` before the first). Attribute `feed`: the newest 50 lines; `event_count`: how many are kept (up to 60). One feed covers every room, a named room's lines tagged with its slug. |
+| `activity_log` | - | The newest line of a rolling feed of shots, holds and phases moved by hand (`idle` before the first). A hold is listed once, when it starts. Attribute `feed`: the newest 50 lines; `event_count`: how many are kept (up to 60). One feed covers every room, a named room's lines tagged with its slug. |
 | `app_current_phase` | - | Published by the controller: each zone's phase (e.g. `Z1:P3, Z2:P3, Z3:P3`). |
 | `current_decision` | - | What the controller decided this cycle. |
 | `app_status` | - | The controller's state for the room: `safe_idle`, `irrigating` (a shot running), `error` (a hardware fault, or a room held fail-closed) or `room_off`. |
@@ -208,7 +208,7 @@ The controller also publishes `sensor.f2_control_vitals`: the time of its last v
 ### Per-zone (`sensor.crop_steering_zone_N_*`)
 | Entity | Unit | What it reports |
 |---|---|---|
-| `vwc_zone_N` | % | The zone's substrate moisture from its probes, combined as `zone_N_vwc_method` says (`zone_N_vwc` on older installs). Attributes: `probes` (each probe's reading), `combined` (what Average, Median, Lowest and Highest give now) and `method`. |
+| `vwc_zone_N` | % | The zone's substrate moisture from its probes, combined as `zone_N_vwc_method` says (`zone_N_vwc` on older installs). Attributes: `probes` (each probe's reading), `combined` (what Average, Median, Lowest and Highest give now) and `method`. They show what is read now, and Home Assistant keeps no history of them. |
 | `ec_zone_N` | mS/cm | The zone's pore-water EC from its probes, combined as `zone_N_ec_method` says (`zone_N_ec` on older installs), with the same attributes. |
 | `zone_N_phase` | - | The zone's current phase (P0-P3). |
 | `zone_N_auto_setpoints` | - | Published by the controller: `off` / `learning` / `tracking` / `frozen`. Attributes: `learned_peak`, `gain`, `day_rate`, `night_rate`, `p1_outcome` (`pending` / `reached` / `short` / `plateau` / `suspect`), `hold_days`, `frozen_reason`, `last_change`, `relearning` (true from a Relearn Peak press until a ramp gives the new peak), `managed` (the number entities it may rewrite), `dryback_note` (today's plan, when the P3 dryback target is out of reach: at the zone's uptake, or under the rescue level, which stops it), `p2_stop` (when today's plan stops maintenance shots for the dryback, `HH:MM`, after which the dashboard labels the maintenance trigger "Maintenance stopped"), `settles` (where the zone settles once a shot's water has drained, once two maintenance shots in a row that kept nothing near its peak have shown it is under the peak, else null. While Auto setpoints sets the maintenance trigger, the trigger stays one maintenance shot under it, until Relearn peak). |
