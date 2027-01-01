@@ -360,10 +360,10 @@ def test_the_zip_is_the_integrations_folder_as_committed(clone):
     assert _names(package) == {
         path.removeprefix(f"{release.INTEGRATION}/") for path in folder
     }
-    assert {"manifest.json", "__init__.py", "www/dashboard.html"} <= _names(package)
+    assert {"manifest.json", "__init__.py", "www/dashboard.html.gz"} <= _names(package)
     with zipfile.ZipFile(package) as built:
         assert built.read("manifest.json") == committed
-        for path in ("__init__.py", "www/dashboard.html", "brand/icon.png"):
+        for path in ("__init__.py", "www/dashboard.html.gz", "brand/icon.png"):
             assert (
                 built.read(path)
                 == (clone.path / release.INTEGRATION / path).read_bytes()

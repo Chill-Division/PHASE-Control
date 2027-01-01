@@ -1,5 +1,6 @@
 """Contracts for all shipped dashboard entry points and install metadata."""
 
+import gzip
 from pathlib import Path
 import re
 
@@ -20,8 +21,10 @@ def test_dashboard_is_accessible_self_contained_and_bundles_font_license():
 
 
 def test_all_install_paths_ship_identical_dashboard():
-    integration = ROOT / "custom_components/crop_steering/www/dashboard.html"
-    assert DASHBOARD.read_bytes() == integration.read_bytes()
+    """The app's nginx gzips what it sends. Home Assistant sends a file as it is, so the integration's
+    copy is the same page gzipped (dashboard_page.py)."""
+    integration = ROOT / "custom_components/crop_steering/www/dashboard.html.gz"
+    assert gzip.decompress(integration.read_bytes()) == DASHBOARD.read_bytes()
 
 
 def test_each_folder_holds_the_dashboard_and_the_page_that_opens_it_only():
@@ -32,10 +35,10 @@ def test_each_folder_holds_the_dashboard_and_the_page_that_opens_it_only():
     assert not (ROOT / "www").exists(), "the demo site's copy is gone"
     expected = {
         "addons/f2_control/www/public": {"dashboard.html", "index.html"},
-        "custom_components/crop_steering/www": {"dashboard.html"},
+        "custom_components/crop_steering/www": {"dashboard.html.gz"},
     }
     for relative, names in expected.items():
-        found = {page.name for page in (ROOT / relative).glob("*.html")}
+        found = {page.name for page in (ROOT / relative).glob("*.html*")}
         assert found == names, relative
     for relative in ("addons/f2_control/www/public/index.html",):
         source = (ROOT / relative).read_text(encoding="utf-8")
