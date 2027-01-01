@@ -1,3 +1,8 @@
+# Unreleased
+
+- The sensor that says the controller is running is now called `controller_heartbeat`. Its old name, `ai_heartbeat`, said AI, and nothing in PHASE Control is.
+- If you use the old name on your own dashboards or in your automations, it carries on working. Once you've moved over, switch off **Keep the heartbeat's old name** under Configuration to drop it.
+
 # 2.1.0
 
 Pair with integration 2.1.0.
