@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PHASE Control in the sidebar, you'll need to do that once more.
 - Updates are a 0.8 MB download instead of 5.2 MB. The number of downloads the Marketplace shows now
   goes up with installs and updates, starting again with each release.
+- Fixed issue where if Home Assistant loses power during an irrigation event, but the pump/valve
+  remained on, some circumstances could lead to that shot not stopping when Home Assistant came
+  back.
 
 ### 🔧 Technical notes
 
@@ -34,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Releases: each version installs the way its own `hacs.json` says, so going back to 2.0.1 or older
   works as before. `main` is no longer offered as a version (`hide_default_branch`), since a branch
   has no zip.
+- Controller: `with_plumbing` keeps a pump or main line that isn't mapped as None. The integration
+  publishes it as "", so a shot's record was saved with "" in it, and after a restart
+  `_inflight_record` took the record for a damaged one. A record already saved that way is read now.
+- Controller: `_line_in_use` no longer takes two rooms with no main line for one line. An interrupted
+  shot's pump was left on while a valve was open in the other room.
 
 ## [2.0.1] - 2026-12-31
 

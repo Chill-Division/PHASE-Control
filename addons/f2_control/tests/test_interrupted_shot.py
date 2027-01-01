@@ -142,6 +142,22 @@ def test_an_old_state_file_loads_and_a_damaged_record_is_ignored(rig):
         assert c.rooms[0].shot_inflight is None and c.rooms[0].state[1]["daily_vol"] == 4
 
 
+@pytest.mark.parametrize("missing", [("mainline",), ("pump",), ("mainline", "pump")])
+def test_a_record_saved_by_a_room_with_no_main_line_or_no_pump_is_kept(rig, missing):
+    """Up to 2.0.1 such a room saved "" for the switch it doesn't have, and the restarted controller
+    took the whole record for damaged."""
+    c, fake, _ = rig
+    saved = {**RECORD, **dict.fromkeys(missing, "")}
+    with open(c._state_path, "w") as fh:
+        json.dump({"default": {"_shot_inflight": saved}}, fh)
+    c._load_state()
+    assert c.rooms[0].shot_inflight == {**RECORD, **dict.fromkeys(missing)}
+    fake.set_state("switch.v1", "on", last_updated=at(3))
+    fake.calls.clear()
+    c._reconcile_inflight()
+    assert "switch.v1" in offs(fake) and c.rooms[0].shot_inflight is None
+
+
 # ---------------------------------------------------------------------------
 # Closing what the interrupted shot opened, and nothing else
 # ---------------------------------------------------------------------------

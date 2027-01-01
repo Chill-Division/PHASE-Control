@@ -681,7 +681,12 @@ def combine_readings(values, method="Average"):
 def with_plumbing(hw, descriptor):
     """Carry a declared layout, and a mapped reservoir, into a room's hardware map. A room that never
     declared one, or has no reservoir, keeps exactly the map it always had, so an install from before
-    either behaves (and fingerprints) as it did."""
+    either behaves (and fingerprints) as it did.
+
+    The integration publishes a pump or main line that isn't mapped as "". Here it is None, which is
+    what a shot's record (_inflight_record) and the rooms on one line (_line_in_use) go by."""
+    for key in ("pump", "mainline"):
+        hw[key] = hw.get(key) or None
     if (descriptor or {}).get("plumbing"):
         hw["plumbing"] = descriptor["plumbing"]
     reservoir = reservoir_map(descriptor)
@@ -5758,10 +5763,12 @@ class Controller:
 
     @staticmethod
     def _inflight_record(saved):
-        """A saved write-ahead shot record (see _execute_shot), or None when absent or unusable."""
+        """A saved write-ahead shot record (see _execute_shot), or None when absent or unusable. Up to
+        2.0.1 a room with no main line or no pump saved it as "", which counts as None here: refusing
+        the record left what its shot had opened ON after a crash or a power cut."""
         if not isinstance(saved, dict):
             return None
-        entities = {key: saved.get(key) for key in ("valve", "mainline", "pump")}
+        entities = {key: saved.get(key) or None for key in ("valve", "mainline", "pump")}
         if (
             type(saved.get("zone")) is not int
             or not isinstance(saved.get("started"), str)
