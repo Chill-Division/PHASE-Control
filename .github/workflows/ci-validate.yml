@@ -94,14 +94,13 @@ jobs:
       - name: Hassfest
         uses: home-assistant/actions/hassfest@master
 
-      - name: HACS Validation (integration)
+      - name: Marketplace validation (integration)
         uses: hacs/action@main
         with:
           category: integration
-          # Nothing is ignored: HACS lists a repository in its default store only when this passes
-          # without ignores (tests/test_hacs_ready.py keeps it that way). Brands pass on the
-          # integration's own images in custom_components/crop_steering/brand/, which HACS accepts
-          # since hacs/integration#5128 (February 2026).
+          # Nothing is ignored: the Marketplace's catalog lists a repository only while this passes
+          # without ignores (tests/test_marketplace_ready.py keeps it that way). Brands pass on the
+          # integration's own images in custom_components/crop_steering/brand/.
 
   addon-build:
     name: Controller app image (${{ matrix.arch }})

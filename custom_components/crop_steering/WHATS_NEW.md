@@ -259,5 +259,5 @@ version being released.
 ## 1.0.0 - 2026-10-05
 
 - This is version 1.0, the first release for everyone.
-- A new icon, a tank of water with a seedling in front of it: in the menu, in HACS and in Settings → Apps.
+- A new icon, a tank of water with a seedling in front of it: in the menu and in Settings → Apps.
 - Bug fixes and improvements.

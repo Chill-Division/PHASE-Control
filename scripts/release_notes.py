@@ -4,9 +4,9 @@
     python scripts/release_notes.py 2.25.0
 
 scripts/release.py publishes every release with these notes: the entry up to its technical notes
-(its opening paragraph and what changed, for anyone), with a link to the technical notes at that tag. HACS shows a
-release's notes in its update dialog, so this is what the people updating read. Links in the
-changelog are relative to the repository; on a release page they would break, so they are
+(its opening paragraph and what changed, for anyone), with a link to the technical notes at that tag.
+The Marketplace shows a release's notes in its update dialog, so this is what the people updating
+read. Links in the changelog are relative to the repository; on a release page they would break, so they are
 rewritten to point at the files at that tag.
 """
 
@@ -31,8 +31,8 @@ def entry(changelog: str, version: str) -> str:
 
 
 def unwrap(text: str) -> str:
-    """Join hard-wrapped lines back into their paragraph or bullet. A release page and HACS's
-    dialog may render every newline as a line break, and the changelog is wrapped at 100.
+    """Join hard-wrapped lines back into their paragraph or bullet. A release page and the
+    Marketplace's dialog may render every newline as a line break, and the changelog is wrapped at 100.
     """
     out: list[str] = []
     fenced = False

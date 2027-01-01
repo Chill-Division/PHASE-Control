@@ -1,7 +1,7 @@
 /** The integration's and the controller app's brand images: pictures of the dashboard's own mark
  * (the blue tile in the menu's top-left corner), drawn in its light theme's colours and font, so
  * all three always match. Home Assistant 2026.3+ serves `custom_components/crop_steering/brand/`
- * for the integration and HACS shows its icon; the Supervisor shows the app's icon.png and
+ * for the integration and the Marketplace shows its icon; the Supervisor shows the app's icon.png and
  * logo.png. There are no dark_ variants: Home Assistant falls back to these, and the blue tile and
  * wordmark read on a dark card as well as on a light one.
  *

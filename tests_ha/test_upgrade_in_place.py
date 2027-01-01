@@ -3,7 +3,7 @@
 "Never break a live install." Each file in tests_ha/fixtures/ is a room as an OLD version
 actually left it: its config entry, operator-tuned values in the restore cache, and (for the
 controller tests) the state file and setup fingerprint its controller had saved. The new code is
-started on top of it the way a HACS update + Supervisor update does - no wizard, no reconfigure.
+started on top of it the way a Marketplace update + Supervisor update does - no wizard, no reconfigure.
 
 What must hold: nothing the operator set moves, no entity changes id, and the controller carries
 straight on. To cover another kind of old install, add a snapshot rather than hand-building one.

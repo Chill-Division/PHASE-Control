@@ -70,4 +70,4 @@ node frontend/scripts/screenshots.mjs            # all of them
 node frontend/scripts/screenshots.mjs reservoir  # some of them, by name
 ```
 
-The script runs the built dashboard on its demo at one moment of one day, so the pictures come out the same whenever it is run. The README links these images at their address on `Chill-Division/PHASE-Control`, so HACS, which shows the README, shows them too.
+The script runs the built dashboard on its demo at one moment of one day, so the pictures come out the same whenever it is run. The README links these images at their address on `Chill-Division/PHASE-Control`, so the Marketplace, which shows the README, shows them too.

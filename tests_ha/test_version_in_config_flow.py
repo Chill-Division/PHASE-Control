@@ -1,9 +1,9 @@
 """The config flow says which version of the integration is RUNNING.
 
-First real install, 2026-09-21: HACS had 2.19.2 on disk, Home Assistant was still running code
+First real install, 2026-09-21: 2.19.2 was on disk, Home Assistant was still running code
 from before 2.18.0 because it had not been restarted, and nothing anywhere said so. Setup was run
 twice on the stale code, which let Home Assistant name every entity, and the evening went on
-finding out why the controller could not see them. HACS replaces the files; Home Assistant runs
+finding out why the controller could not see them. An update replaces the files; Home Assistant runs
 what it loaded when it started.
 
 So the first setup screen, the add-a-room screen and the Configure menu show the running version;
@@ -72,7 +72,7 @@ async def test_the_configure_menu_shows_it(hass):
 # ------------------------------------------------------------------ an update waiting for a restart
 @pytest.fixture
 def newer_on_disk(monkeypatch):
-    """HACS has downloaded 9.9.9; Home Assistant is still running what it started with."""
+    """The Marketplace has installed 9.9.9; Home Assistant is still running what it started with."""
     monkeypatch.setattr(config_flow, "_installed_version", lambda: "9.9.9")
 
 

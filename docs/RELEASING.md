@@ -24,7 +24,7 @@ that way, and both repositories' `main` were the same commit when that second st
 
 | Half | Delivered by | What offers an update |
 | --- | --- | --- |
-| Integration (`custom_components/`) | The Marketplace (HACS before Home Assistant 2026.11), from the zip attached to the release | A **GitHub release** on the repository the box added. |
+| Integration (`custom_components/`) | The Marketplace, from the zip attached to the release | A **GitHub release** on this repository. |
 | Controller (`addons/f2_control/`) | Supervisor's app store | A new `version:` in `addons/f2_control/config.yaml` on the branch the box tracks. `config.yaml` has no `image:`, so Supervisor builds the controller on the box from that branch. |
 
 What follows from that (checked against the source of the Supervisor and the Marketplace):
@@ -45,8 +45,8 @@ What follows from that (checked against the source of the Supervisor and the Mar
   learned peaks start again. Moving a box is a migration ([INSTALL.md](INSTALL.md)), not an edit.
 - **Both repositories were called `HA-Irrigation-Strategy` until October 2026**, then for a day
   `PHASE-Steering`, and are now `PHASE-Control`, with the app. GitHub sends the old addresses on to
-  the new ones, for git, HACS and the web, so a box added under an old one keeps it and keeps
-  updating. From this repository its controller is `f50c47e4_f2_control` under
+  the new ones, for git, the Marketplace and the web, so a box added under an old one keeps it and
+  keeps updating. From this repository its controller is `f50c47e4_f2_control` under
   `HA-Irrigation-Strategy`, `f99c52b1_f2_control` under `PHASE-Steering` and `4cddaccb_f2_control`
   under `PHASE-Control`. Never create a repository under an old name: it would take the address
   from every such box.
@@ -55,11 +55,10 @@ What follows from that (checked against the source of the Supervisor and the Mar
   the meantime (a fresh install, a Rebuild, or an update to the last release taken late) builds
   `main` as it is then, under the last released number. So merge close to releasing.
 
-How soon a box sees a new integration release depends on how it added this repository. Added from
-a link, as a custom repository, its Marketplace looks for releases every 48 hours, and only while
-a GitHub account is connected to it. Once the catalog (hacs/default) lists the repository, the
-catalog takes a release up within 4 hours and the Marketplace reads the catalog every 6 hours,
-with no GitHub account needed.
+How soon a box sees a new integration release: the Marketplace's catalog (`hacs/default`) lists this
+repository, takes a release up within 4 hours, and is read by each box's Marketplace every 6 hours.
+No GitHub account is needed. **Refresh information**, in the ⋮ menu of PHASE Control's page in the
+Marketplace, looks straight away.
 
 ## Writing the notes
 
@@ -102,8 +101,8 @@ it:
 5. publishes the GitHub release with the zip, its notes the changelog entry up to its technical
    notes, linking to those at the tag. It stays a draft until the zip is uploaded.
 
-Every box is then offered the pair: the Marketplace (or HACS) offers the integration and Supervisor
-the controller. Update your own rooms first, confirm the versions and a current controller
+Every box is then offered the pair: the Marketplace offers the integration and Supervisor the
+controller. Update your own rooms first, confirm the versions and a current controller
 heartbeat, and watch a grow-day. If the push went through but publishing the release did
 not (a network error, an expired login), run the same command again: it publishes the release for
 the tag and stops.
@@ -122,18 +121,19 @@ again from (Versions, below).
   (`release.py 1.0.0 --start-again`). The releases and tags numbered before it were deleted and
   both changelogs start at 1.0.0, so 2.x numbers can be used again. `--start-again` refuses a
   number that is not lower, or that the changelog already has. It leaves What's new with only the
-  releases numbered up to the new one, since the dashboard orders them by number. HACS offers a
-  box no number lower than the one it has, so a box on 2.37 gets 1.0.0 by Redownload in HACS; the
-  Supervisor offers the controller app at any new number.
+  releases numbered up to the new one, since the dashboard orders them by number. The
+  Marketplace offers a box no number lower than the one it has, so a box on 2.37 gets 1.0.0 with
+  **Install another version** there. The Supervisor offers the controller app at any new number.
 - Once, a number was released twice: 1.0.3 went out with only the repository's new links, was
   withdrawn the same day (its tags and GitHub releases deleted, `release: 1.0.3` reverted on
   `main`), and was released again with the PHASE Control name. A box that took the first 1.0.3 is
-  offered nothing for the second, as both say 1.0.3: Redownload in HACS and Rebuild the app get it.
+  offered nothing for the second, as both say 1.0.3: **Reinstall** in the Marketplace and **Rebuild**
+  on the app get it.
 
 ## Rolling back a room
 
-- **Integration:** HACS, the repository, *Redownload*, choose the previous version, restart Home
-  Assistant.
+- **Integration:** Settings → Marketplace → PHASE Control, then ⋮ → *Install another version*, choose
+  the previous one, restart Home Assistant.
 - **Controller:** restore the app's backup taken before the update. A backup of a locally built
   app holds its image beside `/data`, so the code and the state go back together; confirm yours
   does before you rely on it. Take one before every update.

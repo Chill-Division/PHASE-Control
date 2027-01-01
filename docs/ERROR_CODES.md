@@ -834,7 +834,7 @@ Assistant starts. **Off** sends nothing to a phone.
 **Likely causes**
 
 - An entity id was edited in Settings.
-- The room was created while Home Assistant was still running an older integration after a HACS update, before a restart.
+- The room was created while Home Assistant was still running an older integration after an update, before a restart.
 
 **Suggested fixes**
 

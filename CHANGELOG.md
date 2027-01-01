@@ -80,6 +80,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration: the dashboard's page is shipped gzipped, as `www/dashboard.html.gz` alone, and
   `dashboard_page.py` serves it. Home Assistant sends a file as it is, so a browser was sent 1.43 MB and
   is now sent 0.52 MB. What can't take gzip still gets the page, unpacked as it is asked for.
+- Docs: PHASE Control is in the Marketplace, so the install steps are a search there. The README's
+  buttons open its page in the Marketplace (`marketplace_repository`) and the controller app's page
+  (`supervisor_app`), where one tap adds the app's repository. `hacs.json` no longer names a minimum
+  version that nothing reads.
 
 ## [2.0.1] - 2026-12-31
 

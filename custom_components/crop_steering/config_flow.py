@@ -511,7 +511,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 def _installed_version() -> str | None:
-    """The version in manifest.json ON DISK, what the Marketplace or HACS last downloaded.
+    """The version in manifest.json ON DISK, what the Marketplace last installed.
     Blocking: call it in the executor. None when it cannot be read, which never stops anybody.
     """
     try:
