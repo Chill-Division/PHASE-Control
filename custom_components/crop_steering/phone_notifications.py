@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 
 from .const import DOMAIN
 from .room import room_prefix
-from .setup_panel import PANEL
+from .setup_panel import address
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,9 +70,8 @@ _NOTIFY = re.compile(r"^notify[./]([a-z0-9_]+)$")
 # Each phone signed in to the Home Assistant app has a notify service, mobile_app_ and the phone's
 # name. Only these read the tag, the group and the rest of `data`.
 MOBILE = "mobile_app_"
-# Groups PHASE Control's notifications together on the phone, and a tap opens the dashboard.
+# Groups PHASE Control's notifications together on the phone.
 GROUP = "phase-control"
-OPEN = f"/{PANEL}"
 CLEAR = "clear_notification"
 # A push's own button (`press`), which says PRESS_TITLE on the phone. When it is tapped, the Home
 # Assistant app sends NOTIFICATION_ACTION with the action the push gave it, which is PRESS followed by
@@ -348,7 +347,8 @@ class PhoneNotifications:
         and where a tap goes. An urgent alert arrives at once, and rings through silent mode when
         `critical` is on. The vitals summary alerts only when it first arrives. With `press`, the
         alert has a button that presses that one."""
-        data = {"tag": tag, "group": GROUP, "url": OPEN, "clickAction": OPEN}
+        opens = address(self.hass)  # a tap opens the dashboard
+        data = {"tag": tag, "group": GROUP, "url": opens, "clickAction": opens}
         if press:
             data["actions"] = [{"action": f"{PRESS}{press}", "title": PRESS_TITLE}]
         if urgent:

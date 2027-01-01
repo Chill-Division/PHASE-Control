@@ -85,7 +85,7 @@ async def test_an_ordinary_user_can_look_and_changes_nothing(hass):
     await _install(hass)
     staff = await _staff(hass)
     assert not staff.is_admin
-    assert hass.data[frontend.DATA_PANELS]["crop-steering"].require_admin is False  # still shown
+    assert hass.data[frontend.DATA_PANELS]["phase-control"].require_admin is False  # still shown
     # Every service the integration registers is one or the other: nothing new slips through.
     assert set(hass.services.async_services()[DOMAIN]) == (
         set(CHANGES) | set(READS) | set(NOTICES) | set(PUSHES)

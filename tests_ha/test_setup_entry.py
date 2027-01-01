@@ -11,11 +11,13 @@ from homeassistant.components import frontend
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.loader import async_get_integration
 
 from custom_components.crop_steering.plumbing import infer
 from test_real_flow import ZONES, _seed, _to_zones_step
 
-PANEL = "crop-steering"
+PANEL = "phase-control"
+OLD_PANEL = "crop-steering"  # its address up to 2.0.1
 
 
 async def _install(hass, hardware=None):
@@ -80,13 +82,13 @@ async def test_the_entry_registers_its_sidebar_panel_through_the_frontend(hass, 
     monkeypatch.setattr(frontend, "async_panel_exists", exists)
     entry = await _install(hass)
     assert entry.state is ConfigEntryState.LOADED
-    assert asked and set(asked) == {PANEL}
-    assert PANEL in hass.data[frontend.DATA_PANELS]
+    assert asked and set(asked) == {PANEL, OLD_PANEL}
     assert hass.http.async_register_static_paths.await_count == 1
     # A custom panel: Home Assistant draws no title bar above it, and its element (shipped in www/)
     # holds the dashboard.
     panel = hass.data[frontend.DATA_PANELS][PANEL]
     assert panel.component_name == "custom"
+    assert (panel.sidebar_title, panel.show_in_sidebar) == ("PHASE Control", True)
     custom = panel.config["_panel_custom"]
     assert (custom["name"], custom["embed_iframe"]) == ("crop-steering-panel", False)
     assert custom["module_url"].startswith("/crop_steering/panel.js?v=")
@@ -95,14 +97,42 @@ async def test_the_entry_registers_its_sidebar_panel_through_the_frontend(hass, 
     assert (www / "panel.js").is_file() and (www / "dashboard.html").is_file()
 
 
-async def test_a_sidebar_path_somebody_else_owns_is_left_alone(hass):
-    theirs = object()
-    hass.data.setdefault(frontend.DATA_PANELS, {})[PANEL] = theirs
+async def test_the_old_address_still_opens_the_dashboard(hass):
+    """Bookmarks, cards and notifications from 2.0.1 and older open /crop-steering. It goes on to
+    /phase-control, and the sidebar shows PHASE Control once."""
+    entry = await _install(hass)
+    old = hass.data[frontend.DATA_PANELS][OLD_PANEL]
+    assert (old.config["moved_to"], old.show_in_sidebar) == (f"/{PANEL}", False)
+    # A browser still running the last release's panel.js knows nothing of `moved_to`: it has the
+    # dashboard to show.
+    assert old.config["url"] == hass.data[frontend.DATA_PANELS][PANEL].config["url"]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not {PANEL, OLD_PANEL} & set(hass.data[frontend.DATA_PANELS])
+
+
+async def test_a_growers_own_dashboard_called_phase_control_keeps_its_address(hass):
+    """Home Assistant makes a dashboard's address from its title, so one a grower made for the cards
+    and called PHASE Control is at /phase-control. It stays there, and ours stays in the sidebar at
+    the address it had before the update."""
+    # Home Assistant registers people's own dashboards (lovelace) before it sets ours up.
+    ours = await async_get_integration(hass, "crop_steering")
+    assert "lovelace" in await ours.resolve_dependencies()
+    frontend.async_register_built_in_panel(
+        hass,
+        "lovelace",
+        sidebar_title="PHASE Control",
+        sidebar_icon="mdi:sprout",
+        frontend_url_path=PANEL,
+        config={"mode": "storage"},
+    )
+    panels = hass.data[frontend.DATA_PANELS]
+    theirs = panels[PANEL]
     entry = await _install(hass)
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.data[frontend.DATA_PANELS][PANEL] is theirs  # neither replaced...
+    assert panels[PANEL] is theirs  # neither replaced...
+    assert panels[OLD_PANEL].show_in_sidebar and "moved_to" not in panels[OLD_PANEL].config
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert hass.data[frontend.DATA_PANELS][PANEL] is theirs  # ...nor removed on unload
+    assert panels[PANEL] is theirs and OLD_PANEL not in panels  # ...nor removed on unload
 
 
 # ------------------------------------------------------------------ what the wizard was told

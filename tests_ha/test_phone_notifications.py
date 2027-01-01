@@ -47,7 +47,7 @@ DEFAULTS = {
     "vitals": True,
     "vitals_sticky": False,
 }
-OPEN = {"group": "phase-control", "url": "/crop-steering", "clickAction": "/crop-steering"}
+OPEN = {"group": "phase-control", "url": "/phase-control", "clickAction": "/phase-control"}
 URGENT = {"ttl": 0, "priority": "high"}
 CRITICAL = {
     "channel": "alarm_stream",

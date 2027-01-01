@@ -10,6 +10,22 @@ and code-level detail for developers and AI agents working on the repo.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- PHASE Control now opens at `/phase-control` in Home Assistant. Your bookmarks, cards and
+  notifications with the old address, `/crop-steering`, still open it. If you had moved or hidden
+  PHASE Control in the sidebar, you'll need to do that once more.
+
+### 🔧 Technical notes
+
+- Integration: `setup_panel.py` registers the dashboard at `phase-control` (`PANEL`).
+  `crop-steering` (`OLD_PANEL`) stays registered, out of the sidebar, and `www/panel.js` goes on from
+  it to the new address (`moved_to` in its config) in the same place in the browser's history.
+- Integration: a dashboard somebody already has at `/phase-control`, the address Home Assistant gives
+  one titled PHASE Control, keeps it. Ours then stays at `/crop-steering`, in the sidebar.
+  `setup_panel.address` gives phone notifications the address in use, and `dashboardAddress` the
+  Needs you card's link.
+
 ## [2.0.1] - 2026-12-31
 
 Integration and controller **2.0.1**.
