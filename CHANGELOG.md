@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `_inflight_record` took the record for a damaged one. A record already saved that way is read now.
 - Controller: `_line_in_use` no longer takes two rooms with no main line for one line. An interrupted
   shot's pump was left on while a valve was open in the other room.
+- Controller: what a shot or a refill is about to open, and a hardware hold, are on the disk before the
+  controller goes on (`_save_state(to_disk=True)`). Home Assistant OS holds a save for up to 30 seconds,
+  so a power cut early in a shot lost the shot's record. No other save waits for the disk.
 
 ## [2.0.1] - 2026-12-31
 

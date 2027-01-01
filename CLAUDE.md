@@ -181,6 +181,8 @@ to one facility and break others.
 **State & storage.** The add-on persists per-zone runtime state to **`/data/state.json`**
 (HA-managed, **non-ephemeral** — survives restart and Rebuild): phase, peak VWC, shot/daily
 counters, EC offset/integral, timestamps. Writes are atomic (`tmp` + `os.replace`).
+What a shot or a refill is about to open, and a hardware hold, also wait until the disk has them
+(`_save_state(to_disk=True)`). No other save may: a busy disk would hold a valve or a doser open.
 `/data/options.json` holds the user's add-on config (HA-managed). The engine keeps **no
 database** and writes nothing outside `/data`; the integration stores its config in the HA
 config entry. There is no schema to migrate by hand.
