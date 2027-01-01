@@ -188,6 +188,21 @@ def ha_set(entity, state, attributes=None, timeout=8):
         pass
 
 
+def ha_set_changed(entity, state, attributes):
+    """As ha_set, but only when something other than its `updated` time has changed. Home Assistant puts
+    every write in its database, and a report made each minute with nothing new in it was most of what
+    some of these entities took there.
+
+    What Home Assistant holds is read each time, not remembered here: a state set this way is gone after
+    a Home Assistant restart, which can come and go between two passes."""
+    held = ha_get(entity)
+    want = json.loads(json.dumps(attributes))  # as Home Assistant gives them back
+    have = held[1] if isinstance(held[1], dict) else {}
+    if held[0] == str(state) and {**have, "updated": None} == {**want, "updated": None}:
+        return
+    ha_set(entity, state, attributes)
+
+
 def ha_running(timeout=5):
     """Whether Home Assistant answers and has finished starting. False while it restarts, updates or
     starts up: the Supervisor's proxy answers 502 while Core is down, and Core says NOT_RUNNING or
@@ -2931,7 +2946,7 @@ class Controller:
             updated=now.isoformat(), engine="crop-steering-controller", friendly_name=f"Zone {zone} auto setpoints",
             managed=[f"number.crop_steering_{room.prefix}zone_{zone}_{s}" for s in auto_setpoints.MANAGED],
         )
-        ha_set(f"sensor.crop_steering_{room.prefix}zone_{zone}_auto_setpoints", state, attrs)
+        ha_set_changed(f"sensor.crop_steering_{room.prefix}zone_{zone}_auto_setpoints", state, attrs)
 
     def _say_settles(self, room, zone, learn, was):
         """The log's line when maintenance shots that kept nothing near the zone's peak have just shown
@@ -4402,7 +4417,7 @@ class Controller:
         reading = getattr(room, "_res", None) or {}
         plan = (batch.get("plan") if running else reading.get("plan")) or {}
         dose = plan["doses"][batch["index"]] if running and batch["step"] == "dosing" else None
-        ha_set(
+        ha_set_changed(
             f"sensor.crop_steering_{room.prefix}batch_status",
             batch["step"],
             {
@@ -4776,8 +4791,8 @@ class Controller:
                     # "last irrigation" an earlier controller published for it
                     ha_set(f"sensor.crop_steering_{px}zone_{zone}_last_irrigation_app", "unknown",
                            {"device_class": "timestamp"})
-            ha_set(f"sensor.crop_steering_{px}app_status", "room_off",
-                   {"engine": "crop-steering-controller", "updated": now.isoformat()})
+            ha_set_changed(f"sensor.crop_steering_{px}app_status", "room_off",
+                           {"engine": "crop-steering-controller", "updated": now.isoformat()})
             ha_set(f"sensor.crop_steering_{px}current_decision", "Room off - nothing growing",
                    {"fired": [], "blocked": [], "blind": []})
             self._heartbeat(room, now, self._hardware_fault_block(room), room_active=False)
@@ -7427,7 +7442,7 @@ class Controller:
                 d["block"] and "fail-closed" in str(d["block"]) for d in pub.values()
             )
             hardware_fault = self._hardware_fault_block(room)
-            ha_set(
+            ha_set_changed(
                 f"sensor.crop_steering_{px}app_status",
                 (
                     "error"
@@ -7464,7 +7479,13 @@ class Controller:
                 {"fired": fired, "blocked": held, "blind": blind},
             )
             tag = "" if px == "" else f"{room.slug} "
-            for ln in fired + held:
+            # A hold is listed once, when it starts, whatever its numbers do meanwhile. Listed every
+            # minute, one dry zone in a room switched to Watching only filled the feed within the hour.
+            was, room._held = getattr(room, "_held", {}), {}
+            for ln in held:
+                zone, phase, why = ln.split(" ", 2)
+                room._held[zone] = (phase, re.sub(r"[\d.]+", "#", why))
+            for ln in fired + [ln for ln in held if was.get(z := ln.split(" ", 1)[0]) != room._held[z]]:
                 self._activity.insert(0, f"{now.strftime('%H:%M')} {tag}{ln}"[:120])
             del self._activity[60:]
             ha_set(

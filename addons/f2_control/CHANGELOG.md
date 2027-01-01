@@ -5,6 +5,7 @@
 - Updating or restarting this app in the middle of a shot no longer loses count of its water.
 - If the controller ever crashes, Home Assistant now starts it again. This app switches its own Watchdog on, once, so one you switch off afterwards stays off.
 - A fault in one room no longer stops the others from being watered, and a notification says which room it is.
+- Less goes into Home Assistant's database, so it and your backups stay smaller.
 
 # 2.0.1
 
